@@ -18,6 +18,7 @@ extension GameState {
         case .layOff(let card, let meld, let option): try layOff(seat, cardID: card, meldID: meld, option: option)
         case .discard(let card): try discardCard(seat, cardID: card)
         case .nextHand: try nextHand()
+        case .moreTime: throw GameError.wrongPhase
         }
     }
 

@@ -3,10 +3,14 @@ import AmerikanoCore
 
 struct OnlineMenuView: View {
     @EnvironmentObject var auth: AuthService
-    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var settings: AppSettings
+    let onBack: () -> Void
     let onStart: (GameSession) -> Void
 
+    enum Mode { case create, join }
+
     @State private var lobby: LobbyModel?
+    @State private var mode: Mode?
     @State private var code = ""
     @State private var maxPlayers = 4
     @State private var isPublic = false
@@ -21,41 +25,85 @@ struct OnlineMenuView: View {
             Group {
                 if auth.user?.isGuest ?? true { guestNotice } else { form }
             }
-            .navigationTitle("Online").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Kapat") { dismiss() } } }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: Binding(get: { lobby != nil }, set: { if !$0 { lobby = nil } })) {
                 if let lobby { LobbyView(model: lobby, onStart: onStart) }
             }
-            .alert("Hata", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("Tamam", role: .cancel) {}
-            } message: { Text(error ?? "") }
+            .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button(L("common.ok"), role: .cancel) {}
+            }
         }
     }
 
     private var guestNotice: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 48))
-            Text("Online oynamak için Apple veya Google ile giriş yapmalısın.").multilineTextAlignment(.center)
-            Button("Çıkış yap ve giriş ekranına dön") { auth.signOut(); dismiss() }
-        }.padding()
+        ShellScreen(title: L("online.title"), onBack: onBack) {
+            VStack(spacing: Theme.M.l) {
+                Text(L("online.needLogin"))
+                    .font(Theme.body).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { auth.signOut(); onBack() } label: { Text(L("home.signOut")) }
+                    .buttonStyle(PrimaryButtonStyle())
+            }
+            .padding(Theme.M.l)
+            .frame(maxWidth: .infinity)
+            .panelBackground()
+        }
     }
 
     private var form: some View {
-        Form {
-            Section("Hızlı eşleş") {
-                Button { run { try await quick() } } label: { Label("Rastgele oda bul", systemImage: "bolt.fill") }
+        ShellScreen(title: L("online.title"), onBack: onBack) {
+            VStack(spacing: Theme.M.m) {
+                Button { run { try await quick() } } label: { Text(L("online.quick")) }
+                    .buttonStyle(PrimaryButtonStyle())
+                Button { withAnimation(Theme.anim(0.2)) { mode = (mode == .create ? nil : .create) } } label: {
+                    Text(L("online.createRoom"))
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                Button { withAnimation(Theme.anim(0.2)) { mode = (mode == .join ? nil : .join) } } label: {
+                    Text(L("online.joinRoom"))
+                }
+                .buttonStyle(SecondaryButtonStyle())
             }
-            Section("Koda katıl") {
-                TextField("Oda kodu", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                Button("Katıl") { run { try await join() } }.disabled(code.count < 5)
+
+            if mode == .join {
+                ShellSection(title: L("online.code")) {
+                    TextField(L("online.code"), text: $code)
+                        .font(Theme.display(30))
+                        .foregroundStyle(Theme.ink)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .padding(.horizontal, Theme.M.l)
+                        .frame(minHeight: Theme.M.buttonPrimary)
+                        .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.surface))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
+                            .strokeBorder(Theme.ink, lineWidth: 2))
+                    // Never a faded, dead button: it appears once the code is long enough to try.
+                    if code.count >= 5 {
+                        Button { run { try await join() } } label: { Text(L("online.joinRoom")) }
+                            .buttonStyle(PrimaryButtonStyle())
+                    }
+                }
             }
-            Section("Yeni oda") {
-                Stepper("Oyuncu sayısı: \(maxPlayers)", value: $maxPlayers, in: 3...5)
-                Toggle("Herkese açık", isOn: $isPublic)
-                Picker("El listesi", selection: $config.ruleSetId) { ForEach(RuleSets.all) { Text($0.name).tag($0.id) } }
-                Button("Oda kur") { run { try await create() } }
+
+            if mode == .create {
+                ShellSection(title: L("newgame.players")) {
+                    ChoiceRow(options: [3, 4, 5].map { (value: $0, title: L("newgame.playerCount", $0)) },
+                              selection: $maxPlayers)
+                    YesNoRow(title: L("online.publicRoom"), isOn: $isPublic)
+                }
+                RuleOptionsSection(config: $config)
+                Button { run { try await create() } } label: { Text(L("online.createRoom")) }
+                    .buttonStyle(PrimaryButtonStyle())
             }
-            if busy { ProgressView() }
+
+            if busy {
+                HStack(spacing: Theme.M.s) {
+                    ProgressView()
+                    Text(L("common.loading")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                }
+                .frame(maxWidth: .infinity)
+            }
         }
     }
 
@@ -116,7 +164,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     func addBot() {
         guard isHost, room.seats.count < room.maxPlayers else { return }
         let used = Set(room.seats.map { $0.name })
-        let name = ["Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif", "Burak"].first { !used.contains($0) } ?? "Bot"
+        let name = ["Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif", "Burak"].first { !used.contains($0) } ?? L("common.computer")
         room.seats.append(Seat(uid: nil, name: name, isBot: true, botLevel: .normal))
         push()
     }
@@ -161,46 +209,101 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
 
 struct LobbyView: View {
     @ObservedObject var model: LobbyModel
+    @EnvironmentObject var settings: AppSettings
     let onStart: (GameSession) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section {
-                HStack {
-                    Text("Oda kodu").foregroundStyle(.secondary)
-                    Spacer()
-                    Text(model.room.code).font(.title2.monospaced().bold())
-                    ShareLink(item: "Amerikano odama katıl! Kod: \(model.room.code)") { Image(systemName: "square.and.arrow.up") }
-                }
-                Text(RuleSets.find(model.room.config.ruleSetId).name).font(.footnote).foregroundStyle(.secondary)
+        ShellScreen(title: L("online.lobby"), onBack: { dismiss() }) {
+            ShellSection(title: L("online.code")) {
+                Text(model.room.code)
+                    .font(Theme.display(40).monospaced())
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(L("online.code") + " " + model.room.code.map { String($0) }.joined(separator: " "))
+                ShareLink(item: L("online.shareText", model.room.code)) { Text(L("online.share")) }
+                    .buttonStyle(SecondaryButtonStyle())
+                Text(L10n.ruleSetName(model.room.config.ruleSetId))
+                    .font(Theme.body).foregroundStyle(Theme.inkSoft)
             }
-            Section("Oyuncular (\(model.room.seats.count)/\(model.room.maxPlayers))") {
-                ForEach(model.room.seats) { seat in
-                    HStack {
-                        Text(seat.isBot ? "🤖 \(seat.name)" : seat.name)
-                        if seat.uid == model.room.hostUid { Text("ev sahibi").font(.caption).foregroundStyle(.secondary) }
-                        Spacer()
-                        if model.isHost && seat.uid != model.user.uid {
-                            Button(role: .destructive) { model.remove(seat) } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless)
+
+            ShellSection(title: L("online.players", model.room.seats.count, model.room.maxPlayers)) {
+                VStack(spacing: Theme.M.s) {
+                    ForEach(model.room.seats) { seat in
+                        HStack(spacing: Theme.M.s) {
+                            Text(seat.name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                            if seat.isBot {
+                                Text(L("common.computer")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                            }
+                            if seat.uid == model.room.hostUid {
+                                Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary)
+                            }
+                            Spacer(minLength: 0)
                         }
+                        .padding(.horizontal, Theme.M.m)
+                        .frame(maxWidth: .infinity, minHeight: Theme.M.buttonSecondary, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvas))
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
+
             if model.isHost {
-                Section {
-                    Stepper("Oyuncu sayısı: \(model.room.maxPlayers)", value: Binding(get: { model.room.maxPlayers }, set: model.setMax), in: 3...5)
-                    Button("Bot ekle") { model.addBot() }.disabled(model.room.seats.count >= model.room.maxPlayers)
-                    Button("Eksikleri botlarla doldur") { model.fillWithBots() }.disabled(model.room.seats.count >= model.room.maxPlayers)
-                    Button("Oyunu Başlat") { model.start() }.bold().disabled(model.room.seats.count < 3)
-                } footer: { Text("En az 3 oyuncu gerekir; eksik yerleri botlar doldurabilir.") }
+                ShellSection(title: L("newgame.players")) {
+                    ChoiceRow(options: [3, 4, 5].map { (value: $0, title: L("newgame.playerCount", $0)) },
+                              selection: Binding(get: { model.room.maxPlayers }, set: model.setMax))
+                }
+                let full = model.room.seats.count >= model.room.maxPlayers
+                let enough = model.room.seats.count >= 3
+                // Buttons that cannot be used are not shown faded; they are replaced by the line that
+                // explains why (DESIGN.md §3.4).
+                VStack(spacing: Theme.M.m) {
+                    if !full {
+                        Button { model.addBot() } label: { Text(L("online.addBot")) }
+                            .buttonStyle(SecondaryButtonStyle())
+                        Button { model.fillWithBots() } label: { Text(L("online.fillBots")) }
+                            .buttonStyle(SecondaryButtonStyle())
+                    }
+                    if enough {
+                        Button { model.start() } label: { Text(L("online.start")) }
+                            .buttonStyle(PrimaryButtonStyle())
+                    } else {
+                        Text(L("online.minPlayers")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                    }
+                }
             } else {
-                Section { HStack { ProgressView(); Text("Ev sahibinin oyunu başlatması bekleniyor…") } }
+                HStack(spacing: Theme.M.m) {
+                    ProgressView()
+                    Text(L("online.waitHost")).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                }
+                .padding(Theme.M.l)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .panelBackground()
             }
+
+            Button { dismiss() } label: { Text(L("online.leave")) }
+                .buttonStyle(DestructiveTextButtonStyle())
         }
-        .navigationTitle("Lobi").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: model.started?.id) { _ in if let g = model.started { onStart(g) } }
         .onChange(of: model.closed) { c in if c { dismiss() } }
         .onDisappear { model.leave() }
+    }
+}
+
+/// "Biraz daha zaman ver": shown by the online game table when a human turn is running out of time.
+/// The table decides when to show it and what `onMore` does (adds 60 s, at most twice).
+struct MoreTimeButton: View {
+    let secondsLeft: Int
+    let onMore: () -> Void
+
+    var body: some View {
+        VStack(spacing: Theme.M.s) {
+            Text(L("online.timeLeft", secondsLeft))
+                .font(Theme.number)
+                .foregroundStyle(Theme.ink)
+            Button(action: onMore) { Text(L("online.moreTime")) }
+                .buttonStyle(ReadyButtonStyle())
+        }
     }
 }

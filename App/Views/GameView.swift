@@ -1,371 +1,967 @@
 import SwiftUI
 import AmerikanoCore
 
+/// The game table (DESIGN.md §4.4). `GameView` only owns the session so "Yeniden Oyna" can swap it;
+/// everything else lives in `GameScreen`.
 struct GameView: View {
-    @ObservedObject var session: GameSession
+    @State private var current: GameSession
     let onExit: () -> Void
 
-    @State private var selected: [Int] = []
-    @State private var staged: [[Int]] = []
-    @State private var order: [Int] = []
-    @State private var pendingLayOff: (card: Int, meld: Int, options: [LayOffOption])?
-    @State private var showScores = false
-    @State private var confirmExit = false
+    init(session: GameSession, onExit: @escaping () -> Void) {
+        _current = State(initialValue: session)
+        self.onExit = onExit
+    }
 
     var body: some View {
-        ZStack {
-            Theme.felt.ignoresSafeArea()
-            if let s = session.state {
-                content(s)
-                if s.phase == .handOver || s.phase == .gameOver { resultOverlay(s) }
-            } else {
-                VStack(spacing: 12) { ProgressView().tint(.white); Text("Bağlanıyor…").foregroundStyle(.white) }
+        GameScreen(session: current, onExit: onExit, onReplay: replayAction)
+            .id(current.id)
+    }
+
+    /// Offline games can start again with the same players and rules.
+    private var replayAction: (() -> Void)? {
+        guard !current.isOnline, let s = current.state else { return nil }
+        return {
+            let players = s.players.map {
+                PlayerState(id: $0.id, name: $0.name, uid: $0.uid, isBot: $0.isBot, botLevel: $0.botLevel)
             }
-            if let t = session.toast {
-                VStack { Text(t).font(.callout.bold()).padding(10).background(.thinMaterial, in: Capsule()).padding(.top, 60); Spacer() }
-                    .transition(.opacity).allowsHitTesting(false)
-            }
-        }
-        .animation(.default, value: session.toast)
-        .confirmationDialog("Nereye işlensin?", isPresented: Binding(get: { pendingLayOff != nil }, set: { if !$0 { pendingLayOff = nil } })) {
-            if let p = pendingLayOff {
-                ForEach(Array(p.options.enumerated()), id: \.offset) { _, opt in
-                    Button(label(for: opt)) { send(.layOff(card: p.card, meld: p.meld, option: opt)) }
-                }
-            }
-        }
-        .confirmationDialog("Oyundan çıkılsın mı?", isPresented: $confirmExit, titleVisibility: .visible) {
-            Button("Çık", role: .destructive) { session.close(); onExit() }
-            Button("Vazgeç", role: .cancel) {}
-        }
-        .sheet(isPresented: $showScores) { if let s = session.state { ScoreboardView(state: s) } }
-    }
-
-    // MARK: Ana içerik
-
-    @ViewBuilder
-    private func content(_ s: GameState) -> some View {
-        let me = s.players[session.mySeat]
-        let myTurn = s.current == session.mySeat
-        VStack(spacing: 8) {
-            header(s, me)
-            opponents(s)
-            tableMelds(s, me)
-            piles(s, me, myTurn)
-            if !staged.isEmpty { stagedBar(s) }
-            actionBar(s, me, myTurn)
-            handView(s, me)
-        }
-        .padding(.horizontal, 10)
-        .onChange(of: s.eventSeq) { _ in
-            selected.removeAll { id in !me.hand.contains { $0.id == id } }
-            if me.opened { staged = [] }
-        }
-        .onChange(of: s.handIndex) { _ in selected = []; staged = []; order = [] }
-    }
-
-    private func header(_ s: GameState, _ me: PlayerState) -> some View {
-        HStack {
-            Button { confirmExit = true } label: { Image(systemName: "xmark.circle.fill").font(.title2) }
-            VStack(alignment: .leading, spacing: 1) {
-                Text("El \(s.handIndex + 1)/\(s.handCount) · \(s.contract.name)").font(.subheadline.bold())
-                Text(me.opened ? "Açtın ✓" : (s.canOpenNow(seat: me.id) ? "Açabilirsin" : "İlk turda açılamaz"))
-                    .font(.caption).foregroundStyle(me.opened ? Theme.gold : .white.opacity(0.7))
-            }
-            Spacer()
-            if let code = session.roomCode { Text(code).font(.caption.monospaced()).padding(6).background(Theme.panel, in: Capsule()) }
-            Button { showScores = true } label: { Image(systemName: "list.number").font(.title2) }
-        }
-        .foregroundStyle(.white).padding(.top, 4)
-    }
-
-    private func opponents(_ s: GameState) -> some View {
-        HStack(spacing: 6) {
-            ForEach(s.players.filter { $0.id != session.mySeat }) { p in
-                VStack(spacing: 2) {
-                    Text(p.isBot ? "🤖 \(p.name)" : p.name).font(.caption.bold()).lineLimit(1)
-                    HStack(spacing: 4) {
-                        Image(systemName: "rectangle.portrait.on.rectangle.portrait").font(.caption2)
-                        Text("\(p.hand.count)").font(.caption.monospacedDigit())
-                        if p.opened { Image(systemName: "checkmark.seal.fill").font(.caption2).foregroundStyle(Theme.gold) }
-                    }
-                    Text("\(p.totalScore) puan").font(.caption2).foregroundStyle(.white.opacity(0.7))
-                }
-                .foregroundStyle(.white).padding(6).frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 10).fill(s.current == p.id && s.phase != .handOver ? Theme.gold.opacity(0.35) : Theme.panel))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(s.current == p.id ? Theme.gold : .clear, lineWidth: 1.5))
-            }
-        }
-    }
-
-    private func tableMelds(_ s: GameState, _ me: PlayerState) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
-                if s.melds.isEmpty {
-                    Text("Masa boş — henüz kimse açmadı").font(.footnote).foregroundStyle(.white.opacity(0.6))
-                        .frame(maxWidth: .infinity).padding(.top, 20)
-                }
-                ForEach(s.players) { p in
-                    let ms = s.melds.filter { $0.owner == p.id }
-                    if !ms.isEmpty {
-                        Text(p.id == session.mySeat ? "Sen" : p.name).font(.caption.bold()).foregroundStyle(.white.opacity(0.8))
-                        FlowLayout(spacing: 6) {
-                            ForEach(ms) { m in
-                                MeldView(meld: m, highlight: selected.count == 1 && canTarget(m, s))
-                                    .onTapGesture { tapMeld(m, s, me) }
-                            }
-                        }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxHeight: .infinity)
-        .padding(8).background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
-    }
-
-    private func piles(_ s: GameState, _ me: PlayerState, _ myTurn: Bool) -> some View {
-        let canDraw = s.phase == .draw && myTurn
-        let canClaim = s.claimEligibleSeats().contains(session.mySeat)
-        return HStack(spacing: 22) {
-            VStack(spacing: 3) {
-                CardView(card: .hidden, faceDown: true, width: 48)
-                    .overlay(alignment: .bottom) { Text("\(s.deck.count)").font(.caption2.bold()).foregroundStyle(.white).padding(2).background(.black.opacity(0.6), in: Capsule()) }
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.gold, lineWidth: canDraw ? 2 : 0))
-                    .onTapGesture { if canDraw { send(.drawDeck) } }
-                Text("Deste").font(.caption2).foregroundStyle(.white.opacity(0.7))
-            }
-            VStack(spacing: 3) {
-                Group {
-                    if let top = s.discard.last { CardView(card: top, width: 48) }
-                    else { RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.4)).frame(width: 48, height: 68) }
-                }
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.gold, lineWidth: canDraw ? 2 : 0))
-                .onTapGesture { if canDraw { send(.drawDiscard) } }
-                Text("Yer").font(.caption2).foregroundStyle(.white.opacity(0.7))
-            }
-            if canClaim {
-                Button { send(.claim) } label: {
-                    VStack(spacing: 2) { Image(systemName: "hand.raised.fill"); Text("Ortadan Al").font(.caption.bold()) }
-                }
-                .buttonStyle(PrimaryButtonStyle(tint: .orange)).frame(width: 110)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(turnText(s, myTurn)).font(.footnote.bold()).foregroundStyle(.white).multilineTextAlignment(.trailing)
-                if let last = s.log.last { Text(last).font(.caption2).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.trailing) }
-            }
-        }
-    }
-
-    private func turnText(_ s: GameState, _ myTurn: Bool) -> String {
-        if s.phase == .handOver || s.phase == .gameOver { return "" }
-        if myTurn { return s.phase == .draw ? "Sıra sende:\nkart çek" : "Sıra sende:\naç / işle / at" }
-        return "\(s.players[s.current].name) oynuyor…"
-    }
-
-    private func stagedBar(_ s: GameState) -> some View {
-        let byID = Dictionary(uniqueKeysWithValues: (s.players[session.mySeat].hand).map { ($0.id, $0) })
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
-                ForEach(Array(staged.enumerated()), id: \.offset) { i, g in
-                    HStack(spacing: 4) {
-                        Text(g.compactMap { byID[$0]?.label }.joined(separator: " ")).font(.caption.bold())
-                        Button { staged.remove(at: i) } label: { Image(systemName: "xmark.circle.fill") }
-                    }
-                    .foregroundStyle(.black).padding(.horizontal, 8).padding(.vertical, 5).background(Theme.gold, in: Capsule())
-                }
-            }
-        }
-    }
-
-    // MARK: Aksiyonlar
-
-    @ViewBuilder
-    private func actionBar(_ s: GameState, _ me: PlayerState, _ myTurn: Bool) -> some View {
-        if s.phase == .play && myTurn {
-            HStack(spacing: 8) {
-                if !me.opened {
-                    Button("Öner") { suggest(s, me) }.buttonStyle(PrimaryButtonStyle(tint: .white.opacity(0.85)))
-                    Button("Grup") { addGroup() }.buttonStyle(PrimaryButtonStyle(tint: .white.opacity(0.85)))
-                        .disabled(selected.count < 2)
-                    Button("Aç") { openNow(s, me) }.buttonStyle(PrimaryButtonStyle())
-                        .disabled(staged.isEmpty && selected.count < 2)
-                }
-                Button("At") { if let c = selected.first, selected.count == 1 { send(.discard(card: c)) } }
-                    .buttonStyle(PrimaryButtonStyle(tint: Color(red: 1, green: 0.55, blue: 0.5)))
-                    .disabled(selected.count != 1)
-            }
-        } else if s.phase == .draw && myTurn {
-            Text("Desteden çek ya da yerdeki kartı al").font(.footnote).foregroundStyle(Theme.gold)
-        } else {
-            Color.clear.frame(height: 6)
-        }
-    }
-
-    private func handView(_ s: GameState, _ me: PlayerState) -> some View {
-        let hand = orderedHand(me.hand)
-        let stagedIDs = Set(staged.flatMap { $0 })
-        return VStack(spacing: 4) {
-            HStack {
-                Text("Elin (\(me.hand.count))").font(.caption.bold()).foregroundStyle(.white.opacity(0.8))
-                Spacer()
-                Button("Sayıya göre") { order = me.hand.sorted { ($0.rank == 0 ? 99 : $0.rank, $0.suit?.rawValue ?? 9) < ($1.rank == 0 ? 99 : $1.rank, $1.suit?.rawValue ?? 9) }.map { $0.id } }
-                Button("Renge göre") { order = me.hand.sorted { ($0.suit?.rawValue ?? 9, $0.rank) < ($1.suit?.rawValue ?? 9, $1.rank) }.map { $0.id } }
-            }
-            .font(.caption).foregroundStyle(Theme.gold)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: -20) {
-                    ForEach(hand) { c in
-                        CardView(card: c, selected: selected.contains(c.id), dimmed: stagedIDs.contains(c.id))
-                            .onTapGesture { toggle(c.id, stagedIDs) }
-                    }
-                }
-                .padding(.top, 14).padding(.horizontal, 12)
-            }
-        }
-        .padding(.bottom, 4)
-    }
-
-    private func orderedHand(_ hand: [Card]) -> [Card] {
-        let idx = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
-        return hand.enumerated().sorted {
-            let a = idx[$0.element.id] ?? (1000 + $0.offset), b = idx[$1.element.id] ?? (1000 + $1.offset)
-            return a < b
-        }.map { $0.element }
-    }
-
-    private func toggle(_ id: Int, _ stagedIDs: Set<Int>) {
-        if stagedIDs.contains(id) { staged = staged.map { $0.filter { $0 != id } }.filter { !$0.isEmpty }; return }
-        if let i = selected.firstIndex(of: id) { selected.remove(at: i) } else { selected.append(id) }
-    }
-
-    private func addGroup() {
-        guard selected.count >= 2 else { return }
-        staged.append(selected); selected = []
-    }
-
-    private func suggest(_ s: GameState, _ me: PlayerState) {
-        guard s.canOpenNow(seat: me.id) else { session.showToast("İlk turda açılamaz."); return }
-        selected = []
-        if s.contract.goOutFromHand {
-            if let r = Solver.findGoOut(hand: me.hand, config: s.config) { staged = r.groups.map { $0.map { $0.id } } }
-            else { session.showToast("Elini bitirecek bir dizilim yok.") }
-        } else if let g = Solver.findOpening(hand: me.hand, contract: s.contract, config: s.config) {
-            staged = g.map { $0.map { $0.id } }
-        } else { session.showToast("Henüz \(s.contract.name) yok.") }
-    }
-
-    private func openNow(_ s: GameState, _ me: PlayerState) {
-        var groups = staged
-        if selected.count >= 2 { groups.append(selected) }
-        var discard: Int?
-        if s.contract.goOutFromHand {
-            let used = Set(groups.flatMap { $0 })
-            let rest = me.hand.filter { !used.contains($0.id) }
-            if rest.count == 1 { discard = rest[0].id }
-        }
-        send(.open(groups: groups, discard: discard))
-    }
-
-    private func canTarget(_ m: Meld, _ s: GameState) -> Bool {
-        guard let id = selected.first, let c = s.players[session.mySeat].hand.first(where: { $0.id == id }) else { return false }
-        return !m.options(for: c, config: s.config).isEmpty
-    }
-
-    private func tapMeld(_ m: Meld, _ s: GameState, _ me: PlayerState) {
-        guard selected.count == 1, let c = me.hand.first(where: { $0.id == selected[0] }) else {
-            session.showToast("Önce işlenecek tek bir kart seç."); return
-        }
-        guard s.phase == .play, s.current == me.id else { return }
-        guard me.opened else { session.showToast("İşlemek için önce açmalısın."); return }
-        guard s.canLayOff(seat: me.id) else { session.showToast("Açtıktan sonra 1 tur beklemelisin."); return }
-        let opts = m.options(for: c, config: s.config)
-        switch opts.count {
-        case 0: session.showToast("Bu kart oraya işlenemez.")
-        case 1: send(.layOff(card: c.id, meld: m.id, option: opts[0]))
-        default: pendingLayOff = (c.id, m.id, opts)
-        }
-    }
-
-    private func label(for o: LayOffOption) -> String {
-        switch o {
-        case .runLow: return "Başa ekle"
-        case .runHigh: return "Sona ekle"
-        case .setAdd: return "Küte ekle"
-        case .swap: return "Jokerle değiştir (jokeri al)"
-        }
-    }
-
-    private func send(_ a: Action) {
-        session.submit(a)
-        selected = []
-        if case .open = a {} else { }
-    }
-
-    // MARK: Sonuç ekranı
-
-    private func resultOverlay(_ s: GameState) -> some View {
-        ZStack {
-            Color.black.opacity(0.6).ignoresSafeArea()
-            VStack(spacing: 12) {
-                if s.phase == .gameOver {
-                    Text("🏆 Oyun bitti").font(.title.bold())
-                    Text("Kazanan: \(s.standings[0].name)").font(.title3).foregroundStyle(Theme.gold)
-                } else if let r = s.lastResult {
-                    Text(r.winnerSeat.map { "\(s.players[$0].name) eli bitirdi" } ?? "El berabere").font(.title3.bold())
-                    Text(r.reason).font(.footnote).foregroundStyle(.white.opacity(0.8))
-                }
-                ForEach(s.phase == .gameOver ? s.standings : s.players) { p in
-                    HStack {
-                        Text(p.isBot ? "🤖 \(p.name)" : p.name).bold()
-                        Spacer()
-                        if s.phase == .handOver, let r = s.lastResult { Text("+\(r.points[p.id])").foregroundStyle(r.points[p.id] == 0 ? Theme.gold : .white) }
-                        Text("\(p.totalScore)").font(.headline.monospacedDigit()).frame(width: 60, alignment: .trailing)
-                    }
-                }
-                if s.phase == .gameOver {
-                    Button("Ana Menü") { session.close(); onExit() }.buttonStyle(PrimaryButtonStyle())
-                } else if session.isHost {
-                    Button("Sonraki El") { session.submit(.nextHand) }.buttonStyle(PrimaryButtonStyle())
-                } else {
-                    Text("Ev sahibi bekleniyor…").font(.footnote)
-                }
-            }
-            .foregroundStyle(.white).padding(20)
-            .background(RoundedRectangle(cornerRadius: 20).fill(Color(red: 0.06, green: 0.2, blue: 0.16)))
-            .padding(24)
+            let seat = current.mySeat
+            current.close()
+            current = HostSession(state: GameState(players: players, config: s.config), mySeat: seat)
         }
     }
 }
 
-struct ScoreboardView: View {
-    let state: GameState
-    @Environment(\.dismiss) private var dismiss
+// MARK: - Supporting types
+
+private struct PendingLayOff: Identifiable {
+    var card: Card
+    var meld: Meld
+    var options: [LayOffOption]
+    var id: Int { meld.id }
+}
+
+private enum GameSheet: Identifiable {
+    case scores, help, goal, table, rules
+    case layOff(PendingLayOff)
+
+    var id: String {
+        switch self {
+        case .scores: return "scores"
+        case .help: return "help"
+        case .goal: return "goal"
+        case .table: return "table"
+        case .rules: return "rules"
+        case .layOff(let p): return "layoff-\(p.meld.id)"
+        }
+    }
+}
+
+private struct TableMetrics {
+    var handCardW: CGFloat
+    var compactOpponents: Bool
+    var collapsedTable: Bool
+}
+
+// MARK: - Screen
+
+private struct GameScreen: View {
+    @ObservedObject var session: GameSession
+    @ObservedObject private var settings = AppSettings.shared
+    @StateObject private var arrange = HandArrangeState()
+    let onExit: () -> Void
+    let onReplay: (() -> Void)?
+
+    @State private var selectedID: Int?
+    @State private var tray: TrayState?
+    @State private var trayHistory: [TrayState] = []
+    @State private var local: CoachMessage?
+    @State private var hintIDs: Set<Int> = []
+    @State private var dismissedBanner: BannerMessage?
+    @State private var sheet: GameSheet?
+    @State private var confirmExit = false
+    @State private var showSort = false
+    @State private var claimStart: Date?
+    @State private var trayNotice: String?
+    @State private var showTutorial = false
+    @State private var turnDone = false
+
+    /// The banner holds two lines of `headline` plus the three step chips, so its box has to grow with
+    /// Dynamic Type or the text spills over the stage. Clamped like every other size in `Theme`.
+    @ScaledMetric(relativeTo: .body) private var bannerScaled: CGFloat = 104
+
+    private var mySeat: Int { session.mySeat }
+    private var bannerHeight: CGFloat { min(bannerScaled, 104 * 1.35).rounded() }
+    private let pileCardW: CGFloat = 64
+    private let pilesStageHeight: CGFloat = 190
+    private let actionStageHeight: CGFloat = 76
+
+    // MARK: Body
+
     var body: some View {
-        NavigationStack {
-            ScrollView([.horizontal, .vertical]) {
-                Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 8) {
-                    GridRow {
-                        Text("El").bold().gridColumnAlignment(.leading)
-                        ForEach(state.players) { Text($0.name).bold().lineLimit(1) }
+        GeometryReader { geo in
+            ZStack {
+                Theme.felt.ignoresSafeArea()
+                if let s = session.state, s.players.indices.contains(mySeat) {
+                    content(s, size: geo.size)
+                    if s.phase == .handOver || s.phase == .gameOver {
+                        ResultView(state: s, mySeat: mySeat, isHost: session.isHost,
+                                   onNext: { session.submit(.nextHand) },
+                                   onScoreboard: { sheet = .scores },
+                                   onHome: { session.close(); onExit() },
+                                   onReplay: onReplay)
                     }
-                    Divider()
-                    ForEach(0..<state.players[0].handScores.count, id: \.self) { i in
-                        GridRow {
-                            Text("\(i + 1). \(state.contracts[i].name)").font(.caption).gridColumnAlignment(.leading)
-                            ForEach(state.players) { Text("\($0.handScores[i])").monospacedDigit() }
+                } else {
+                    VStack(spacing: 12) {
+                        ProgressView().tint(.white).scaleEffect(1.6)
+                        Text(L("common.loading")).font(Theme.body).foregroundStyle(Theme.onFelt)
+                    }
+                }
+            }
+        }
+        .onChange(of: canClaimNow) { now in claimStart = now ? Date() : nil }
+        .onChange(of: arrange.order) { session.updateHandOrder($0) }
+        .onAppear {
+            if let s = session.state, s.players.indices.contains(mySeat) {
+                if !session.handOrder.isEmpty { arrange.restore(order: session.handOrder) }
+                arrange.sync(hand: s.players[mySeat].hand)
+            }
+        }
+        .confirmationDialog(L("game.exitTitle"), isPresented: $confirmExit, titleVisibility: .visible) {
+            Button(L("game.exit"), role: .destructive) { session.close(); onExit() }
+            Button(L("game.exitStay"), role: .cancel) {}
+        } message: {
+            Text(L("game.exitBody"))
+        }
+        .confirmationDialog(L("hand.sort"), isPresented: $showSort, titleVisibility: .visible) {
+            Button(L("hand.sortByRank")) { sort(byRank: true) }
+            Button(L("hand.sortBySuit")) { sort(byRank: false) }
+            Button(L("common.cancel"), role: .cancel) {}
+        }
+        .sheet(item: $sheet) { sh in sheetContent(sh) }
+        // The tutorial runs on its own scripted state; the live session is never touched.
+        .fullScreenCover(isPresented: $showTutorial) {
+            TutorialView { _ in showTutorial = false }
+                .environmentObject(AppSettings.shared)
+        }
+    }
+
+    private var canClaimNow: Bool {
+        session.state?.claimEligibleSeats().contains(mySeat) ?? false
+    }
+
+    // MARK: Content
+
+    @ViewBuilder
+    private func content(_ s: GameState, size: CGSize) -> some View {
+        let me = s.players[mySeat]
+        let myTurn = s.current == mySeat && (s.phase == .draw || s.phase == .play)
+        let playing = myTurn && s.phase == .play
+        let openGroups: [[Int]]? = (playing && !me.opened) ? Advisor.canOpenNow(state: s, seat: mySeat) : nil
+        let layOffOK = playing && s.canLayOff(seat: mySeat)
+        let selectedCard = me.hand.first { $0.id == selectedID }
+        let targets = targetsFor(s, card: selectedCard, allowed: layOffOK)
+        let targetIDs = Set(targets.map { $0.meld })
+        let hasStageAction = playing && tray == nil && (selectedCard != nil || openGroups != nil)
+        let stageH: CGFloat = playing ? (hasStageAction ? actionStageHeight : 0) : pilesStageHeight
+        let trayOpen = tray != nil
+        let m = metrics(s, me: me, size: size, stageH: stageH, trayOpen: trayOpen, narrow: size.width < 420)
+        let wide = size.width >= 600
+        let narrow = size.width < 420
+        // Clamped: a zero width from the first layout pass must never produce a negative frame.
+        let handWidth = max(240, min(size.width, 720) - 2 * Theme.M.gutter)
+        let coach = coachState(s, me: me, myTurn: myTurn, playing: playing, openGroups: openGroups,
+                               selected: selectedCard, targets: targets)
+
+        VStack(spacing: Theme.M.s) {
+            topBar(s)
+            if trayOpen {
+                OpeningTrayView(state: s, seat: mySeat, tray: trayBinding,
+                                cardW: settings.cardScale.trayWidth,
+                                notice: trayNotice,
+                                onHelp: { helpFillTray(s, openGroups: openGroups) },
+                                onOpen: { groups, discard in commitOpen(groups, discard) },
+                                onNotReady: { reason in trayNotice = reason; Feedback.tap() },
+                                onClose: closeTray)
+                    .frame(maxHeight: .infinity)
+            } else {
+                opponents(s, compact: m.compactOpponents)
+                tableSection(s, collapsed: m.collapsedTable, targetIDs: targetIDs, hasTargets: !targets.isEmpty,
+                             width: handWidth)
+                CoachBanner(text: coach.text, myTurn: myTurn, tone: coach.tone, step: stepIndex(s, myTurn: myTurn),
+                            actionable: coach.action != nil, onTap: coach.action)
+                    .frame(height: bannerHeight)
+                if stageH > 0 { stage(s, me: me, myTurn: myTurn, playing: playing, openGroups: openGroups, selected: selectedCard) }
+            }
+            HandToolbar(hasSelection: selectedID != nil && !trayOpen, wide: wide, twoRows: narrow,
+                        onSort: { showSort = true },
+                        onAuto: { autoArrange(s, me: me) },
+                        onLeft: { nudge(-1, me: me) },
+                        onRight: { nudge(1, me: me) },
+                        onUndo: { undo(s) },
+                        onHint: { showHint() })
+            HandView(hand: me.hand, arrange: arrange, containerWidth: handWidth, cardW: m.handCardW,
+                     selectedID: trayOpen ? nil : selectedID,
+                     trayIDs: tray?.allIDs ?? [],
+                     hintIDs: hintIDs,
+                     onTap: { tapCard($0, s) })
+        }
+        .padding(.horizontal, Theme.M.gutter)
+        .padding(.bottom, Theme.M.s)
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
+        .onChange(of: s.handIndex) { _ in
+            arrange.reset(hand: s.players[mySeat].hand)
+            selectedID = nil; tray = nil; trayHistory = []; local = nil; hintIDs = []
+        }
+        .onChange(of: me.hand.map { $0.id }) { ids in
+            arrange.sync(hand: s.players[mySeat].hand)
+            if let sel = selectedID, !ids.contains(sel) { selectedID = nil }
+            tray?.pruneMissing(from: s.players[mySeat].hand)
+        }
+        .onChange(of: myTurn) { now in if now { turnDone = false } }
+        .onChange(of: s.eventSeq) { _ in
+            local = nil; hintIDs = []
+            if s.current != mySeat || s.phase == .handOver || s.phase == .gameOver {
+                selectedID = nil; tray = nil; trayHistory = []
+            }
+        }
+    }
+
+    private func targetsFor(_ s: GameState, card: Card?, allowed: Bool) -> [(meld: Int, options: [LayOffOption])] {
+        guard allowed, let card else { return [] }
+        return Advisor.legalTargets(state: s, seat: mySeat, card: card.id)
+    }
+
+    // MARK: Vertical space cascade (DESIGN.md §4.4)
+
+    private func metrics(_ s: GameState, me: PlayerState, size: CGSize, stageH: CGFloat, trayOpen: Bool, narrow: Bool) -> TableMetrics {
+        let cw = max(240, min(size.width, 720) - 2 * Theme.M.gutter)
+        let base = settings.cardScale.handWidth
+        let top: CGFloat = 84 + (session.roomCode != nil ? 22 : 0)
+        let toolbar: CGFloat = HandToolbar.height(twoRows: narrow)
+        let banner: CGFloat = bannerHeight
+        func handH(_ f: CGFloat) -> CGFloat {
+            HandView.totalHeight(hand: me.hand, arrange: arrange, containerWidth: cw, cardW: (base * f).rounded())
+        }
+        func remaining(_ f: CGFloat, _ opp: CGFloat) -> CGFloat {
+            let sections: CGFloat = trayOpen ? 4 : 7
+            let gaps = (sections - 1) * Theme.M.s
+            let fixed = top + toolbar + handH(f) + gaps + (trayOpen ? 0 : opp + banner + stageH)
+            return size.height - Theme.M.s - fixed
+        }
+        let need: CGFloat = trayOpen ? 230 : 90
+        var factor: CGFloat = 1
+        var opp: CGFloat = 76
+        var rem = remaining(factor, opp)
+        if rem < need {
+            for f in [0.95, 0.9, 0.85] as [CGFloat] {
+                factor = f
+                rem = remaining(f, opp)
+                if rem >= need { break }
+            }
+        }
+        var compact = false
+        if rem < need && !trayOpen {
+            compact = true
+            opp = 52
+            rem = remaining(factor, opp)
+        }
+        return TableMetrics(handCardW: (base * factor).rounded(), compactOpponents: compact,
+                            collapsedTable: !trayOpen && rem < need)
+    }
+
+    // MARK: Top bar
+
+    private func topBar(_ s: GameState) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: Theme.M.s) {
+                Button(L("game.exit")) { confirmExit = true }
+                    .buttonStyle(DestructiveTextButtonStyle())
+                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Color.white))
+                    .frame(width: 96)
+                Spacer(minLength: 0)
+                Text(L("game.handOf", s.handIndex + 1, s.handCount))
+                    .font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
+                    .lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                Button { sheet = .help } label: { Text("? " + L("game.help")) }
+                    .buttonStyle(QuietButtonStyle())
+                    .frame(width: 132)
+            }
+            .frame(height: Theme.M.buttonQuiet)
+            Text(L("game.goal", L10n.contractPhrase(s.contract)))
+                .font(Theme.body).foregroundStyle(Theme.onFelt)
+                .lineLimit(1).minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 28)
+                .accessibilityAddTraits(.isHeader)
+            if let code = session.roomCode {
+                Text(code).font(Theme.label).foregroundStyle(Theme.onFelt)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 18)
+            }
+        }
+    }
+
+    // MARK: Opponents
+
+    private func opponents(_ s: GameState, compact: Bool) -> some View {
+        HStack(spacing: 6) {
+            ForEach(s.players.filter { $0.id != mySeat }) { p in
+                let active = s.current == p.id && (s.phase == .draw || s.phase == .play)
+                VStack(spacing: 0) {
+                    Text((active ? "▸ " : "") + p.name)
+                        .font(Theme.label).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(active ? L("opp.playing") : L("common.cards", p.hand.count))
+                        .font(Theme.label).lineLimit(1).minimumScaleFactor(0.85)
+                    if !compact {
+                        let tag = [p.isBot ? L("common.computer") : nil, p.opened ? L("opp.opened") : nil]
+                            .compactMap { $0 }.joined(separator: " · ")
+                        Text(tag.isEmpty ? " " : tag)
+                            .font(Theme.small).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
+                .foregroundStyle(Theme.onFelt)
+                .padding(.vertical, 6).padding(.horizontal, 4)
+                .frame(maxWidth: .infinity, minHeight: compact ? 52 : 76)
+                .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.feltDeep))
+                .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
+                    .strokeBorder(active ? Theme.accent : Color.clear, lineWidth: 4))
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    // MARK: Table
+
+    @ViewBuilder
+    private func tableSection(_ s: GameState, collapsed: Bool, targetIDs: Set<Int>, hasTargets: Bool, width: CGFloat) -> some View {
+        if collapsed {
+            if s.melds.isEmpty {
+                Text(L("table.empty")).font(Theme.body).foregroundStyle(Theme.onFelt)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            } else {
+                Button { sheet = .table } label: {
+                    HStack {
+                        Text(hasTargets ? L("coach.pickTarget") : L("table.summary", s.melds.count))
+                            .font(Theme.bodyStrong).lineLimit(2).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 22, weight: .bold))
+                    }
+                    .foregroundStyle(Theme.onFelt)
+                    .padding(.horizontal, Theme.M.m)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.feltDeep))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
+                        .strokeBorder(hasTargets ? Theme.success : Color.clear, lineWidth: 4))
+                }
+                .buttonStyle(.plain)
+            }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L("table.title")).font(Theme.label).foregroundStyle(Theme.onFelt)
+                    meldsList(s, targetIDs: targetIDs, width: width, onTap: { tapMeld($0, s) })
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Theme.M.s)
+            }
+            .frame(maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep.opacity(0.55)))
+        }
+    }
+
+    @ViewBuilder
+    private func meldsList(_ s: GameState, targetIDs: Set<Int>, width: CGFloat, onTap: @escaping (Meld) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if s.melds.isEmpty {
+                Text(L("table.empty")).font(Theme.body).foregroundStyle(Theme.onFelt)
+            }
+            ForEach(s.players) { p in
+                let ms = s.melds.filter { $0.owner == p.id }
+                if !ms.isEmpty {
+                    Text(p.id == mySeat ? L("table.mine") : L("table.ofPlayer", L10n.possessive(p.name)))
+                        .font(Theme.label).foregroundStyle(Theme.onFelt)
+                    FlowLayout(spacing: 8) {
+                        ForEach(ms) { m in
+                            MeldView(m, width: settings.cardScale.meldWidth, highlighted: targetIDs.contains(m.id), maxWidth: width - 16)
+                                .contentShape(Rectangle())
+                                .onTapGesture { onTap(m) }
                         }
                     }
-                    Divider()
-                    GridRow {
-                        Text("Toplam").bold()
-                        ForEach(state.players) { Text("\($0.totalScore)").bold().monospacedDigit() }
-                    }
-                }.padding()
+                }
             }
-            .navigationTitle("Puan Tablosu").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Kapat") { dismiss() } }
+        }
+    }
+
+    // MARK: Coach banner
+
+    private struct CoachState {
+        var text: String
+        var tone: CoachMessage.Tone
+        var action: (() -> Void)?
+        init(_ msg: CoachMessage, action: (() -> Void)? = nil) {
+            self.text = msg.text; self.tone = msg.tone; self.action = action
+        }
+        init(text: String, tone: CoachMessage.Tone, action: (() -> Void)? = nil) {
+            self.text = text; self.tone = tone; self.action = action
+        }
+    }
+
+    private func stepIndex(_ s: GameState, myTurn: Bool) -> Int? {
+        guard myTurn else { return nil }
+        if s.phase == .draw { return 0 }
+        return (selectedID != nil && tray == nil) ? 2 : 1
+    }
+
+    private func coachState(_ s: GameState, me: PlayerState, myTurn: Bool, playing: Bool, openGroups: [[Int]]?,
+                            selected: Card?, targets: [(meld: Int, options: [LayOffOption])]) -> CoachState {
+        // 1. a message she just caused (hint, undo result, gentle refusal)
+        if let local { return CoachState(local, action: nil) }
+        // 2. the session's persistent banner (joker taken, turn clock, undo result)
+        if let b = session.banner, b != dismissedBanner {
+            if b.key == "online.timeLeft" {
+                let left = CoachMessage(key: b.key, args: b.args, tone: .warning).text
+                return CoachState(text: left + " — " + L("online.moreTime"), tone: .warning,
+                                  action: { session.requestMoreTime() })
+            }
+            let tone: CoachMessage.Tone = b.tone == .ready ? .ready : (b.tone == .warning ? .warning : .info)
+            return CoachState(CoachMessage(key: b.key, args: b.args, tone: tone), action: nil)
+        }
+        // 3. derived from the state of the game
+        guard s.phase == .draw || s.phase == .play else { return CoachState(CoachMessage(key: "coach.arrange"), action: nil) }
+        if !myTurn {
+            if canClaimNow, let top = s.discard.last {
+                return CoachState(CoachMessage(key: "coach.claimOffer", args: [top.label], tone: .ready), action: nil)
+            }
+            if turnDone { return CoachState(CoachMessage(key: "coach.turnDone", args: [s.players[s.current].name]), action: nil) }
+            return CoachState(CoachMessage(key: "coach.otherTurn", args: [s.players[s.current].name]), action: nil)
+        }
+        if s.phase == .draw { return CoachState(CoachMessage(key: "coach.yourTurnDraw"), action: nil) }
+        if let c = selected {
+            if !targets.isEmpty { return CoachState(CoachMessage(key: "coach.pickTarget", tone: .ready), action: nil) }
+            // A joker she has just swapped off the table cannot be played this turn — say so, never stay silent.
+            if c.isJoker && me.frozenJokers.contains(c.id) {
+                return CoachState(CoachMessage(key: "coach.jokerFrozen", tone: .warning), action: nil)
+            }
+            if c.isJoker { return CoachState(CoachMessage(key: "coach.jokerWarning", tone: .warning), action: nil) }
+            return CoachState(CoachMessage(key: "coach.discardConfirm", args: [c.label]), action: nil)
+        }
+        if !me.opened {
+            if !s.canOpenNow(seat: mySeat) { return CoachState(CoachMessage(key: "coach.cannotOpenYet"), action: nil) }
+            if let groups = openGroups {
+                return CoachState(CoachMessage(key: "coach.openReady", tone: .ready), action: { openTray(prefill: groups) })
+            }
+            let missing = Advisor.contractProgress(state: s, seat: mySeat).filter { !$0.satisfied }
+            if missing.count == 1, missing[0].size - missing[0].have == 1 {
+                return CoachState(CoachMessage(key: "coach.openMissingOne",
+                                                    args: [L10n.groupName(kind: missing[0].kind, size: missing[0].size)]), action: nil)
+            }
+            if !missing.isEmpty {
+                let names = missing.map { L10n.groupName(kind: $0.kind, size: $0.size) }.joined(separator: ", ")
+                return CoachState(CoachMessage(key: "coach.openMissing", args: [names]), action: nil)
+            }
+            return CoachState(CoachMessage(key: "coach.arrange"), action: nil)
+        }
+        if !s.canLayOff(seat: mySeat) { return CoachState(CoachMessage(key: "coach.layOffWait"), action: nil) }
+        let anyFits = me.hand.contains { !Advisor.legalTargets(state: s, seat: mySeat, card: $0.id).isEmpty }
+        if anyFits { return CoachState(CoachMessage(key: "coach.layOffAvailable", tone: .ready), action: nil) }
+        return CoachState(CoachMessage(key: "coach.discardPrompt"), action: nil)
+    }
+
+    // MARK: Stage (the only place with actionable controls)
+
+    @ViewBuilder
+    private func stage(_ s: GameState, me: PlayerState, myTurn: Bool, playing: Bool,
+                       openGroups: [[Int]]?, selected: Card?) -> some View {
+        if playing {
+            actionStage(openGroups: openGroups, selected: selected)
+        } else {
+            pilesStage(s, canDraw: s.phase == .draw && myTurn, me: me)
+        }
+    }
+
+    @ViewBuilder
+    private func actionStage(openGroups: [[Int]]?, selected: Card?) -> some View {
+        if let c = selected {
+            HStack(spacing: Theme.M.s) {
+                Button(L("game.discardCard", c.label)) { discard(c) }
+                    .buttonStyle(PrimaryButtonStyle())
+                Button(L("game.deselect")) { clearMessages(); selectedID = nil }
+                    .buttonStyle(QuietButtonStyle()).frame(width: 118)
+            }
+        } else if let groups = openGroups {
+            HStack(spacing: Theme.M.s) {
+                Button(L("game.showOpening")) { openTray(prefill: groups) }
+                    .buttonStyle(ReadyButtonStyle())
+                Button(L("game.arrangeMyself")) { openTray(prefill: nil) }
+                    .buttonStyle(QuietButtonStyle()).frame(width: 138)
+            }
+        }
+    }
+
+    private func pilesStage(_ s: GameState, canDraw: Bool, me: PlayerState) -> some View {
+        let top = s.discard.last
+        let claimsLeft = max(0, s.config.outOfTurnPickLimit - me.claimsUsed)
+        return HStack(alignment: .top, spacing: Theme.M.s) {
+            PileTile(card: Card.hidden, faceDown: true, cardW: pileCardW,
+                     title: L("game.drawDeck"), detail: L("game.drawDeckCount", s.deck.count),
+                     enabled: canDraw, ring: nil) { drawAction(.drawDeck) }
+            PileTile(card: top, faceDown: false, cardW: pileCardW,
+                     title: top.map { L("game.drawDiscard", $0.label) } ?? "", detail: nil,
+                     enabled: canDraw && top != nil, ring: nil) { drawAction(.drawDiscard) }
+            if canClaimNow, let top {
+                PileTile(card: top, faceDown: false, cardW: pileCardW,
+                         title: L("game.claim", top.label),
+                         detail: L("game.claimLeft", claimsLeft),
+                         extra: s.config.outOfTurnPickExtraCard ? L("game.claimDetail") : nil,
+                         enabled: true, ring: claimStart.map { ($0, settings.gameSpeed.claimWindow) }) { drawAction(.claim) }
+            } else if session.canSkipClaimWait && canDraw {
+                // Her own draw is being held for the out-of-turn window: let her go on at once.
+                Button(L("game.skipClaim")) { session.skipClaimWait() }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .frame(maxWidth: .infinity)
+            } else {
+                Color.clear.frame(maxWidth: .infinity, minHeight: 1)   // permanently reserved slot: layout never shifts
+            }
+        }
+        .frame(height: pilesStageHeight)
+    }
+
+    // MARK: Sheets
+
+    @ViewBuilder
+    private func sheetContent(_ sh: GameSheet) -> some View {
+        switch sh {
+        case .scores:
+            if let s = session.state { ScoreboardView(state: s, mySeat: mySeat) }
+        case .help:
+            helpSheet
+        case .goal:
+            if let s = session.state { goalSheet(s) }
+        case .table:
+            if let s = session.state { tableSheet(s) }
+        case .rules:
+            RulesView(onBack: { sheet = nil }).environmentObject(AppSettings.shared)
+        case .layOff(let p):
+            LayOffSheet(pending: p,
+                        onPick: { opt in
+                            sheet = nil
+                            performLayOff(card: p.card, meld: p.meld, option: opt)
+                        },
+                        onCancel: { sheet = nil })
+        }
+    }
+
+    private var helpSheet: some View {
+        VStack(spacing: Theme.M.m) {
+            Text(L("game.help")).font(Theme.title).foregroundStyle(Theme.ink)
+            Button(L("game.helpThisHand")) { switchSheet(.goal) }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.scoreboard")) { switchSheet(.scores) }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.helpHowTo")) { switchSheet(.rules) }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.helpTutorial")) {
+                sheet = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showTutorial = true }
+            }.buttonStyle(SecondaryButtonStyle())
+            Button(L("common.close")) { sheet = nil }.buttonStyle(QuietButtonStyle())
+        }
+        .padding(Theme.M.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.canvas.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+    }
+
+    private func switchSheet(_ next: GameSheet) {
+        sheet = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { sheet = next }
+    }
+
+    private func goalSheet(_ s: GameState) -> some View {
+        let items = Advisor.contractProgress(state: s, seat: mySeat)
+        let byID = Dictionary(s.players[mySeat].hand.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return VStack(alignment: .leading, spacing: Theme.M.m) {
+            Text(L("game.helpThisHand")).font(Theme.title).foregroundStyle(Theme.ink)
+            Text(L("game.goal", L10n.contractPhrase(s.contract))).font(Theme.headline).foregroundStyle(Theme.ink)
+            if s.contract.goOutFromHand {
+                Text(L("tray.goOutRule")).font(Theme.body).foregroundStyle(Theme.ink)
+            }
+            ForEach(Array(items.enumerated()), id: \.offset) { _, it in
+                HStack(spacing: 8) {
+                    Image(systemName: it.satisfied ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .font(.system(size: 28)).foregroundStyle(it.satisfied ? Theme.success : Theme.warning)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(it.satisfied ? L("tray.ok", L10n.groupName(kind: it.kind, size: it.size))
+                                          : L10n.groupName(kind: it.kind, size: it.size))
+                            .font(Theme.bodyStrong).foregroundStyle(it.satisfied ? Theme.success : Theme.warning)
+                        if it.satisfied {
+                            Text(it.cardIDs.compactMap { byID[$0]?.label }.joined(separator: " "))
+                                .font(Theme.body).foregroundStyle(Theme.ink)
+                        } else if it.size - it.have == 1 {
+                            Text(L("group.missingOne")).font(Theme.body).foregroundStyle(Theme.warning)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            Spacer(minLength: 0)
+            Button(L("common.close")) { sheet = nil }.buttonStyle(SecondaryButtonStyle())
+        }
+        .padding(Theme.M.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.canvas.ignoresSafeArea())
+    }
+
+    private func tableSheet(_ s: GameState) -> some View {
+        let me = s.players[mySeat]
+        let playing = s.current == mySeat && s.phase == .play
+        let card = me.hand.first { $0.id == selectedID }
+        let ids = Set(targetsFor(s, card: card, allowed: playing && s.canLayOff(seat: mySeat)).map { $0.meld })
+        return VStack(spacing: Theme.M.m) {
+            HStack {
+                Text(L("table.title")).font(Theme.title).foregroundStyle(Theme.onFelt)
+                Spacer()
+                Button(L("common.close")) { sheet = nil }.buttonStyle(QuietButtonStyle()).frame(width: 130)
+            }
+            ScrollView {
+                meldsList(s, targetIDs: ids, width: 340, onTap: { tapMeld($0, s) })
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(Theme.M.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.felt.ignoresSafeArea())
+    }
+
+    // MARK: Actions
+
+    private var trayBinding: Binding<TrayState> {
+        Binding(get: { tray ?? TrayState() },
+                set: { new in
+                    if let old = tray, old.plates != new.plates { trayHistory.append(old) }
+                    trayNotice = nil
+                    tray = new
+                })
+    }
+
+    /// Any action of hers clears the previous hint and dismisses the session's banner.
+    private func clearMessages() {
+        local = nil
+        hintIDs = []
+        dismissedBanner = session.banner
+    }
+
+    private func tapCard(_ id: Int, _ s: GameState) {
+        clearMessages()
+        Feedback.tap()
+        if tray != nil {
+            var t = tray ?? TrayState()
+            trayNotice = nil
+            trayHistory.append(t)
+            t.toggle(id)
+            withAnimation(Theme.anim(0.2)) { tray = t }
+            return
+        }
+        selectedID = (selectedID == id) ? nil : id
+    }
+
+    private func drawAction(_ a: Action) {
+        clearMessages()
+        selectedID = nil
+        session.submit(a)
+        Feedback.deal()
+    }
+
+    private func discard(_ c: Card) {
+        clearMessages()
+        selectedID = nil
+        session.submit(.discard(card: c.id))
+        turnDone = true
+        Feedback.discard()
+    }
+
+    private func sort(byRank: Bool) {
+        guard let s = session.state, s.players.indices.contains(mySeat) else { return }
+        clearMessages()
+        selectedID = nil
+        let hand = s.players[mySeat].hand
+        if byRank { arrange.sortByRank(hand: hand) } else { arrange.sortBySuit(hand: hand) }
+        Feedback.deal()
+    }
+
+    private func autoArrange(_ s: GameState, me: PlayerState) {
+        clearMessages()
+        selectedID = nil
+        withAnimation(Theme.anim(0.3)) {
+            arrange.autoArrange(hand: me.hand, contract: s.contract, config: s.config)
+        }
+        local = CoachMessage(key: "coach.autoArranged")
+        Feedback.deal()
+    }
+
+    private func nudge(_ delta: Int, me: PlayerState) {
+        guard let id = selectedID else { return }
+        arrange.nudge(id, by: delta, hand: me.hand)
+        Feedback.tap()
+    }
+
+    private func undo(_ s: GameState) {
+        hintIDs = []
+        local = nil
+        if tray != nil, let prev = trayHistory.popLast() {
+            withAnimation(Theme.anim(0.2)) { tray = prev }
+            Feedback.tap()
+            return
+        }
+        if arrange.undo(hand: s.players[mySeat].hand) {
+            selectedID = nil
+            Feedback.tap()
+            return
+        }
+        // Turn undo (offline) or the plain-language reason why not (session posts the banner).
+        dismissedBanner = nil
+        selectedID = nil
+        tray = nil
+        trayHistory = []
+        session.undo()
+        Feedback.tap()
+    }
+
+    private func showHint() {
+        guard let s = session.state, s.players.indices.contains(mySeat) else { return }
+        clearMessages()
+        dismissedBanner = session.banner
+        let me = s.players[mySeat]
+        guard let h = session.hint() else { local = CoachMessage(key: "coach.noHint"); return }
+        switch h.kind {
+        case .drawDeck, .drawDiscard:
+            local = CoachMessage(key: "coach.drawHelp", tone: .ready)
+        case .claim:
+            local = CoachMessage(key: "coach.claimOffer", args: [s.discard.last?.label ?? ""], tone: .ready)
+        case .openNow:
+            hintIDs = Set(h.groups.flatMap { $0 })
+            local = CoachMessage(key: "coach.openReady", tone: .ready)
+        case .layOff:
+            hintIDs = Set(h.cardIDs)
+            selectedID = h.cardIDs.first
+            local = CoachMessage(key: "coach.pickTarget", tone: .ready)
+        case .discard:
+            if let id = h.discardID ?? h.cardIDs.first, me.hand.contains(where: { $0.id == id }) {
+                selectedID = id
+                hintIDs = [id]
+            }
+            local = CoachMessage(key: "coach.discardPrompt", tone: .ready)
+        case .wait:
+            local = CoachMessage(key: "coach.otherTurn", args: [s.players[s.current].name])
+        case .cannotOpenYet:
+            local = CoachMessage(key: "coach.cannotOpenYet")
+        case .needCards:
+            let names = h.missing.map { L10n.groupName(kind: $0.kind, size: $0.size) }.joined(separator: ", ")
+            local = names.isEmpty ? CoachMessage(key: "coach.noHint")
+                                  : CoachMessage(key: "coach.openMissing", args: [names])
+        case .none:
+            local = CoachMessage(key: "coach.noHint")
+        }
+    }
+
+    // MARK: Opening
+
+    private func openTray(prefill: [[Int]]?) {
+        clearMessages()
+        trayNotice = nil
+        selectedID = nil
+        trayHistory = []
+        var t = TrayState()
+        if let prefill { t.fill(prefill) }
+        withAnimation(Theme.anim(0.3)) { tray = t }
+    }
+
+    private func closeTray() {
+        clearMessages()
+        trayHistory = []
+        withAnimation(Theme.anim(0.3)) { tray = nil }
+    }
+
+    private func helpFillTray(_ s: GameState, openGroups: [[Int]]?) {
+        clearMessages()
+        if let g = openGroups ?? Advisor.canOpenNow(state: s, seat: mySeat) {
+            trayHistory.append(tray ?? TrayState())
+            var t = TrayState()
+            t.fill(g)
+            withAnimation(Theme.anim(0.3)) { tray = t }
+        } else {
+            let missing = Advisor.contractProgress(state: s, seat: mySeat).filter { !$0.satisfied }
+                .map { L10n.groupName(kind: $0.kind, size: $0.size) }.joined(separator: ", ")
+            trayNotice = missing.isEmpty ? L("coach.noHint") : L("tray.cannotYet", missing)
+        }
+    }
+
+    private func commitOpen(_ groups: [[Int]], _ discard: Int?) {
+        clearMessages()
+        selectedID = nil
+        session.submit(.open(groups: groups, discard: discard))
+        Feedback.success()
+        withAnimation(Theme.anim(0.5)) { tray = nil }
+        trayHistory = []
+    }
+
+    // MARK: Lay off (select a card, then tap a glowing group)
+
+    private func tapMeld(_ m: Meld, _ s: GameState) {
+        guard s.players.indices.contains(mySeat) else { return }
+        let me = s.players[mySeat]
+        let playing = s.current == mySeat && s.phase == .play
+        clearMessages()
+        guard playing, let card = me.hand.first(where: { $0.id == selectedID }) else { return }
+        guard me.opened, s.canLayOff(seat: mySeat) else {
+            local = CoachMessage(key: "coach.layOffWait", tone: .warning)
+            return
+        }
+        let opts = m.options(for: card, config: s.config)
+        switch opts.count {
+        case 0:
+            local = CoachMessage(key: "coach.pickTarget", tone: .warning)
+        case 1:
+            sheet = nil
+            performLayOff(card: card, meld: m, option: opts[0])
+        default:
+            sheet = .layOff(PendingLayOff(card: card, meld: m, options: opts))
+        }
+    }
+
+    private func performLayOff(card: Card, meld: Meld, option: LayOffOption) {
+        selectedID = nil
+        session.submit(.layOff(card: card.id, meld: meld.id, option: option))
+        Feedback.tap()
+    }
+}
+
+// MARK: - Pile tile (deck / discard / claim)
+
+private struct PileTile: View {
+    let card: Card?
+    let faceDown: Bool
+    let cardW: CGFloat
+    let title: String
+    let detail: String?
+    var extra: String? = nil
+    let enabled: Bool
+    let ring: (start: Date, duration: Double)?
+    let action: () -> Void
+
+    var body: some View {
+        if enabled {
+            Button(action: action) { tile }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel([title, detail, extra].compactMap { $0 }.joined(separator: ". "))
+        } else {
+            tile
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([title, detail, extra].compactMap { $0 }.joined(separator: ". "))
+        }
+    }
+
+    private var tile: some View {
+        VStack(spacing: 4) {
+            ZStack {
+                if let card {
+                    CardView(card, width: cardW, faceDown: faceDown)
+                } else {
+                    CardSlotView(width: cardW, caption: nil)
+                }
+            }
+            .frame(height: CardView.height(forWidth: cardW))
+            VStack(spacing: 0) {
+                Text(title).font(Theme.label).lineLimit(2).multilineTextAlignment(.center)
+                if let detail { Text(detail).font(Theme.small).lineLimit(1).minimumScaleFactor(0.85) }
+                if let extra { Text(extra).font(Theme.small).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85) }
+            }
+            .frame(height: 80, alignment: .top)
+        }
+        .foregroundStyle(enabled ? Theme.onAccent : Theme.onFelt)
+        .padding(6)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
+            .fill(enabled ? Theme.accent : Theme.feltDeep))
+        .overlay(alignment: .topTrailing) {
+            if let ring { ClaimRing(start: ring.start, duration: ring.duration).padding(4) }
+        }
+    }
+}
+
+private struct PressScaleStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1)
+    }
+}
+
+/// Countdown ring with the seconds left in the middle (never colour-only).
+private struct ClaimRing: View {
+    let start: Date
+    let duration: Double
+
+    var body: some View {
+        TimelineView(.periodic(from: start, by: 0.25)) { ctx in
+            let left = max(0, duration - ctx.date.timeIntervalSince(start))
+            ZStack {
+                Circle().stroke(Theme.onAccent.opacity(0.25), lineWidth: 5)
+                Circle().trim(from: 0, to: CGFloat(left / max(duration, 1)))
+                    .stroke(Theme.onAccent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int(ceil(left)))").font(Theme.label).foregroundStyle(Theme.onAccent)
+            }
+            .frame(width: 36, height: 36)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Lay-off choice: two pictures first, words second
+
+private struct LayOffSheet: View {
+    let pending: PendingLayOff
+    let onPick: (LayOffOption) -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        VStack(spacing: Theme.M.m) {
+            Text(L("table.frontOrBack")).font(Theme.title).foregroundStyle(Theme.onFelt)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollView {
+                VStack(spacing: Theme.M.m) {
+                    ForEach(Array(pending.options.enumerated()), id: \.offset) { _, opt in
+                        Button { onPick(opt) } label: {
+                            VStack(spacing: 8) {
+                                MeldView(result(opt), width: 56, showCaption: false, maxWidth: 320)
+                                Text(caption(opt)).font(Theme.buttonLarge).foregroundStyle(Theme.onAccent)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding(Theme.M.m)
+                            .frame(maxWidth: .infinity)
+                            .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.accent))
+                        }
+                        .buttonStyle(PressScaleStyle())
+                        .accessibilityLabel(caption(opt))
+                    }
+                }
+            }
+            Button(L("game.deselect"), action: onCancel).buttonStyle(OnFeltButtonStyle())
+        }
+        .padding(Theme.M.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.felt.ignoresSafeArea())
+    }
+
+    private func result(_ opt: LayOffOption) -> Meld {
+        var m = pending.meld
+        _ = m.apply(opt, card: pending.card)
+        return m
+    }
+
+    private func caption(_ opt: LayOffOption) -> String {
+        switch opt {
+        case .runLow: return L("table.toFront")
+        case .runHigh, .setAdd: return L("table.toBack")
+        case .swap: return L("table.swapJoker")
         }
     }
 }

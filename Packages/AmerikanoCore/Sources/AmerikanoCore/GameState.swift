@@ -65,6 +65,7 @@ public enum Action: Codable, Sendable, Equatable {
     case layOff(card: Int, meld: Int, option: LayOffOption)
     case discard(card: Int)
     case nextHand
+    case moreTime                                // online: ask the host for 60 more seconds (handled by the session, not the engine)
 }
 
 public struct GameState: Codable, Sendable {
@@ -87,6 +88,10 @@ public struct GameState: Codable, Sendable {
     public var reshuffles = 0
     public var log: [String] = []
     public var eventSeq = 0
+    /// Set when the game was created with a seed: every deal is then reproducible.
+    public var seed: UInt64? = nil
+    /// Online only: when the current player's time runs out. Set by the host session, shown to everyone.
+    public var turnDeadline: Date? = nil
 
     public var contract: Contract { contracts[min(handIndex, contracts.count - 1)] }
     public var handCount: Int { contracts.count }
@@ -94,22 +99,65 @@ public struct GameState: Codable, Sendable {
     // MARK: Kurulum
 
     public init(players: [PlayerState], config: RuleConfig) {
+        self.init(players: players, config: config, seedValue: nil)
+    }
+
+    /// Provably reproducible deals: the same seed always gives the same hands, in every hand of the game.
+    public init(players: [PlayerState], config: RuleConfig, seed: UInt64) {
+        self.init(players: players, config: config, seedValue: seed)
+    }
+
+    private init(players: [PlayerState], config: RuleConfig, seedValue: UInt64?) {
         self.config = config
         self.players = players
+        self.seed = seedValue
         var hands = RuleSets.find(config.ruleSetId).hands
         if config.handOrder == .random {
             let last = hands.last(where: { $0.goOutFromHand })
             var rest = hands.filter { $0.id != last?.id }
-            rest.shuffle()
+            if let seedValue { var rng = SeededRNG(seed: seedValue ^ 0xA5A5_A5A5); rest.shuffle(using: &rng) } else { rest.shuffle() }
             hands = rest + (last.map { [$0] } ?? [])
         }
         self.contracts = hands
         startHand()
     }
 
+    /// A hand with nothing dealt yet (used by `scripted`).
+    private init(emptyPlayers players: [PlayerState], config: RuleConfig) {
+        self.config = config
+        self.players = players
+        self.contracts = RuleSets.find(config.ruleSetId).hands
+    }
+
+    /// A fully specified deal for tutorials and tests. `deck` and `discard` are piles whose LAST card is the top.
+    public static func scripted(players: [PlayerState], config: RuleConfig,
+                                hands: [[Card]], deck: [Card], discard: [Card],
+                                contractIndex: Int) -> GameState {
+        var s = GameState(emptyPlayers: players, config: config)
+        s.handIndex = min(max(contractIndex, 0), s.contracts.count - 1)
+        s.dealer = players.count - 1
+        for i in s.players.indices { s.players[i].hand = i < hands.count ? hands[i] : [] }
+        s.deck = deck
+        s.discard = discard
+        s.current = 0
+        s.phase = .draw
+        s.addLog("El \(s.handIndex + 1): \(s.contract.name)")
+        return s
+    }
+
     public mutating func startHand() {
+        if let seed {
+            var rng = SeededRNG(seed: seed &+ UInt64(handIndex) &* 0x9E37_79B9_7F4A_7C15)
+            startHand(using: &rng)
+        } else {
+            var rng = SystemRandomNumberGenerator()
+            startHand(using: &rng)
+        }
+    }
+
+    private mutating func startHand<R: RandomNumberGenerator>(using rng: inout R) {
         var d = Card.makeDeck(decks: config.decks, jokers: config.jokers)
-        d.shuffle()
+        d.shuffle(using: &rng)
         deck = d
         discard = []
         melds = []
@@ -134,6 +182,7 @@ public struct GameState: Codable, Sendable {
         discardFresh = false
         current = (dealer + 1) % players.count
         phase = .draw
+        turnDeadline = nil
         addLog("El \(handIndex + 1): \(contract.name)")
     }
 
@@ -177,5 +226,18 @@ public struct GameState: Codable, Sendable {
     public func claimEligibleSeats() -> [Int] {
         guard phase == .draw, discardFresh, !discard.isEmpty else { return [] }
         return players.indices.filter { $0 != current && $0 != lastDiscardBy && players[$0].claimsUsed < config.outOfTurnPickLimit }
+    }
+}
+
+/// SplitMix64: small, fast and fully deterministic.
+public struct SeededRNG: RandomNumberGenerator, Sendable {
+    private var state: UInt64
+    public init(seed: UInt64) { state = seed }
+    public mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
     }
 }

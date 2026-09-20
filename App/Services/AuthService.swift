@@ -87,7 +87,7 @@ final class AuthService: ObservableObject {
         case .success(let auth):
             guard let cred = auth.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = cred.identityToken, let token = String(data: tokenData, encoding: .utf8),
-                  let nonce = currentNonce else { errorMessage = "Apple girişi tamamlanamadı."; return }
+                  let nonce = currentNonce else { errorMessage = L("error.appleIncomplete"); return }
             busy = true
             let fbCred = OAuthProvider.appleCredential(withIDToken: token, rawNonce: nonce, fullName: cred.fullName)
             Task {
@@ -135,7 +135,7 @@ final class AuthService: ObservableObject {
         user = nil
     }
 
-    static let notConfigured = "Online giriş henüz yapılandırılmadı. GoogleService-Info.plist dosyasını App klasörüne ekleyin (README'ye bakın)."
+    static var notConfigured: String { L("error.notConfigured") }
 
     // MARK: Yardımcılar
 

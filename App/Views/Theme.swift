@@ -1,48 +1,231 @@
 import SwiftUI
-import AmerikanoCore
+#if canImport(UIKit)
+import UIKit
+#endif
+
+// NOTE: This file is compiled for macOS by Tools/make_icon.swift. It must not import
+// AmerikanoCore and every UIKit-only API must live inside `#if canImport(UIKit)`.
+
+extension Color {
+    /// 0xRRGGBB literal.
+    init(hex: UInt32) {
+        self.init(.sRGB,
+                  red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255,
+                  opacity: 1)
+    }
+}
 
 enum Theme {
-    static let felt = LinearGradient(colors: [Color(red: 0.05, green: 0.34, blue: 0.22), Color(red: 0.02, green: 0.2, blue: 0.14)],
-                                     startPoint: .top, endPoint: .bottom)
-    static let gold = Color(red: 0.96, green: 0.78, blue: 0.3)
+    // MARK: Paper
+    static let canvas = Color(hex: 0xFFF7EC)
+    static let canvasDeep = Color(hex: 0xF6E7D2)
+    static let surface = Color(hex: 0xFFFFFF)
+    static let ink = Color(hex: 0x1A1614)
+    static let inkSoft = Color(hex: 0x4A423C)
+    static let line = Color(hex: 0xDCC9AE)
+
+    // MARK: Brand
+    static let primary = Color(hex: 0x8E2436)
+    static let primaryPressed = Color(hex: 0x74192B)
+    static let onPrimary = Color(hex: 0xFFFFFF)
+    static let accent = Color(hex: 0xE6A62C)
+    static let onAccent = Color(hex: 0x1A1614)
+    static let success = Color(hex: 0x10663A)
+    static let warning = Color(hex: 0x8A4B00)
+    static let danger = Color(hex: 0xA31220)
+
+    // MARK: Table
+    static let felt = Color(hex: 0x2A6145)
+    static let feltDeep = Color(hex: 0x1F4A35)
+    static let feltEdge = Color(hex: 0x17382A)
+    static let onFelt = Color(hex: 0xFFFFFF)
+    static let feltGradient = LinearGradient(colors: [Color(hex: 0x2A6145), Color(hex: 0x225238)],
+                                             startPoint: .top, endPoint: .bottom)
+
+    // MARK: Cards
+    static let cardFace = Color(hex: 0xFFFFFF)
+    static let cardInk = Color(hex: 0x111111)
+    static let cardBack = Color(hex: 0x8E2436)
+    static let cardEdge = Color(hex: 0x3A2E24)
+    static let cardLattice = Color(hex: 0xFFF6E7)
+    static let jokerInk = Color(hex: 0x6A2E86)
+
+    /// Suit.rawValue: 0 spades, 1 hearts, 2 diamonds, 3 clubs. nil = joker.
+    static func suitColor(_ suitRawValue: Int?, fourColor: Bool) -> Color {
+        guard let s = suitRawValue else { return jokerInk }
+        let red = Color(hex: 0xA80D26), green = Color(hex: 0x10663A), blue = Color(hex: 0x0B4FA8)
+        switch s {
+        case 0: return cardInk
+        case 1: return red
+        case 2: return fourColor ? blue : red
+        case 3: return fourColor ? green : cardInk
+        default: return cardInk
+        }
+    }
+
+    // MARK: Type (SF Rounded, Dynamic Type clamped to x1.35)
+    private static func scaled(_ size: CGFloat) -> CGFloat {
+        #if canImport(UIKit)
+        return min(UIFontMetrics(forTextStyle: .body).scaledValue(for: size), size * 1.35)
+        #else
+        return size
+        #endif
+    }
+    private static func font(_ size: CGFloat, _ weight: Font.Weight) -> Font {
+        .system(size: scaled(size), weight: weight, design: .rounded)
+    }
+    static func display(_ s: CGFloat = 40) -> Font { font(s, .bold) }
+    static var title: Font { font(30, .bold) }
+    static var headline: Font { font(26, .semibold) }
+    static var body: Font { font(20, .regular) }
+    static var bodyStrong: Font { font(20, .semibold) }
+    static var button: Font { font(22, .semibold) }
+    static var buttonLarge: Font { font(24, .semibold) }
+    static var label: Font { font(18, .semibold) }
+    static var number: Font { font(22, .semibold).monospacedDigit() }
+    static var small: Font { font(17, .regular) }
+
+    // MARK: Metrics
+    enum M {
+        static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 32
+        static let gutter: CGFloat = 16
+        static let minTap: CGFloat = 56
+        static let buttonPrimary: CGFloat = 68
+        static let buttonSecondary: CGFloat = 60
+        static let buttonQuiet: CGFloat = 56
+        static let coachBanner: CGFloat = 88
+        static let radiusChip: CGFloat = 14
+        static let radiusButton: CGFloat = 18
+        static let radiusPanel: CGFloat = 20
+        static let radiusTray: CGFloat = 24
+        static let tapGap: CGFloat = 12
+        static let pileCardWidth: CGFloat = 104
+        static let meldCardWidth: CGFloat = 64
+        static let trayCardWidth: CGFloat = 84
+    }
+
+    // MARK: Motion
+    /// Hook set by AppSettings so this file needs no dependency on it. Returns the game-speed multiplier.
+    static var animationScale: () -> Double = { 1 }
+
+    static var reduceMotionEnabled: Bool {
+        #if canImport(UIKit)
+        return UIAccessibility.isReduceMotionEnabled
+        #else
+        return false
+        #endif
+    }
+
+    /// Base duration multiplied by the game speed; `.linear(duration: 0)` under Reduce Motion.
+    static func anim(_ base: Double = 0.3) -> Animation {
+        if reduceMotionEnabled { return .linear(duration: 0) }
+        return .easeInOut(duration: base * animationScale())
+    }
+
+    // MARK: Legacy (kept so unmigrated views compile; remove once TABLE/SHELL land)
+    static let gold = accent
     static let panel = Color.black.opacity(0.28)
 }
 
-struct CardView: View {
-    let card: Card
-    var faceDown = false
-    var selected = false
-    var dimmed = false
-    var width: CGFloat = 54
+// MARK: - Button styles
 
-    private var color: Color { card.suit?.isRed == true ? Color(red: 0.8, green: 0.1, blue: 0.12) : .black }
+private struct ButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    var fill: Color
+    var text: Color
+    var border: Color? = nil
+    var borderWidth: CGFloat = 0
+    var font: Font
+    var height: CGFloat
+    var scaleOnPress = false
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: width * 0.13)
-                .fill(faceDown || card.isHidden ? AnyShapeStyle(LinearGradient(colors: [.indigo, .blue.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color.white))
-            RoundedRectangle(cornerRadius: width * 0.13)
-                .stroke(selected ? Theme.gold : Color.black.opacity(0.35), lineWidth: selected ? 3 : 1)
-            if faceDown || card.isHidden {
-                RoundedRectangle(cornerRadius: width * 0.08).stroke(Color.white.opacity(0.5), lineWidth: 1).padding(width * 0.08)
-            } else if card.isJoker {
-                VStack(spacing: 0) {
-                    Text("🃏").font(.system(size: width * 0.5))
-                    Text("JOKER").font(.system(size: width * 0.16, weight: .heavy)).foregroundStyle(.purple)
+        configuration.label
+            .font(font)
+            .foregroundStyle(text)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.85)
+            .padding(.horizontal, Theme.M.l)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(fill))
+            .overlay {
+                if let border {
+                    RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
+                        .strokeBorder(border, lineWidth: borderWidth)
                 }
-            } else {
-                VStack(spacing: 0) {
-                    Text(card.rankLabel).font(.system(size: width * 0.42, weight: .bold, design: .rounded))
-                    Text(card.suit?.symbol ?? "").font(.system(size: width * 0.42))
-                }.foregroundStyle(color)
             }
-        }
-        .frame(width: width, height: width * 1.42)
-        .opacity(dimmed ? 0.45 : 1)
-        .offset(y: selected ? -10 : 0)
-        .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-        .animation(.easeOut(duration: 0.12), value: selected)
+            .contentShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
+            .scaleEffect(scaleOnPress && configuration.isPressed ? 0.92 : 1)
     }
+}
+
+struct PrimaryButtonStyle: ButtonStyle {
+    var tint: Color = Theme.primary
+    var text: Color = Theme.onPrimary
+    init(tint: Color = Theme.primary, text: Color = Theme.onPrimary) { self.tint = tint; self.text = text }
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        let fill: Color = tint == Theme.primary ? (pressed ? Theme.primaryPressed : Theme.primary) : tint
+        ButtonBody(configuration: configuration, fill: fill, text: text,
+                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary)
+            .brightness(pressed && tint != Theme.primary ? -0.12 : 0)
+    }
+}
+
+struct ReadyButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ButtonBody(configuration: configuration, fill: Theme.accent, text: Theme.onAccent,
+                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary)
+            .brightness(configuration.isPressed ? -0.1 : 0)
+    }
+}
+
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ButtonBody(configuration: configuration,
+                   fill: configuration.isPressed ? Theme.canvasDeep : Theme.surface,
+                   text: Theme.primary, border: Theme.primary, borderWidth: 2.5,
+                   font: Theme.button, height: Theme.M.buttonSecondary)
+    }
+}
+
+struct QuietButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ButtonBody(configuration: configuration, fill: Theme.canvasDeep, text: Theme.ink,
+                   font: Theme.button, height: Theme.M.buttonQuiet, scaleOnPress: true)
+    }
+}
+
+struct OnFeltButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ButtonBody(configuration: configuration, fill: Color.white, text: Theme.ink,
+                   font: Theme.button, height: Theme.M.buttonSecondary, scaleOnPress: true)
+            .brightness(configuration.isPressed ? -0.06 : 0)
+    }
+}
+
+struct DestructiveTextButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ButtonBody(configuration: configuration,
+                   fill: configuration.isPressed ? Theme.canvasDeep : Color.clear,
+                   text: Theme.danger, border: Theme.danger, borderWidth: 2,
+                   font: Theme.button, height: Theme.M.buttonQuiet)
+    }
+}
+
+/// surface + radiusPanel + shadow.
+struct PanelBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.surface))
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+    }
+}
+
+extension View {
+    func panelBackground() -> some View { modifier(PanelBackground()) }
 }
 
 /// Basit satır-kaydıran yerleşim.
@@ -70,31 +253,5 @@ struct FlowLayout: Layout {
             x += s.width + spacing; rowH = max(rowH, s.height); maxW = max(maxW, x)
         }
         return (CGSize(width: maxW, height: y + rowH), frames)
-    }
-}
-
-struct MeldView: View {
-    let meld: Meld
-    var highlight = false
-    var body: some View {
-        HStack(spacing: -16) {
-            ForEach(meld.cards) { CardView(card: $0, width: 32) }
-        }
-        .padding(.horizontal, 6).padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.25)))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(highlight ? Theme.gold : .clear, lineWidth: 2))
-    }
-}
-
-struct PrimaryButtonStyle: ButtonStyle {
-    var tint: Color = Theme.gold
-    var text: Color = .black
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline).foregroundStyle(text)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 12).fill(tint.opacity(configuration.isPressed ? 0.7 : 1)))
-            .opacity(1)
     }
 }

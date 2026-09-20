@@ -3,138 +3,162 @@ import AmerikanoCore
 
 struct HomeView: View {
     @EnvironmentObject var auth: AuthService
+    @EnvironmentObject var settings: AppSettings
+    @ObservedObject private var store = GameStore.shared
     @State private var game: GameSession?
     @State private var sheet: Sheet?
     @State private var renaming = false
     @State private var newName = ""
+    @State private var confirmNewGame = false
 
-    enum Sheet: String, Identifiable { case bots, online, rules; var id: String { rawValue } }
+    enum Sheet: String, Identifiable {
+        case newGame, online, howTo, settings
+        var id: String { rawValue }
+    }
 
     var body: some View {
         ZStack {
-            Theme.felt.ignoresSafeArea()
-            VStack(spacing: 16) {
-                profile
-                Spacer()
-                Text("Amerikano").font(.system(size: 40, weight: .heavy, design: .rounded)).foregroundStyle(Theme.gold)
-                Button { sheet = .bots } label: { Label("Botlarla Oyna", systemImage: "cpu") }.buttonStyle(PrimaryButtonStyle())
-                Button { sheet = .online } label: { Label("Online Oyna", systemImage: "globe") }
-                    .buttonStyle(PrimaryButtonStyle(tint: .white.opacity(0.9)))
-                Button { sheet = .rules } label: { Label("Kurallar ve Eller", systemImage: "book") }
-                    .buttonStyle(PrimaryButtonStyle(tint: .white.opacity(0.25), text: .white))
-                Spacer()
+            Theme.canvas.ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: Theme.M.l) {
+                    profile
+                    header
+                    buttons
+                    Text(L("home.fairness"))
+                        .font(Theme.body)
+                        .foregroundStyle(Theme.inkSoft)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Theme.M.s)
+                }
+                .padding(.horizontal, Theme.M.gutter)
+                .padding(.vertical, Theme.M.l)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
             }
-            .padding(24)
         }
         .sheet(item: $sheet) { s in
             switch s {
-            case .bots: BotSetupView { g in sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { game = g } }
-            case .online: OnlineMenuView { g in sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { game = g } }
-            case .rules: RulesView()
+            case .newGame:
+                NewGameView(onBack: { sheet = nil }) { g in start(g) }
+                    .environmentObject(auth).environmentObject(settings)
+            case .online:
+                OnlineMenuView(onBack: { sheet = nil }) { g in start(g) }
+                    .environmentObject(auth).environmentObject(settings)
+            case .howTo:
+                HowToView(onBack: { sheet = nil }, onStartReal: {
+                    sheet = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openNewGame() }
+                })
+                .environmentObject(auth).environmentObject(settings)
+            case .settings:
+                SettingsView(onBack: { sheet = nil }, onNewGame: {
+                    sheet = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openNewGame() }
+                })
+                    .environmentObject(auth).environmentObject(settings)
             }
         }
         .fullScreenCover(item: $game) { g in GameView(session: g) { game = nil } }
-        .alert("Adını değiştir", isPresented: $renaming) {
-            TextField("Ad", text: $newName)
-            Button("Kaydet") { auth.rename(newName) }
-            Button("Vazgeç", role: .cancel) {}
+        .alert(L("home.rename"), isPresented: $renaming) {
+            TextField(L("login.namePlaceholder"), text: $newName)
+            Button(L("common.ok")) { auth.rename(newName) }
+            Button(L("common.cancel"), role: .cancel) {}
         }
+        .alert(L("home.discardSaveTitle"), isPresented: $confirmNewGame) {
+            Button(L("home.newGame"), role: .destructive) { sheet = .newGame }
+            Button(L("common.cancel"), role: .cancel) {}
+        } message: { Text(L("home.discardSaveBody")) }
     }
+
+    // MARK: Pieces
 
     private var profile: some View {
-        HStack(spacing: 12) {
-            Text(auth.user?.initial ?? "?").font(.title2.bold()).frame(width: 46, height: 46)
-                .background(Theme.gold, in: Circle()).foregroundStyle(.black)
-            VStack(alignment: .leading) {
-                Text(auth.user?.name ?? "").font(.headline)
-                Text(providerText).font(.caption).foregroundStyle(.white.opacity(0.7))
-            }
-            Spacer()
+        HStack(spacing: Theme.M.m) {
+            Text(auth.user?.initial ?? "?")
+                .font(Theme.headline)
+                .foregroundStyle(Theme.onAccent)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(Theme.accent))
+                .accessibilityHidden(true)
+            Text(auth.user?.name ?? "")
+                .font(Theme.bodyStrong)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+            Spacer(minLength: Theme.M.s)
             Menu {
-                Button("Adı değiştir") { newName = auth.user?.name ?? ""; renaming = true }
-                Button("Çıkış yap", role: .destructive) { auth.signOut() }
-            } label: { Image(systemName: "ellipsis.circle").font(.title2) }
-        }
-        .foregroundStyle(.white).padding(12).background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
-    }
-
-    private var providerText: String {
-        switch auth.user?.provider {
-        case .apple: return "Apple ile giriş yapıldı"
-        case .google: return "Google ile giriş yapıldı"
-        default: return "Misafir (online oyun için giriş yap)"
-        }
-    }
-}
-
-// MARK: Botlarla oyun kurulumu
-
-struct BotSetupView: View {
-    @EnvironmentObject var auth: AuthService
-    @Environment(\.dismiss) private var dismiss
-    let onStart: (GameSession) -> Void
-
-    @State private var playerCount = 4
-    @State private var level: BotLevel = .normal
-    @State private var config = RuleConfig()
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Oyuncular") {
-                    Stepper("Oyuncu sayısı: \(playerCount)", value: $playerCount, in: 3...5)
-                    Picker("Bot seviyesi", selection: $level) { ForEach(BotLevel.allCases, id: \.self) { Text($0.title).tag($0) } }
-                }
-                RuleOptionsSection(config: $config)
+                Button(L("home.rename")) { newName = auth.user?.name ?? ""; renaming = true }
+                Button(L("home.signOut"), role: .destructive) { auth.signOut() }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: Theme.M.minTap, height: Theme.M.minTap)
+                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvasDeep))
             }
-            .navigationTitle("Botlarla Oyna").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Kapat") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Başla") { start() }.bold() }
-            }
+            .accessibilityLabel(L("home.rename"))
         }
+        .padding(Theme.M.m)
+        .frame(minHeight: 72)
+        .panelBackground()
     }
 
-    private func start() {
-        let names = ["Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif"].shuffled()
-        var players = [PlayerState(id: 0, name: auth.user?.name ?? "Sen", uid: auth.user?.uid, isBot: false)]
-        for i in 1..<playerCount { players.append(PlayerState(id: i, name: names[i - 1], isBot: true, botLevel: level)) }
-        onStart(HostSession(state: GameState(players: players, config: config), mySeat: 0))
-    }
-}
-
-struct RuleOptionsSection: View {
-    @Binding var config: RuleConfig
-    var body: some View {
-        Section("Kurallar") {
-            Picker("El listesi", selection: $config.ruleSetId) { ForEach(RuleSets.all) { Text($0.name).tag($0.id) } }
-            Picker("El sırası", selection: $config.handOrder) {
-                Text("Sıralı").tag(HandOrder.sequential); Text("Karışık").tag(HandOrder.random)
-            }
-            Stepper("Ortadan alma hakkı: \(config.outOfTurnPickLimit)", value: $config.outOfTurnPickLimit, in: 0...5)
-            Toggle("Ortadan alınca +1 kart çek", isOn: $config.outOfTurnPickExtraCard)
-            Stepper("Açamama cezası: \(config.notOpenedPenalty)", value: $config.notOpenedPenalty, in: 0...200, step: 50)
+    private var header: some View {
+        VStack(spacing: Theme.M.xs) {
+            LogoView(size: 72)
+            Text(L("app.name")).font(Theme.display(40)).foregroundStyle(Theme.primary)
+            Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                .multilineTextAlignment(.center)
         }
+        .accessibilityElement(children: .combine)
     }
-}
 
-struct RulesView: View {
-    @Environment(\.dismiss) private var dismiss
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Özet") {
-                    Text("Her el için bir kontrat vardır (örn. üçlü küt + üçlü seri). Kart çek, kontratı tamamlayınca masaya aç, sonraki turlardan itibaren gruplara kart işle ve elini bitir. En düşük toplam ceza kazanır.")
-                    Text("İlk turda açılamaz • İlk açılışta joker yok • Açtıktan 1 tur sonra işlenir • Joker: 25, As: 11, J/Q/K: 10 puan")
-                    Text("Ortadan alma: sırası gelmeden atılan kartı al, karşılığında 1 fazladan kart çekersin (el başına en fazla 4).")
-                }
-                ForEach(RuleSets.all) { rs in
-                    Section(rs.name) {
-                        ForEach(Array(rs.hands.enumerated()), id: \.offset) { i, h in Text("\(i + 1). \(h.name)") }
+    private var saved: SavedSummary? { store.savedSummary }
+
+    @ViewBuilder private var buttons: some View {
+        VStack(spacing: Theme.M.m) {
+            if let s = saved {
+                Button { resume() } label: {
+                    VStack(spacing: 2) {
+                        Text(L("home.continue"))
+                        Text(L("home.continueDetail", s.handIndex + 1, L10n.contractPhrase(s.contract)))
+                            .font(Theme.label)
                     }
+                    .padding(.vertical, Theme.M.xs)
                 }
+                .buttonStyle(ReadyButtonStyle())
             }
-            .navigationTitle("Kurallar").toolbar { Button("Kapat") { dismiss() } }
+
+            VStack(spacing: Theme.M.xs) {
+                if saved != nil {
+                    Button { confirmNewGame = true } label: { Text(L("home.newGame")) }
+                        .buttonStyle(SecondaryButtonStyle())
+                } else {
+                    Button { openNewGame() } label: { Text(L("home.newGame")) }
+                        .buttonStyle(PrimaryButtonStyle())
+                }
+                Text(L("home.newGameDetail")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+            }
+
+            Button { sheet = .online } label: { Text(L("home.online")) }
+                .buttonStyle(SecondaryButtonStyle())
+            Button { sheet = .howTo } label: { Text(L("home.howTo")) }
+                .buttonStyle(SecondaryButtonStyle())
+            Button { sheet = .settings } label: { Text(L("home.settings")) }
+                .buttonStyle(QuietButtonStyle())
         }
+    }
+
+    // MARK: Actions
+
+    private func openNewGame() { sheet = .newGame }
+
+    private func resume() {
+        if let g = GameStore.shared.resume() { game = g }
+    }
+
+    private func start(_ g: GameSession) {
+        sheet = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { game = g }
     }
 }

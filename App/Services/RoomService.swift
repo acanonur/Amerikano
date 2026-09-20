@@ -24,10 +24,10 @@ enum RoomError: LocalizedError {
     case notFound, full, started, notConfigured
     var errorDescription: String? {
         switch self {
-        case .notFound: return "Oda bulunamadı."
-        case .full: return "Oda dolu."
-        case .started: return "Oyun çoktan başladı."
-        case .notConfigured: return AuthService.notConfigured
+        case .notFound: return L("error.roomNotFound")
+        case .full: return L("error.roomFull")
+        case .started: return L("error.gameStarted")
+        case .notConfigured: return L("error.notConfigured")
         }
     }
 }
