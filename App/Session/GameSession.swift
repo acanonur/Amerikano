@@ -232,12 +232,7 @@ final class HostSession: GameSession {
     /// lay-off, so the table keeps moving without making decisions that matter. The second time in a row the seat
     /// goes on autopilot until the person says they are back.
     private func turnTimedOut(_ seat: Int) {
-        guard var s = state, s.current == seat, s.phase == .draw || s.phase == .play, !s.players[seat].isBot else { return }
-        if away.timedOut(seat) { s.setAway(seat, true) }
-        for _ in 0..<2 {
-            guard s.current == seat, let action = Bot.timeoutAction(state: s, seat: seat) else { break }
-            do { try s.apply(action, by: seat) } catch { break }
-        }
+        guard var s = state, s.playTimeout(seat: seat, tracker: &away) else { return }
         state = s
         changed()
     }

@@ -29,8 +29,10 @@ Online oyun için Firebase gerekir; ayrıntılı adımlar `docs/RELEASE.md` içi
 
 1. Firebase projesi aç, iOS uygulaması ekle (bundle id yukarıdakiyle aynı olmalı).
 2. Authentication → Apple ve Google sağlayıcılarını etkinleştir. Firestore'u aç.
-3. `firebase deploy --only firestore` ile `firestore.rules` ve otomatik temizlik (TTL) ayarlarını yayınla.
-4. `GoogleService-Info.plist` dosyasını `App/` altına koy.
+3. `firebase deploy --only firestore` ile `firestore.rules` ve otomatik temizlik (TTL) ayarlarını yayınla (kurallar değiştikçe tekrar).
+4. `GoogleService-Info.plist` dosyasını `App/` altına koy ve uygulamayı yeniden derle: ana ekranda **Online Oyna** düğmesi belirir.
+5. Herkese açmadan önce projeyi **Blaze** (kullandıkça öde) planına al ve bütçe uyarısı kur: rastgele masalar tanımadığınız kişileri getirir, kullanım sizin denetiminizde değildir (bir oyun yaklaşık bir kuruş eder; ayrıntı `docs/RELEASE.md` §4.6).
+6. İki gerçek telefonla dene (`docs/RELEASE.md` §6): rastgele masa, masadan ayrılma, ev sahibinin ekranını kilitleme.
 
 **`GoogleService-Info.plist` yoksa uygulama yine çalışır:** yalnızca bilgisayara karşı (misafir) oynanır; Apple/Google girişi ve "Online Oyna" (rastgele masa, arkadaşlarla oda) hiç gösterilmez.
 

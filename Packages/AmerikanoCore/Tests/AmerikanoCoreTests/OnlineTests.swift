@@ -201,6 +201,36 @@ final class OnlineTests: XCTestCase {
         XCTAssertNotEqual(id, joker.id)
     }
 
+    func testPlayTimeoutDrawsAndDiscardsThenTheTurnMovesOn() {
+        var state = table(humans: 4, seed: 5)
+        var tracker = AwayTracker()
+        let seat = state.current
+        let handBefore = state.players[seat].hand.count
+
+        XCTAssertTrue(state.playTimeout(seat: seat, tracker: &tracker))
+        XCTAssertNotEqual(state.current, seat, "the turn moved on")
+        XCTAssertEqual(state.players[seat].hand.count, handBefore, "one card drawn, one thrown away")
+        XCTAssertFalse(state.players[seat].isAway, "the first missed turn is only a missed turn")
+        XCTAssertEqual(tracker.missedTurns(seat), 1)
+        XCTAssertFalse(state.players[seat].opened, "the host never opens for somebody")
+    }
+
+    func testPlayTimeoutIgnoresSeatsThatAreNotUpOrNotPeople() {
+        var state = table(humans: 3, seed: 9)
+        var tracker = AwayTracker()
+        // A person whose turn it is not.
+        let waiting = state.players.indices.first { $0 != state.current && !state.players[$0].isBot }!
+        let before = state.eventSeq
+        XCTAssertFalse(state.playTimeout(seat: waiting, tracker: &tracker), "not that seat's turn")
+        XCTAssertFalse(state.playTimeout(seat: 17, tracker: &tracker), "no such seat")
+        XCTAssertEqual(state.eventSeq, before)
+        XCTAssertEqual(tracker.missedTurns(waiting), 0, "a seat that was not up cannot have missed anything")
+
+        // A computer's turn is never timed out.
+        var botTurn = table(humans: 0, seed: 9)
+        XCTAssertFalse(botTurn.playTimeout(seat: botTurn.current, tracker: &tracker))
+    }
+
     /// A table where one person never answers: every turn of theirs is played by the timeout rule, and the game
     /// still reaches its end (it must not stall).
     func testAFullGameWithAnAbsentPersonFinishes() throws {
@@ -208,22 +238,21 @@ final class OnlineTests: XCTestCase {
         var tracker = AwayTracker()
         let absent = 2
         var steps = 0
+        var wentAwayAt: Int?
         while state.phase != .gameOver && steps < 200_000 {
             steps += 1
             if state.phase == .handOver { try state.apply(.nextHand, by: 0); continue }
             let seat = state.current
-            if seat == absent && !state.players[seat].isBot && !state.players[seat].isAway {
-                // The host's timeout rule: draw and discard, no more.
-                if tracker.timedOut(seat) { state.setAway(seat, true) }
-                while state.current == seat && (state.phase == .draw || state.phase == .play) {
-                    guard let a = Bot.timeoutAction(state: state, seat: seat) else { break }
-                    try state.apply(a, by: seat)
-                }
+            if seat == absent && !state.players[seat].isAway {
+                XCTAssertTrue(state.playTimeout(seat: seat, tracker: &tracker))
+                if state.players[seat].isAway && wentAwayAt == nil { wentAwayAt = tracker.missedTurns(seat) }
                 continue
             }
+            // Everybody else plays normally; an away person's seat is played by the computer.
             try state.apply(Bot.nextAction(state: state, seat: seat), by: seat)
         }
         XCTAssertEqual(state.phase, .gameOver, "an absent person must not stall the table")
         XCTAssertTrue(state.players[absent].isAway)
+        XCTAssertEqual(wentAwayAt, AwayTracker.autopilotAfter, "autopilot starts with the second missed turn in a row")
     }
 }

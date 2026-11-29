@@ -123,6 +123,24 @@ extension GameState {
     }
 }
 
+extension GameState {
+    /// The host's answer when a person's time runs out: the draw and one discard are played for them (never an
+    /// opening or a lay-off), and the second miss in a row puts the seat on autopilot until the person is back.
+    /// Does nothing (and returns false) when it is not a person's turn.
+    @discardableResult
+    public mutating func playTimeout(seat: Int, tracker: inout AwayTracker) -> Bool {
+        guard players.indices.contains(seat), !players[seat].isBot, current == seat,
+              phase == .draw || phase == .play else { return false }
+        if tracker.timedOut(seat) { setAway(seat, true) }
+        var played = false
+        for _ in 0..<2 {   // at most the draw and the discard
+            guard current == seat, let action = Bot.timeoutAction(state: self, seat: seat) else { break }
+            do { try apply(action, by: seat); played = true } catch { break }
+        }
+        return played
+    }
+}
+
 extension Bot {
     /// What the host plays for a person whose time ran out: the draw from the deck and then the card the computer
     /// would throw away. Never an opening or a lay-off, so somebody who was only slow does not lose cards to a bad
