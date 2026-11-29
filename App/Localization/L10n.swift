@@ -383,6 +383,7 @@ enum L10n {
         "score.remaining": "Elinde kalanlar",
         // Hesap, gizlilik ve bildirim (App Store gereklilikleri)
         "common.player": "Oyuncu",
+        "common.guest": "Misafir",
         "settings.account": "Hesap",
         "settings.signedInAs": "%@ olarak giriş yaptınız.",
         "settings.privacy": "Gizlilik Politikası",
@@ -674,6 +675,7 @@ enum L10n {
         "score.remaining": "Cards left",
         // Account, privacy and reporting (App Store requirements)
         "common.player": "Player",
+        "common.guest": "Guest",
         "settings.account": "Account",
         "settings.signedInAs": "You are signed in as %@.",
         "settings.privacy": "Privacy Policy",

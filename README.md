@@ -1,15 +1,58 @@
-# Amerikano (Küt) — iOS
+# Bir El Daha — Amerikano (Küt) · iOS
 
 - `Packages/AmerikanoCore`: kural motoru (kartlar, küt/seri/çift doğrulama, işleme, joker değişimi, ortadan alma, puanlama, 4 el listesi), botlar. `swift test` ile test edilir.
 - `App/`: SwiftUI uygulaması. `xcodegen generate` ile `Amerikano.xcodeproj` üretilir.
+- `docs/RELEASE.md`: **App Store'a yayın rehberi** (hesaplar, Firebase, derleme, App Store Connect, inceleme). İngilizce yazılmıştır.
+- `docs/store/`: mağaza metinleri (TR + EN), yaş derecelendirmesi/gizlilik yanıtları, inceleme notları, ekran görüntüleri.
+- `docs/privacy.html`, `docs/support.html`: gizlilik politikası ve destek sayfaları (GitHub Pages ile yayınlanır).
 
-## Online kurulum (bir kerelik)
-1. Firebase projesi aç, iOS uygulaması ekle (bundle id: `com.amerikano.kut` veya kendi id'n; `project.yml`'i güncelle).
-2. Authentication → Apple ve Google sağlayıcılarını etkinleştir. Firestore'u aç ve `firestore.rules` dosyasını yayınla.
-3. `GoogleService-Info.plist` dosyasını `App/` altına koy; `project.yml` içindeki `GOOGLE_CLIENT_ID` ve `GOOGLE_REVERSED_CLIENT_ID` değerlerini plist'tekilerle değiştir.
-4. Xcode'da Signing'e takımını ekle (Sign in with Apple yeteneği entitlements'ta hazır).
+## Geliştirme (Mac)
 
-Plist yoksa uygulama çalışır; misafir olarak botlarla oynanır, online kapalıdır.
+```bash
+brew install xcodegen
+xcodegen generate
+open Amerikano.xcodeproj
+```
+
+Kişisel ayarlar (takım kimliği, bundle id, Google kimlikleri) `Config/Local.xcconfig` dosyasına yazılır; git bu dosyayı yok sayar:
+
+```text
+DEVELOPMENT_TEAM = ABCDE12345
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.birelDaha      # yalnızca varsayılanı (com.amerikano.kut) kullanmıyorsanız
+GOOGLE_CLIENT_ID = ...                                  # GoogleService-Info.plist içindeki CLIENT_ID
+GOOGLE_REVERSED_CLIENT_ID = ...                         # aynı dosyadaki REVERSED_CLIENT_ID
+```
+
+## Online kurulum (bir kerelik, isteğe bağlı)
+
+Online oyun için Firebase gerekir; ayrıntılı adımlar `docs/RELEASE.md` içinde (bölüm 4). Özet:
+
+1. Firebase projesi aç, iOS uygulaması ekle (bundle id yukarıdakiyle aynı olmalı).
+2. Authentication → Apple ve Google sağlayıcılarını etkinleştir. Firestore'u aç.
+3. `firebase deploy --only firestore` ile `firestore.rules` ve otomatik temizlik (TTL) ayarlarını yayınla.
+4. `GoogleService-Info.plist` dosyasını `App/` altına koy.
+
+**`GoogleService-Info.plist` yoksa uygulama yine çalışır:** yalnızca bilgisayara karşı (misafir) oynanır; Apple/Google girişi ve "Arkadaşlarla Oyna" hiç gösterilmez.
 
 ## Online mimari
-Oda sahibinin cihazı hakemdir (kuralları işletir, botları oynatır). Her oyuncuya `rooms/{kod}/views/{uid}` altında kendi elini içeren, rakip ellerini gizleyen görünüm yazılır; hamleler `actions` altına gider. Ev sahibi oyundan çıkarsa oyun durur; süresi dolan oyuncunun turunu bot oynar.
+
+Oda sahibinin cihazı hakemdir (kuralları işletir, botları oynatır). Her oyuncuya `rooms/{kod}/views/{uid}` altında kendi elini içeren, rakip ellerini gizleyen görünüm yazılır; hamleler `actions` altına gider. Ev sahibi oyundan çıkarsa oyun durur; süresi dolan oyuncunun turunu bot oynar. Odalar ve görünümler `expireAt` alanı taşır; Firestore TTL ilkesi bunları kendiliğinden siler.
+
+## Testler ve kontroller
+
+GitHub Actions (`.github/workflows/ci.yml`) her push'ta çalışır: metin (TR/EN) kontrolü, motor testleri, Firestore kural testleri (emülatör), simülatör derlemesi, imzasız Release arşivi ve `Tools/preflight.sh`.
+
+```bash
+cd Packages/AmerikanoCore && swift test       # kural motoru
+python3 Tools/check_l10n.py                   # TR/EN metinleri eksiksiz mi
+python3 Tools/check_store_listing.py          # mağaza metinleri karakter sınırlarında mı
+```
+
+---
+
+## English summary
+
+Bir El Daha is a SwiftUI game (Turkish rummy "Amerikano/Küt") for iPhone and iPad with an offline engine, computer players and optional
+online play through Firebase (Apple/Google sign-in, Firestore). Without `GoogleService-Info.plist` the app is offline-only.
+Release steps for the App Store are in **`docs/RELEASE.md`**; store texts and questionnaire answers are in `docs/store/`.
+Open-source notices: `THIRD_PARTY_NOTICES.md`.

@@ -69,7 +69,7 @@ final class AuthService: ObservableObject {
 
     func continueAsGuest(name: String) {
         let n = Self.cleanName(name)
-        let g = AppUser(uid: "guest-" + UUID().uuidString, name: n.isEmpty ? "Misafir" : n, email: nil, provider: .guest)
+        let g = AppUser(uid: "guest-" + UUID().uuidString, name: n.isEmpty ? L("common.guest") : n, email: nil, provider: .guest)
         user = g
         if let data = try? JSONEncoder().encode(g) { UserDefaults.standard.set(data, forKey: guestKey) }
     }

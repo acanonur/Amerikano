@@ -23,7 +23,9 @@ repository; if you add ads, purchases, chat or analytics later, revisit every se
 ## 2. Pricing and availability
 
 * Price: **Free**, no in-app purchases, no subscriptions.
-* Availability: all countries and regions, or Turkey only if you prefer to start small.
+* Availability: all countries and regions, or Turkey only if you prefer to start small. Games in **China mainland**, **South
+  Korea** and **Vietnam** can need local game licences or ratings that a hobby release does not have; the simplest choice is to
+  untick those three (check Apple's current rules on the Age Ratings and Availability pages).
 * A free app needs no tax or banking forms (those are only for paid apps and in-app purchases).
 
 ## 3. Age rating (new questionnaire, ratings 4+ / 9+ / 13+ / 16+ / 18+)

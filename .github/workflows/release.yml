@@ -1,0 +1,155 @@
+name: Release to TestFlight
+
+# Builds a signed Release archive on a GitHub macOS runner and uploads it to App Store Connect (TestFlight).
+# This is the "no Mac needed" path of docs/RELEASE.md. It needs your Apple credentials as repository secrets, so it
+# has NOT been run for you: if a step fails, its log says why; the Xcode path in docs/RELEASE.md always works.
+#
+# Start it from the Actions tab ("Run workflow") or by pushing a tag such as v1.0.0.
+# Workflows can only be started from the Actions tab once this file is on the default branch (main).
+#
+# Repository secrets (Settings > Secrets and variables > Actions > New repository secret):
+#   APPLE_TEAM_ID                 your 10-character Team ID (developer.apple.com > Membership details)
+#   ASC_KEY_ID                    App Store Connect API key id        (App Store Connect > Users and Access > Integrations)
+#   ASC_ISSUER_ID                 the Issuer ID shown above the keys list
+#   ASC_KEY_P8                    the full text of the downloaded AuthKey_XXXX.p8 file (create the key with the Admin role)
+#   GOOGLE_SERVICE_INFO_PLIST_B64 optional: GoogleService-Info.plist as base64 (`base64 -i GoogleService-Info.plist | pbcopy`).
+#                                 Without it the build is offline-only (no online play).
+# Optional repository variable (Variables tab): BUNDLE_ID, if you do not use the default com.amerikano.kut.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, e.g. 1.0 (empty = the version in project.yml)"
+        required: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Archive, sign and upload
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      GOOGLE_PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
+      BUNDLE_ID_VAR: ${{ vars.BUNDLE_ID }}
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the secrets exist
+        shell: bash
+        run: |
+          missing=""
+          [ -n "$TEAM_ID" ]       || missing="$missing APPLE_TEAM_ID"
+          [ -n "$ASC_KEY_ID" ]    || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_KEY_P8" ]    || missing="$missing ASC_KEY_P8"
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing (see the top of .github/workflows/release.yml)"; exit 1; fi
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Write local build settings
+        shell: bash
+        run: |
+          : > Config/Local.xcconfig
+          echo "DEVELOPMENT_TEAM = $TEAM_ID" >> Config/Local.xcconfig
+          if [ -n "$GOOGLE_PLIST_B64" ]; then
+            printf '%s' "$GOOGLE_PLIST_B64" | base64 --decode > App/GoogleService-Info.plist
+            PB=/usr/libexec/PlistBuddy
+            {
+              echo "GOOGLE_CLIENT_ID = $($PB -c 'Print :CLIENT_ID' App/GoogleService-Info.plist)"
+              echo "GOOGLE_REVERSED_CLIENT_ID = $($PB -c 'Print :REVERSED_CLIENT_ID' App/GoogleService-Info.plist)"
+              echo "PRODUCT_BUNDLE_IDENTIFIER = $($PB -c 'Print :BUNDLE_ID' App/GoogleService-Info.plist)"
+            } >> Config/Local.xcconfig
+            echo "Online play: ON (GoogleService-Info.plist found)"
+          else
+            [ -n "$BUNDLE_ID_VAR" ] && echo "PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID_VAR" >> Config/Local.xcconfig
+            echo "Online play: OFF (no GOOGLE_SERVICE_INFO_PLIST_B64 secret)"
+          fi
+          echo "--- Config/Local.xcconfig (secrets are not in it) ---"
+          cat Config/Local.xcconfig
+
+      - name: Work out version and build number
+        shell: bash
+        run: |
+          VERSION=""
+          if [ -n "$INPUT_VERSION" ]; then VERSION="$INPUT_VERSION"; fi
+          if [ -z "$VERSION" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+          # The build number must grow with every upload: the run number does.
+          echo "BUILD_NUMBER=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          if [ -n "$VERSION" ]; then echo "VERSION_ARG=MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"; else echo "VERSION_ARG=" >> "$GITHUB_ENV"; fi
+          echo "version: ${VERSION:-<from project.yml>}  build: ${GITHUB_RUN_NUMBER}"
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Store the App Store Connect key
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
+
+      - name: Archive (signed, automatic signing through the API key)
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Amerikano.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" $VERSION_ARG \
+            -quiet 2>&1 | tee archive.log || { grep -nE "error:" archive.log | sort -u | head -60; exit 1; }
+
+      - name: Preflight (strict)
+        run: Tools/preflight.sh build/Amerikano.xcarchive/Products/Applications/Amerikano.app --release
+
+      - name: Export and upload to App Store Connect
+        shell: bash
+        run: |
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath build/Amerikano.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded. The build shows up in App Store Connect > TestFlight after Apple has processed it (10-30 minutes)."
+
+      - name: Remove the key
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/keys" App/GoogleService-Info.plist Config/Local.xcconfig

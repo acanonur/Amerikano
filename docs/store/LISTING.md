@@ -128,7 +128,7 @@ Bir El Daha brings the classic Turkish rummy game Amerikano to your phone and ta
 COMFORTABLE FOR EVERYONE
 • Big, clear cards: three sizes and an optional four-colour deck
 • At every step the screen answers “what should I do now?”
-• “Hint” and “Auto-arrange” when you are stuck
+• “Hint” and “Tidy Up” when you are stuck
 • An “Undo” that takes your turn back to its start
 • No rush: slow the game down whenever you like
 • Pick up where you left off: the game is saved after every move
@@ -198,6 +198,33 @@ https://acanonur.github.io/Amerikano/privacy.html
 ### Price
 
 Free. No in-app purchases.
+
+### TestFlight: What to Test — Turkish (max 4000)
+
+Paste into App Store Connect → TestFlight → the build → *Test Information* (only needed for external testers; internal testers
+do not need it).
+
+```text
+Merhaba! Bu sürümde şunlara bakmanızı rica ederiz:
+1. “Misafir olarak oyna” ile girin, Yeni Oyun’u başlatın ve birkaç el oynayın. Kartlarınızı dizin, İpucu ve Geri Al’ı deneyin.
+2. Oyundan çıkıp Ana Sayfa’daki “Devam Et” ile kaldığınız yerden devam edin.
+3. Ayarlar’dan kart boyutunu ve dili değiştirin.
+4. Apple ile giriş yaptıysanız: Arkadaşlarla Oyna > Oda Kur > “Boş yerleri bilgisayar doldursun” > Oyunu Başlat.
+5. İkinci bir telefondan odaya kodla katılın ve bir el oynayın.
+Takıldığınız, yanlış gördüğünüz ya da okumakta zorlandığınız her şeyi bize iletin (TestFlight’tan ekran görüntüsüyle paylaşabilirsiniz).
+```
+
+### TestFlight: What to Test — English (max 4000)
+
+```text
+Hello! In this build please check:
+1. Choose “Play as guest”, start a New Game and play a few hands. Arrange your cards and try Hint and Undo.
+2. Leave the game and pick it up again with “Continue” on the home screen.
+3. Change the card size and the language in Settings.
+4. If you signed in with Apple: Play with Friends > Create a Table > “Fill empty seats with computers” > Start Game.
+5. From a second phone, join the table with its code and play a hand.
+Tell us about anything that got stuck, looked wrong or was hard to read (you can send a screenshot from TestFlight).
+```
 
 ### Screenshots
 
