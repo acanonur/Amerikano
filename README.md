@@ -41,6 +41,7 @@ Oda sahibinin cihazı hakemdir (kuralları işletir, botları oynatır). Her oyu
 ## Testler ve kontroller
 
 GitHub Actions (`.github/workflows/ci.yml`) her push'ta çalışır: metin (TR/EN) kontrolü, motor testleri, Firestore kural testleri (emülatör), simülatör derlemesi, imzasız Release arşivi ve `Tools/preflight.sh`.
+Masa kodu değişince `layout-qa.yml` oyun masasını üç iPhone boyutunda fotoğraflar; `screenshots.yml` App Store ekran görüntülerini simülatörden üretir (isteğe bağlı).
 
 ```bash
 cd Packages/AmerikanoCore && swift test       # kural motoru
