@@ -42,7 +42,7 @@ private struct PendingLayOff: Identifiable {
 }
 
 private enum GameSheet: Identifiable {
-    case scores, help, goal, table, rules
+    case scores, help, goal, table, rules, report
     case layOff(PendingLayOff)
 
     var id: String {
@@ -52,6 +52,7 @@ private enum GameSheet: Identifiable {
         case .goal: return "goal"
         case .table: return "table"
         case .rules: return "rules"
+        case .report: return "report"
         case .layOff(let p): return "layoff-\(p.meld.id)"
         }
     }
@@ -616,6 +617,12 @@ private struct GameScreen: View {
             if let s = session.state { tableSheet(s) }
         case .rules:
             RulesView(onBack: { sheet = nil }).environmentObject(AppSettings.shared)
+        case .report:
+            if let s = session.state {
+                ReportSheet(players: s.players.filter { $0.id != mySeat && !$0.isBot && $0.uid != nil },
+                            onReport: { session.report(seat: $0.id) },
+                            onClose: { sheet = nil })
+            }
         case .layOff(let p):
             LayOffSheet(pending: p,
                         onPick: { opt in
@@ -632,6 +639,10 @@ private struct GameScreen: View {
             Button(L("game.helpThisHand")) { switchSheet(.goal) }.buttonStyle(SecondaryButtonStyle())
             Button(L("game.scoreboard")) { switchSheet(.scores) }.buttonStyle(SecondaryButtonStyle())
             Button(L("game.helpHowTo")) { switchSheet(.rules) }.buttonStyle(SecondaryButtonStyle())
+            // At a table with other people (maybe strangers) a player can be reported from here as well as from the lobby.
+            if session.canReport {
+                Button(L("game.reportPlayer")) { switchSheet(.report) }.buttonStyle(SecondaryButtonStyle())
+            }
             Button(L("game.helpTutorial")) {
                 sheet = nil
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showTutorial = true }
@@ -1036,6 +1047,56 @@ private struct LayOffSheet: View {
         case .runLow: return L("table.toFront")
         case .runHigh, .setAdd: return L("table.toBack")
         case .swap: return L("table.swapJoker")
+        }
+    }
+}
+
+// MARK: - Reporting a player
+
+/// "Bir oyuncuyu bildir": the people at an online table, one button each. Asks once before anything is sent, and
+/// says thank you afterwards (App Store guideline 1.2).
+private struct ReportSheet: View {
+    let players: [PlayerState]
+    let onReport: (PlayerState) -> Void
+    let onClose: () -> Void
+
+    @State private var target: PlayerState?
+    @State private var asking = false
+    @State private var thanks = false
+
+    var body: some View {
+        VStack(spacing: Theme.M.m) {
+            Text(L("game.reportPlayer")).font(Theme.title).foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            if players.isEmpty {
+                Text(L("game.reportNobody")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text(L("game.reportWho")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                    .multilineTextAlignment(.center)
+                ForEach(players) { p in
+                    Button(p.name) { target = p; asking = true }.buttonStyle(SecondaryButtonStyle())
+                }
+            }
+            Spacer(minLength: 0)
+            Button(L("common.close")) { onClose() }.buttonStyle(QuietButtonStyle())
+        }
+        .padding(Theme.M.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.canvas.ignoresSafeArea())
+        .confirmationDialog(L("report.title"), isPresented: $asking, titleVisibility: .visible, presenting: target) { p in
+            Button(L("report.confirm"), role: .destructive) {
+                onReport(p)
+                thanks = true
+            }
+            Button(L("common.cancel"), role: .cancel) {}
+        } message: { p in
+            Text(L("report.body", p.name))
+        }
+        .alert(L("report.thanksTitle"), isPresented: $thanks) {
+            Button(L("common.ok"), role: .cancel) { onClose() }
+        } message: {
+            Text(L("report.thanksBody"))
         }
     }
 }

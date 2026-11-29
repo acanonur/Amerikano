@@ -254,7 +254,7 @@ build) or run from Xcode, on a **real iPhone** and, if you can, an iPad.
 * [ ] *Only if online:* **Create a Table for Friends** → choose the number of computers (1 to 3 with two people) → Start Game → play a hand.
 * [ ] *Only if online, with two devices (this is the test that matters most):*
   * Random table: device A taps *Find a Random Table*; within 10 s device B does the same. B must land in A's lobby (both see two people and
-    the countdown gets a little longer). Both play a hand. Device B reports A from the lobby.
+    the countdown gets a little longer). Both play a hand. Device B reports A from the lobby, and again during the game with Help → Report a player; both reports show up in Firestore → `reports`.
   * Device B leaves the running game from the menu: on A a computer takes B's seat and the game goes on without waiting.
   * Device B stays in the game but does nothing for a few minutes: its seat is played for it (draw and discard first; after two missed turns
     the seat goes on autopilot and B's table shows a *Tap to play again* banner).

@@ -10,6 +10,11 @@ struct BannerMessage: Equatable {
     var tone: Tone = .info
 }
 
+private extension Array {
+    /// The element at `index`, or nil when there is none.
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
 /// Something is wrong with an online table that the player should be told about.
 enum TableProblem: Equatable {
     /// The table's host has not been heard from for a while (phone locked, app closed, no network).
@@ -59,6 +64,10 @@ class GameSession: ObservableObject, Identifiable {
     var canSkipClaimWait: Bool { false }
     /// Online: asks for 60 more seconds.
     func requestMoreTime() {}
+    /// Online: the local player can report the people at the table (App Store guideline 1.2).
+    var canReport: Bool { false }
+    /// Online: reports the person in this seat. The report goes to the app's owner (see `RoomService.report`).
+    func report(seat: Int) {}
     /// The local player's card order changed (autosave hook).
     func updateHandOrder(_ ids: [Int]) { handOrder = ids }
 
@@ -124,6 +133,13 @@ final class HostSession: GameSession {
 
     override var isOnline: Bool { service != nil }
     override var roomCode: String? { code }
+    override var canReport: Bool { service != nil && hostUid != nil }
+
+    override func report(seat: Int) {
+        guard let service, let code, let me = hostUid, let p = state?.players[safe: seat], let reported = p.uid, reported != me else { return }
+        let name = p.name
+        Task { await service.report(code: code, reporterUid: me, reportedUid: reported, reportedName: name) }
+    }
 
     private var claimWindow: TimeInterval { AppSettings.shared.gameSpeed.claimWindow }
 
@@ -456,6 +472,14 @@ final class ClientSession: GameSession {
     private func checkHost() {
         guard !gameIsOver, tableProblem != .hostLeft else { return }
         if Date().timeIntervalSince(lastBeatArrived) > Self.hostSilenceLimit { tableProblem = .hostSilent }
+    }
+
+    override var canReport: Bool { true }
+
+    override func report(seat: Int) {
+        guard let p = state?.players[safe: seat], let reported = p.uid, reported != uid else { return }
+        let name = p.name, svc = service, room = code, me = uid
+        Task { await svc.report(code: room, reporterUid: me, reportedUid: reported, reportedName: name) }
     }
 
     override func submit(_ action: Action) { service.send(code: code, uid: uid, action: action) }
