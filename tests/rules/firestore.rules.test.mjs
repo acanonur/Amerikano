@@ -11,7 +11,8 @@ import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
-  Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where,
+  Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp,
+  setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
 const rules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
@@ -264,5 +265,137 @@ describe('reports ("Bu oyuncuyu bildir")', () => {
     });
     await assertFails(getDoc(doc(as('bob'), `reports/${id}`)));
     await assertFails(getDocs(collection(as('bob'), 'reports')));
+  });
+});
+
+// The same writes, in the same shapes and the same transactions, that App/Services/RoomService.swift makes
+// (createRoom, quickMatch, joinRoom, heartbeat, beginPlaying, publish, send, leaveRoom). If the app ever writes
+// something the rules refuse, this is where it shows up before a real player meets it.
+describe('a random table from start to finish, as the app plays it', () => {
+  const inHours = (h) => Timestamp.fromMillis(Date.now() + h * 3600 * 1000);
+  const person = (uid, name) => ({ uid, name, isBot: false, botLevel: 'normal' });
+  const computer = (name) => ({ name, isBot: true, botLevel: 'normal' });
+  const seatFields = (seats) => ({
+    seats: JSON.stringify(seats),
+    memberUids: seats.filter((x) => x.uid).map((x) => x.uid),
+    humanCount: seats.filter((x) => !x.isBot).length,
+  });
+  const newRoom = (hostUid, hostName, quick) => ({
+    ...seatFields([person(hostUid, hostName)]),
+    hostUid, status: 'lobby', isPublic: quick, quick, maxPlayers: 4, config: '{}',
+    createdAt: serverTimestamp(), expireAt: inHours(48), hostSeenAt: serverTimestamp(),
+    ...(quick ? { startsAt: Timestamp.fromMillis(Date.now() + 20_000) } : {}),
+  });
+
+  it('is opened, joined, started, played, left and closed', async () => {
+    const ayse = as('ayse');
+    const burak = as('burak');
+    const room = (db) => doc(db, 'rooms/QKTBL');
+
+    // createRoom(quick: true)
+    await assertSucceeds(setDoc(room(ayse), newRoom('ayse', 'Ayşe', true)));
+
+    // quickMatch: the three-filter query a stranger runs
+    const open = await assertSucceeds(getDocs(query(collection(burak, 'rooms'),
+      where('status', '==', 'lobby'), where('isPublic', '==', true), where('quick', '==', true), limit(25))));
+    assert.ok(open.docs.some((d) => d.id === 'QKTBL'), 'the new random table is found');
+
+    // joinRoom: a transaction that reads the room and writes only the seat fields
+    await assertSucceeds(runTransaction(burak, async (tx) => {
+      const snap = await tx.get(room(burak));
+      const seats = JSON.parse(snap.data().seats);
+      seats.push(person('burak', 'Burak'));
+      tx.update(room(burak), seatFields(seats));
+    }));
+
+    // the host's heartbeat and start time; the stranger cannot touch either
+    await assertSucceeds(updateDoc(room(ayse), { hostSeenAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(room(ayse), { startsAt: Timestamp.fromMillis(Date.now() + 10_000) }));
+    await assertFails(updateDoc(room(burak), { hostSeenAt: serverTimestamp() }));
+
+    // beginPlaying: one transaction that adds the computers and turns the room to "playing"
+    await assertSucceeds(runTransaction(ayse, async (tx) => {
+      const snap = await tx.get(room(ayse));
+      const people = JSON.parse(snap.data().seats).filter((x) => !x.isBot);
+      const seats = [...people, computer('Zeynep'), computer('Kemal')];
+      tx.update(room(ayse), { ...seatFields(seats), status: 'playing' });
+    }));
+    // ...and nobody can slip in afterwards
+    await assertFails(updateDoc(room(as('late')), { ...seatFields([person('late', 'Late')]) }));
+
+    // publish: the host writes every person's own view in one batch
+    const batch = writeBatch(ayse);
+    for (const uid of ['ayse', 'burak']) {
+      batch.set(doc(ayse, `rooms/QKTBL/views/${uid}`),
+        { state: '{}', seq: 1, updatedAt: serverTimestamp(), expireAt: inHours(48) });
+    }
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(getDoc(doc(burak, 'rooms/QKTBL/views/burak')));
+    await assertFails(getDoc(doc(burak, 'rooms/QKTBL/views/ayse')));
+
+    // send: the guest's move and then "I am leaving"; the host's listener query reads them and clears them
+    for (const action of ['{"drawDeck":{}}', '{"leaveTable":{}}']) {
+      await assertSucceeds(addDoc(collection(burak, 'rooms/QKTBL/actions'),
+        { uid: 'burak', action, createdAt: serverTimestamp(), expireAt: inHours(48) }));
+    }
+    const moves = await assertSucceeds(getDocs(query(collection(ayse, 'rooms/QKTBL/actions'),
+      where('createdAt', '>', Timestamp.fromMillis(Date.now() - 5_000)))));
+    assert.equal(moves.size, 2);
+    for (const m of moves.docs) await assertSucceeds(deleteDoc(m.ref));
+
+    // the guest watches the room (heartbeat, "abandoned") but cannot change it
+    await assertSucceeds(getDoc(room(burak)));
+    await assertFails(updateDoc(room(burak), { status: 'finished' }));
+    // the host leaves a running game: everybody else is told
+    await assertSucceeds(updateDoc(room(ayse), { status: 'abandoned' }));
+    const after = await assertSucceeds(getDoc(room(burak)));
+    assert.equal(after.data().status, 'abandoned');
+  });
+
+  it('hands a lobby to the next person when the host leaves, and closes it when the last one leaves', async () => {
+    const ayse = as('ayse');
+    const burak = as('burak');
+    const room = (db) => doc(db, 'rooms/HNDOV');
+    await assertSucceeds(setDoc(room(ayse), newRoom('ayse', 'Ayşe', true)));
+    await assertSucceeds(runTransaction(burak, async (tx) => {
+      const snap = await tx.get(room(burak));
+      const seats = JSON.parse(snap.data().seats);
+      seats.push(person('burak', 'Burak'));
+      tx.update(room(burak), seatFields(seats));
+    }));
+
+    // leaveRoom as the host with somebody still there: hostUid moves on, the seat goes, the heartbeat restarts
+    await assertSucceeds(runTransaction(ayse, async (tx) => {
+      const snap = await tx.get(room(ayse));
+      const seats = JSON.parse(snap.data().seats).filter((x) => x.uid !== 'ayse');
+      tx.update(room(ayse), { ...seatFields(seats), hostUid: 'burak', hostSeenAt: serverTimestamp() });
+    }));
+    await assertSucceeds(updateDoc(room(burak), { hostSeenAt: serverTimestamp() }));
+    await assertFails(updateDoc(room(ayse), { hostSeenAt: serverTimestamp() }));
+
+    // leaveRoom as the last person: the room is deleted
+    await assertSucceeds(deleteDoc(room(burak)));
+    const gone = await assertSucceeds(getDoc(room(burak)));
+    assert.equal(gone.exists(), false);
+  });
+
+  it('lets a guest leave a lobby without touching anything else', async () => {
+    const ayse = as('ayse');
+    const burak = as('burak');
+    const room = (db) => doc(db, 'rooms/GSTLV');
+    await assertSucceeds(setDoc(room(ayse), newRoom('ayse', 'Ayşe', false)));
+    await assertSucceeds(runTransaction(burak, async (tx) => {
+      const snap = await tx.get(room(burak));
+      const seats = JSON.parse(snap.data().seats);
+      seats.push(person('burak', 'Burak'));
+      tx.update(room(burak), seatFields(seats));
+    }));
+    await assertSucceeds(runTransaction(burak, async (tx) => {
+      const snap = await tx.get(room(burak));
+      const seats = JSON.parse(snap.data().seats).filter((x) => x.uid !== 'burak');
+      tx.update(room(burak), seatFields(seats));
+    }));
+    const snap = await assertSucceeds(getDoc(room(ayse)));
+    assert.equal(snap.data().humanCount, 1);
   });
 });

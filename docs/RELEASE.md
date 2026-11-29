@@ -258,7 +258,7 @@ build) or run from Xcode, on a **real iPhone** and, if you can, an iPad.
   * Device B leaves the running game from the menu: on A a computer takes B's seat and the game goes on without waiting.
   * Device B stays in the game but does nothing for a few minutes: its seat is played for it (draw and discard first; after two missed turns
     the seat goes on autopilot and B's table shows a *Tap to play again* banner).
-  * Lock A's screen (A is the host) or close the app on A: after about 45 s B shows *Cannot reach the host*. Unlock A: the game continues.
+  * Press the side button on A (A is the host) or switch to another app on A: after about 45 s B shows *Cannot reach the host*. Come back to the game on A: it continues.
   * A leaves the game from the menu: B gets *The table has closed* and goes back to the menu.
   * A friends' table: A creates it, B joins with the code, both play a hand.
 * [ ] *Only if online:* Settings → Account → **Delete account** → confirm → confirm with Apple → you land on the sign-in screen, and

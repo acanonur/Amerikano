@@ -163,6 +163,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     /// Random tables that were given up on (the host went quiet): not worth trying again right away.
     private var givenUp = Set<String>()
     private var retryStartAfter = Date.distantPast
+    private var startFailures = 0
     /// The host's last heartbeat and when it arrived here (by this phone's own clock).
     private var lastBeat: Date?
     private var lastBeatArrived = Date()
@@ -309,8 +310,11 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
                 started = HostSession(state: state, mySeat: mySeat, service: svc, code: code, hostUid: me.uid, quick: table.quick)
             } catch {
                 starting = false
+                startFailures += 1
                 retryStartAfter = Date().addingTimeInterval(5)
-                if manual { errorText = error.localizedDescription }
+                // The automatic start of a random table retries quietly, but not for ever: after a few failures the
+                // host is told (otherwise everybody would stare at "starting…" without knowing why).
+                if manual || startFailures >= 3 { errorText = error.localizedDescription }
             }
         }
     }

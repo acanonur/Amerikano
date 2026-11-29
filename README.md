@@ -61,6 +61,8 @@ python3 Tools/check_store_listing.py          # mağaza metinleri karakter sın�
 ## English summary
 
 Bir El Daha is a SwiftUI game (Turkish rummy "Amerikano/Küt") for iPhone and iPad with an offline engine, computer players and optional
-online play through Firebase (Apple/Google sign-in, Firestore). Without `GoogleService-Info.plist` the app is offline-only.
+online play through Firebase (Apple/Google sign-in, Firestore): **random tables** with people you do not know (computers take the seats
+nobody fills, so a game always starts), and tables for friends with 1 to 3 computer players. A player who leaves or goes away is replaced
+by a computer. Without `GoogleService-Info.plist` the app is offline-only.
 Release steps for the App Store are in **`docs/RELEASE.md`**; store texts and questionnaire answers are in `docs/store/`.
 Open-source notices: `THIRD_PARTY_NOTICES.md`.
