@@ -106,7 +106,13 @@ struct OptionButton: View {
         Button(action: action) {
             HStack(spacing: Theme.M.s) {
                 if selected { Image(systemName: "checkmark").font(.system(size: 20, weight: .heavy)) }
-                Text(title).font(Theme.button).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                // One word stays on one line and shrinks a little instead of breaking in the middle ("Norma-l");
+                // two or more words may use two lines.
+                Text(title)
+                    .font(Theme.button)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(title.contains(" ") ? 2 : 1)
+                    .minimumScaleFactor(0.6)
             }
             .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
             .padding(.horizontal, Theme.M.s)

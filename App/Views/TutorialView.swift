@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AmerikanoCore
 
 /// How the tutorial ended.
@@ -467,11 +468,11 @@ struct TutorialView: View {
                     }
                     VStack(spacing: 0) {
                         if bubbleAtTop {
-                            bubble.padding(.top, geo.safeAreaInsets.top + Theme.M.s)
+                            bubble.padding(.top, max(geo.safeAreaInsets.top, Self.windowInsets.top) + Theme.M.s)
                             Spacer(minLength: 0)
                         } else {
                             Spacer(minLength: 0)
-                            bubble.padding(.bottom, geo.safeAreaInsets.bottom + Theme.M.s)
+                            bubble.padding(.bottom, max(geo.safeAreaInsets.bottom, Self.windowInsets.bottom) + Theme.M.s)
                         }
                     }
                     .padding(.horizontal, Theme.M.gutter)
@@ -481,6 +482,12 @@ struct TutorialView: View {
             }
             .ignoresSafeArea()
         }
+    }
+
+    /// The real safe-area insets of the screen. Inside the full-screen spotlight overlay (which ignores the safe area)
+    /// `GeometryProxy.safeAreaInsets` can read 0, which put the coach card under the status bar and the clock.
+    private static var windowInsets: UIEdgeInsets {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets ?? .zero
     }
 
     private var canContinue: Bool { step == 2 || stepDone }
