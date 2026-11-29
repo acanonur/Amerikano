@@ -12,7 +12,13 @@ struct AccountDeletionView: View {
     let onClose: () -> Void
 
     @State private var asking = false
-    @State private var confirmed = false
+    @State private var confirmed: Bool
+
+    /// `startConfirmed` only exists so the screenshot tool can show the second step directly.
+    init(onClose: @escaping () -> Void, startConfirmed: Bool = false) {
+        self.onClose = onClose
+        _confirmed = State(initialValue: startConfirmed)
+    }
 
     var body: some View {
         ShellScreen(title: L("account.delete"), onBack: auth.deleting ? nil : onClose) {

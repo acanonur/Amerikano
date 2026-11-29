@@ -69,7 +69,7 @@ Bir el daha, bir çay daha.
 ### Keywords (max 100) — comma-separated, no spaces after the commas
 
 ```text
-iskambil,kağıt oyunu,kart oyunu,rummy,masa oyunu,arkadaşlarla,çevrimiçi,zeka,büyük kartlar,sakin
+iskambil,kağıt oyunu,kart oyunu,rummy,masa oyunu,arkadaşlarla,çevrimiçi,zeka,büyük kartlar,klasik
 ```
 
 ### What’s New in this version (max 4000)

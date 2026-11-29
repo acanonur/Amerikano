@@ -17,6 +17,8 @@ enum ScreenshotMode {
         case game
         case gameMid = "game-mid"
         case result, rules, settings, tutorial
+        case delete
+        case deleteVerify = "delete-verify"
     }
 
     private static func value(for flag: String) -> String? {
@@ -44,7 +46,11 @@ enum ScreenshotMode {
         guard let screen else { return }
         settings.language = language
         settings.hasSeenTutorial = true
-        if screen != .login { auth.continueAsGuest(name: playerName) }
+        switch screen {
+        case .login: break
+        case .delete, .deleteVerify: auth.debugSignInForScreenshots(name: playerName)
+        default: auth.continueAsGuest(name: playerName)
+        }
         if screen == .homeContinue {
             GameStore.shared.save(state: midGame(), mySeat: 0, order: [])
             GameStore.shared.flush()
@@ -67,6 +73,10 @@ enum ScreenshotMode {
             return AnyView(SettingsView(onBack: {}, onNewGame: {}))
         case .tutorial:
             return AnyView(TutorialView { _ in })
+        case .delete:
+            return AnyView(AccountDeletionView(onClose: {}))
+        case .deleteVerify:
+            return AnyView(AccountDeletionView(onClose: {}, startConfirmed: true))
         case .game:
             return AnyView(GameView(session: HostSession(state: freshDeal(), mySeat: 0), onExit: {}))
         case .gameMid:

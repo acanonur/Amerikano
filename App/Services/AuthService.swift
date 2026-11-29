@@ -226,6 +226,14 @@ final class AuthService: ObservableObject {
         GameStore.shared.clear()
     }
 
+    #if DEBUG
+    /// Screenshot helper (App/Debug/ScreenshotMode.swift): pretends an Apple account is signed in so the account
+    /// screens can be shown without Firebase. Does not exist in Release builds.
+    func debugSignInForScreenshots(name: String) {
+        user = AppUser(uid: "debug-apple", name: name, email: nil, provider: .apple)
+    }
+    #endif
+
     static var notConfigured: String { L("error.notConfigured") }
 
     // MARK: Yardımcılar

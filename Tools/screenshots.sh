@@ -14,7 +14,7 @@ BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.p
 mkdir -p "$OUT"
 
 # screen name -> file name (numbering = order in the App Store gallery)
-SHOTS="game-mid:01-table home-continue:02-home game:03-first-turn rules:04-rules settings:05-settings newgame:06-new-game result:07-result tutorial:08-tutorial login:09-login"
+SHOTS="game-mid:01-table home-continue:02-home game:03-first-turn rules:04-rules settings:05-settings newgame:06-new-game result:07-result tutorial:08-tutorial login:09-login delete:10-delete-account delete-verify:11-delete-account-verify"
 
 echo "Available simulators:"
 { xcrun simctl list devices available | grep -E "iPhone|iPad" | sed 's/^/  /' | head -40; } || true
