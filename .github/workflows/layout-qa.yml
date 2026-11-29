@@ -59,7 +59,7 @@ jobs:
         env:
           SHOT_DEVICES: ${{ matrix.device }}
           SHOT_LANGS: "tr en"
-          SHOT_SCREENS: "game game-mid game-play game-mid-play lobby-quick lobby-friends lobby-friends-host online-menu"
+          SHOT_SCREENS: "game game-mid game-play game-mid-play lobby-quick lobby-quick-host lobby-friends lobby-friends-host online-menu"
         run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
 
       - name: Upload pictures

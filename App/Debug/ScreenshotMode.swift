@@ -23,6 +23,7 @@ enum ScreenshotMode {
         case deleteVerify = "delete-verify"
         // The online lobbies, with made-up people (nothing talks to Firebase). Only for checking the layout.
         case lobbyQuick = "lobby-quick"
+        case lobbyQuickHost = "lobby-quick-host"
         case lobbyFriends = "lobby-friends"
         case lobbyFriendsHost = "lobby-friends-host"
         case onlineMenu = "online-menu"
@@ -86,6 +87,8 @@ enum ScreenshotMode {
             return AnyView(AccountDeletionView(onClose: {}, startConfirmed: true))
         case .lobbyQuick:
             return AnyView(LobbyView(model: lobby(quick: true, host: false), onStart: { _ in }))
+        case .lobbyQuickHost:
+            return AnyView(LobbyView(model: lobby(quick: true, host: true), onStart: { _ in }))
         case .lobbyFriends:
             return AnyView(LobbyView(model: lobby(quick: false, host: false), onStart: { _ in }))
         case .lobbyFriendsHost:

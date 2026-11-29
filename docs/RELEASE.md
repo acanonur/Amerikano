@@ -16,7 +16,7 @@ prepared and verified without your Apple account is already done; this file tell
 | Privacy manifest (`App/PrivacyInfo.xcprivacy`) | Done |
 | Account deletion in the app (required by Apple) | Done |
 | Privacy-policy and support links inside the app | Done |
-| Firestore security rules, hardened and tested against the emulator (35 tests) | Done |
+| Firestore security rules, hardened and tested against the emulator (38 tests, one of them replays a whole random table with the app's real writes) | Done |
 | Online play: random tables with strangers (computers fill empty seats), friends' tables with 1 to 3 computers, a player who leaves or goes away is replaced by a computer | Written; the rules of it (who starts, how many computers, timeouts) are covered by engine tests. **The live part needs your Firebase project and two phones (sections 4 and 6)** |
 | Store texts (Turkish + English), review notes, questionnaire answers | Done: `docs/store/` |
 | Privacy-policy and support web pages | Written: you add your name and email, then publish (section 3) |

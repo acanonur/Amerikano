@@ -347,20 +347,13 @@ struct LobbyView: View {
     private var computers: Int { emptySeats }
 
     var body: some View {
-        ShellScreen(title: room.quick ? L("online.quickLobby") : L("online.lobby"), onBack: { dismiss() }) {
-            if room.quick { searchPanel } else { codePanel }
-
-            ShellSection(title: L("online.players", people.count, room.maxPlayers)) {
-                VStack(spacing: Theme.M.s) {
-                    ForEach(people) { seat in personRow(seat) }
-                    ForEach(0..<emptySeats, id: \.self) { _ in emptyRow }
-                }
+        Group {
+            if model.isHost {
+                // The one big action stays pinned at the bottom: on a phone everything below the first screenful is hidden.
+                ShellScreen(title: screenTitle, onBack: { dismiss() }) { lobbyContent } footer: { hostFooter }
+            } else {
+                ShellScreen(title: screenTitle, onBack: { dismiss() }) { lobbyContent }
             }
-
-            if model.isHost { hostControls } else { guestPanel }
-
-            Button { dismiss() } label: { Text(L("online.leave")) }
-                .buttonStyle(DestructiveTextButtonStyle())
         }
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: model.started?.id) { _ in if let g = model.started { onStart(g) } }
@@ -439,31 +432,51 @@ struct LobbyView: View {
         }
     }
 
+    private var screenTitle: String { room.quick ? L("online.quickLobby") : L("online.lobby") }
+
+    /// Everything above the pinned button. What matters most comes first (the choice of computers before the list of
+    /// players), because on a phone the lower part of a long screen is out of sight.
     @ViewBuilder
-    private var hostControls: some View {
-        if room.quick {
-            // Nobody has to wait for the clock: start now and let the computers sit down.
-            if model.starting {
-                startingRow
-            } else {
-                Button { model.start() } label: { Text(L("online.startNow")) }
-                    .buttonStyle(SecondaryButtonStyle())
+    private var lobbyContent: some View {
+        if room.quick { searchPanel } else { codePanel }
+        if !room.quick { computersPanel }
+        ShellSection(title: L("online.players", people.count, room.maxPlayers)) {
+            VStack(spacing: Theme.M.s) {
+                ForEach(people) { seat in personRow(seat) }
+                ForEach(0..<emptySeats, id: \.self) { _ in emptyRow }
             }
-        } else {
+        }
+        Button { dismiss() } label: { Text(L("online.leave")) }
+            .buttonStyle(DestructiveTextButtonStyle())
+    }
+
+    /// Table of friends. The host chooses how many computers sit with the people; the others see what was chosen.
+    @ViewBuilder
+    private var computersPanel: some View {
+        if model.isHost {
             ShellSection(title: L("online.computers")) {
                 ChoiceRow(options: LobbyPolicy.botOptions(humans: people.count).map { (value: $0, title: String($0)) },
                           selection: Binding(get: { computers }, set: { model.setBots($0) }))
                 Text(L("online.composition", people.count, computers))
                     .font(Theme.body).foregroundStyle(Theme.inkSoft)
             }
-            // Buttons that cannot be used are not shown faded (DESIGN.md §3.4); the table always has 3 to 5 seats, so
-            // the game can always start.
-            if model.starting {
-                startingRow
-            } else {
-                Button { model.start() } label: { Text(L("online.start")) }
-                    .buttonStyle(PrimaryButtonStyle())
-            }
+        } else {
+            guestPanel
+        }
+    }
+
+    /// The host's one big button. Never a faded, dead button (DESIGN.md §3.4): a table always has 3 to 5 seats, so the
+    /// game can always start. At a random table nobody has to wait for the clock: start now and the computers sit down.
+    @ViewBuilder
+    private var hostFooter: some View {
+        if model.starting {
+            startingRow
+        } else if room.quick {
+            Button { model.start() } label: { Text(L("online.startNow")) }
+                .buttonStyle(SecondaryButtonStyle())
+        } else {
+            Button { model.start() } label: { Text(L("online.start")) }
+                .buttonStyle(PrimaryButtonStyle())
         }
     }
 
