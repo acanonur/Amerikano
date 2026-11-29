@@ -15,7 +15,7 @@ on:
       - "Tools/screenshots.sh"
 
 # A full capture takes 25-30 minutes (each simulator needs several minutes to boot on a shared runner):
-# a newer run waits for the running one instead of cancelling it.
+# a newer run waits for the running one instead of cancelling it (and replaces a run that is still waiting).
 concurrency:
   group: screenshots-${{ github.ref }}
   cancel-in-progress: false

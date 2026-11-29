@@ -292,9 +292,10 @@ private struct GameScreen: View {
             let fixed = top + toolbar + handH(f) + gaps + (trayOpen ? 0 : opp + banner + stageH)
             return size.height - Theme.M.s - fixed
         }
-        // With groups on the table the panel needs room for at least one row of cards; below that the one-line
-        // summary ("4 groups on the table, tap to see") is better than a useless sliver (DESIGN.md §4.4 draws ≥ 160).
-        let need: CGFloat = trayOpen ? 230 : (s.melds.isEmpty ? 90 : 130)
+        // With groups on the table the panel needs room for one whole row of cards (header, owner line, 64 pt cards,
+        // caption). Below that the one-line summary ("4 groups on the table, tap to see") is better than half-cut
+        // cards (DESIGN.md §4.4 draws "flex ≥ 160").
+        let need: CGFloat = trayOpen ? 230 : (s.melds.isEmpty ? 90 : 170)
         var factor: CGFloat = 1
         var opp: CGFloat = 76
         var rem = remaining(factor, opp)
