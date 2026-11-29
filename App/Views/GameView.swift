@@ -634,6 +634,17 @@ private struct GameScreen: View {
     }
 
     private var helpSheet: some View {
+        // Scrollable: at a table with other people there is one more button (report a player), and the sheet opens half-height.
+        ScrollView {
+            helpButtons
+                .padding(Theme.M.l)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.canvas.ignoresSafeArea())
+        .presentationDetents([.medium, .large])
+    }
+
+    private var helpButtons: some View {
         VStack(spacing: Theme.M.m) {
             Text(L("game.help")).font(Theme.title).foregroundStyle(Theme.ink)
             Button(L("game.helpThisHand")) { switchSheet(.goal) }.buttonStyle(SecondaryButtonStyle())
@@ -649,10 +660,6 @@ private struct GameScreen: View {
             }.buttonStyle(SecondaryButtonStyle())
             Button(L("common.close")) { sheet = nil }.buttonStyle(QuietButtonStyle())
         }
-        .padding(Theme.M.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.canvas.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
     }
 
     private func switchSheet(_ next: GameSheet) {
