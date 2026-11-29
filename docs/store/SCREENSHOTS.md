@@ -18,7 +18,7 @@ not need a Mac to get them.
 
 ## How to get them
 
-1. GitHub → **Actions** → **Screenshots** → **Run workflow** (about 20 minutes: each simulator takes minutes to boot on a shared
+1. GitHub → **Actions** → **Screenshots** → **Run workflow** (about 25 minutes: each simulator takes minutes to boot on a shared
    runner; the three devices run side by side). The pictures are saved as the artifact `screenshots`
    (a zip with `tr/` and `en/` folders, each containing `iphone-6.9`, `iphone-6.3` and `ipad-13`).
 2. Unzip, open the folder for the language, and drag the files of one device class at a time into the matching box on the version page

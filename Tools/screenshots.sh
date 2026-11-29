@@ -62,24 +62,49 @@ print(found[-1][1] if found else "")
 
 file_size() { stat -f%z "$1" 2>/dev/null || echo 0; }
 
-# capture <udid> <screen> <lang> <png path> <jpg path>: launches the screen, waits, photographs it. A capture that is
-# (almost) one flat colour means the app had not drawn its first frame yet (cold simulator): wait and try again.
+# top_fingerprint <png>: a checksum of the top part of a picture, where system banners slide in for a few seconds
+# (for example the first-boot "Ready for Apple Intelligence" notification).
+top_fingerprint() {
+  local png="$1" top="${1%.png}-top.png" w h
+  w="$(sips -g pixelWidth "$png" | awk '/pixelWidth/{print $2}')"
+  h="$(sips -g pixelHeight "$png" | awk '/pixelHeight/{print $2}')"
+  if sips --cropToHeightWidth $((h * 18 / 100)) "$w" --cropOffset 0 0 "$png" --out "$top" >/dev/null 2>&1; then
+    md5 -q "$top"; rm -f "$top"
+  else
+    echo "crop-failed"
+  fi
+}
+
+# capture <udid> <screen> <lang> <png path> <jpg path>: launches the screen, waits, photographs it.
+# Two safeguards, because a shared CI simulator misbehaves in two ways:
+#  * a capture that is (almost) one flat colour means the app had not drawn its first frame yet: wait and try again;
+#  * the picture is taken twice, a few seconds apart, and the top of both must be identical. A system banner that is
+#    sliding in or out would make them differ, so the screen is launched and photographed again.
 capture() {
-  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay
+  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay second="${4%.png}-b.png"
   case "$screen" in game*|result|tutorial) delay=7;; *) delay=4;; esac
-  for attempt in 1 2 3; do
+  for attempt in 1 2 3 4; do
     xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" >/dev/null || true
     sleep "$delay"
     if xcrun simctl io "$udid" screenshot --type=png "$png" >/dev/null 2>&1; then
-      sips -s format jpeg -s formatOptions best "$png" --out "$jpg" >/dev/null
-      rm -f "$png"
-      # Every real screen is far above 200 KB at full resolution; a blank launch screen is ~130 KB.
-      if [ "$(file_size "$jpg")" -ge 200000 ]; then return 0; fi
+      sleep 7
+      if xcrun simctl io "$udid" screenshot --type=png "$second" >/dev/null 2>&1; then
+        if [ "$(top_fingerprint "$png")" = "$(top_fingerprint "$second")" ] || [ "$attempt" = 4 ]; then
+          mv "$second" "$png"
+          sips -s format jpeg -s formatOptions best "$png" --out "$jpg" >/dev/null
+          rm -f "$png"
+          # Every real screen is far above 200 KB at full resolution; a blank launch screen is ~130 KB.
+          if [ "$(file_size "$jpg")" -ge 200000 ]; then return 0; fi
+          echo "   (attempt $attempt: $screen looked blank, waiting longer)"
+        else
+          echo "   (attempt $attempt: $screen changed at the top, probably a system banner; again)"
+          rm -f "$png" "$second"
+        fi
+      fi
     fi
-    echo "   (attempt $attempt: $screen looked blank, waiting longer)"
-    delay=$((delay + 8))
+    delay=$((delay + 6))
   done
-  echo "!! $screen stayed blank on $udid"
+  echo "!! $screen did not come out cleanly on $udid"
 }
 
 capture_device() {
