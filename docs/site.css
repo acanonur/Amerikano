@@ -1,0 +1,49 @@
+:root {
+  --canvas: #fff7ec;
+  --surface: #ffffff;
+  --ink: #1a1614;
+  --ink-soft: #4a423c;
+  --line: #dcc9ae;
+  --primary: #8e2436;
+  --link: #8e2436;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #1d1719;
+    --surface: #271f22;
+    --ink: #f6ece3;
+    --ink-soft: #cdbfb4;
+    --line: #4a3b3f;
+    --primary: #e58a9b;
+    --link: #f0a3b1;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 18px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+header.site { background: var(--primary); color: #fff; padding: 20px 16px; }
+header.site .in { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; justify-content: space-between; }
+header.site a { color: #fff; text-decoration: none; }
+header.site .brand { font-size: 24px; font-weight: 700; }
+header.site nav a { margin-right: 16px; text-decoration: underline; }
+h1 { font-size: 32px; line-height: 1.2; margin: 24px 0 8px; color: var(--primary); }
+h2 { font-size: 24px; margin: 32px 0 8px; }
+h3 { font-size: 20px; margin: 24px 0 4px; }
+p, li { color: var(--ink); }
+.muted { color: var(--ink-soft); }
+a { color: var(--link); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin: 16px 0; }
+.lang-switch { margin: 8px 0 0; }
+.lang-switch a { margin-right: 12px; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 16px; }
+th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px; }
+th { color: var(--ink-soft); font-weight: 600; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 48px 0 8px; }
+footer { color: var(--ink-soft); font-size: 15px; margin-top: 48px; }
+code { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 16px; }

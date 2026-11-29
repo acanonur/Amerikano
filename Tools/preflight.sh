@@ -94,10 +94,18 @@ else
   bad "AppIcon-1024.png not found"
 fi
 
-if grep -rEl '\{\{[A-Z_]+\}\}' "$ROOT/docs" "$ROOT/fastlane" 2>/dev/null | grep -q .; then
-  strict "unfilled {{PLACEHOLDERS}} remain in docs/ or fastlane/: $(grep -rEl '\{\{[A-Z_]+\}\}' "$ROOT/docs" "$ROOT/fastlane" 2>/dev/null | sed "s|$ROOT/||" | tr '\n' ' ')"
+# Pages that get published (GitHub Pages) must not still contain {{PLACEHOLDERS}}.
+left="$(grep -lE '\{\{[A-Z_]+\}\}' "$ROOT"/docs/*.html 2>/dev/null | sed "s|$ROOT/||" | tr '\n' ' ')"
+if [ -n "$left" ]; then
+  strict "unfilled {{PLACEHOLDERS}} in the web pages: $left(see docs/RELEASE.md, \"Placeholders\")"
 else
-  ok "no unfilled {{PLACEHOLDERS}} in docs/ or fastlane/"
+  ok "web pages in docs/ have no unfilled {{PLACEHOLDERS}}"
+fi
+# The paste-ready store texts too (character limits are always checked, placeholders only with --release).
+if python3 "$ROOT/Tools/check_store_listing.py" $( [ "$RELEASE" = 1 ] && echo --release ) >/tmp/listing_check.txt 2>&1; then
+  ok "docs/store/LISTING.md fits the App Store limits"
+else
+  bad "docs/store/LISTING.md: $(grep -E '^\s+- ' /tmp/listing_check.txt | head -3 | tr '\n' ' ')"
 fi
 
 echo

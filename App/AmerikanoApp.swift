@@ -6,9 +6,16 @@ struct AmerikanoApp: App {
     @StateObject private var settings: AppSettings
 
     init() {
+        #if DEBUG
+        ScreenshotMode.resetDefaults()   // Debug builds only; see App/Debug/ScreenshotMode.swift
+        #endif
         Backend.configureIfPossible()
-        _auth = StateObject(wrappedValue: AuthService())
+        let authService = AuthService()
+        _auth = StateObject(wrappedValue: authService)
         _settings = StateObject(wrappedValue: AppSettings.shared)
+        #if DEBUG
+        ScreenshotMode.configure(auth: authService, settings: AppSettings.shared)
+        #endif
     }
 
     var body: some Scene {
@@ -27,6 +34,18 @@ struct RootView: View {
     @EnvironmentObject var auth: AuthService
     @EnvironmentObject var settings: AppSettings
     var body: some View {
+        #if DEBUG
+        if let screen = ScreenshotMode.screen, let content = ScreenshotMode.content(for: screen) {
+            content
+        } else {
+            normal
+        }
+        #else
+        normal
+        #endif
+    }
+
+    @ViewBuilder private var normal: some View {
         if auth.user == nil { LoginView() } else { HomeView() }
     }
 }

@@ -1,0 +1,212 @@
+# App Store listing — Bir El Daha
+
+Every text that App Store Connect asks for, ready to copy and paste. Each block shows its character limit in the
+heading; `python3 Tools/check_store_listing.py` (also run in CI) fails if a block is too long, so nothing gets cut off
+when you paste it.
+
+* **Primary language:** Turkish. Add English (U.S.) as a second language in App Store Connect → *App Information* →
+  *Localizable Information*, then fill both blocks below.
+* Wherever you see `{{SOMETHING}}`, replace it with your own value before pasting (see `docs/RELEASE.md`, “Placeholders”).
+* The URLs assume the web pages in `docs/` are published with GitHub Pages at `https://acanonur.github.io/Amerikano/`.
+  If you host them elsewhere, change the URLs here, in `App/Services/AppLinks.swift` and in App Store Connect.
+* If you ship version 1.0 **without** online play (no Firebase), delete the bullet about playing with friends and the
+  sentence “Apple ya da Google ile giriş” / “Apple or Google sign-in” from the descriptions.
+
+---
+
+## Turkish (tr) — primary
+
+### Name (max 30)
+
+```text
+Bir El Daha: Amerikano Küt
+```
+
+### Subtitle (max 30)
+
+```text
+Küt ve seri oyunu — kolayca
+```
+
+### Promotional text (max 170) — can be changed at any time without a new review
+
+```text
+Çayınızı alın, bir el oynayın. Büyük kartlar, adım adım yönlendirme ve her an “Geri Al” ile Amerikano artık çok rahat. Bilgisayara karşı ya da arkadaşlarınızla.
+```
+
+### Description (max 4000)
+
+```text
+Çayınız hazır, kartlar masada: Amerikano (Küt) oynamanın en rahat hâli.
+
+Bir El Daha, bilinen Amerikano kâğıt oyununu telefonunuza ve tabletinize getirir. Her elin hedefi belli: o elin istediği küt (aynı sayıdan kartlar) ve serileri (aynı işaretten ardışık kartlar) toplayın, masaya açın, elinizi bitirin. En düşük puan kazanır.
+
+HERKES İÇİN RAHAT
+• Büyük, net kartlar: üç boyut ve dört renkli deste seçeneği
+• Her adımda ekranda “şimdi ne yapmalıyım?” sorusunun cevabı
+• Takıldığınızda “İpucu” ve “Otomatik Diz”
+• Turunuzu başa alan “Geri Al”
+• Acele yok: oyun hızını yavaşlatabilirsiniz
+• Kaldığınız yerden devam: oyun her hamlede kaydedilir
+• Küçük bir deneme eliyle adım adım öğreten rehber ve yazılı kurallar
+• Telefonunuzun yazı boyutuna uyum ve VoiceOver etiketleri
+
+NASIL OYNAMAK İSTERSENİZ
+• Bilgisayara karşı: 3 ila 5 kişilik masa; kolay, orta ve zor seviyeler
+• Arkadaşlarla: oda kurun, kodu paylaşın, birlikte oynayın; boş yerleri bilgisayar oyuncularla doldurabilirsiniz (Apple ya da Google ile giriş gerekir)
+• Dört farklı el listesi: Klasik (13 el), Kolay Set (16 el), Zor Set 1 (14 el), Zor Set 2 (17 el)
+• Ortadan alma, joker değişimi, arabitiş ve açamama cezası gibi bildiğiniz kurallar; isterseniz ayarlardan değiştirin
+
+ADİL VE SAKİN
+• Kartlar her elde rastgele dağıtılır, bilgisayar sizin kartlarınızı görmez
+• Reklam yok, uygulama içi satın alma yok, bahis yok: puanlar yalnızca oyunun puanlarıdır
+• Hesap açmadan misafir olarak oynayabilirsiniz; bilgisayara karşı oyunlarda hiçbir bilginiz telefonunuzdan çıkmaz
+• iPhone ve iPad için
+
+Bir el daha, bir çay daha.
+```
+
+### Keywords (max 100) — comma-separated, no spaces after the commas
+
+```text
+iskambil,kağıt oyunu,kart oyunu,rummy,masa oyunu,arkadaşlarla,çevrimiçi,zeka,büyük kartlar,sakin
+```
+
+### What’s New in this version (max 4000)
+
+```text
+İlk sürüm. Hoş geldiniz! Bir el daha, bir çay daha.
+```
+
+### Support URL
+
+```text
+https://acanonur.github.io/Amerikano/support.html
+```
+
+### Marketing URL (optional)
+
+```text
+https://acanonur.github.io/Amerikano/
+```
+
+### Privacy Policy URL
+
+```text
+https://acanonur.github.io/Amerikano/privacy.html
+```
+
+---
+
+## English (U.S.) — secondary
+
+### Name (max 30)
+
+```text
+Bir El Daha: Amerikano Küt
+```
+
+### Subtitle (max 30)
+
+```text
+Amerikano Küt card game
+```
+
+### Promotional text (max 170) — can be changed at any time without a new review
+
+```text
+Grab your tea and play a hand. Large cards, step-by-step guidance and an always-visible Undo make Amerikano relaxed and easy. Play the computer or your friends.
+```
+
+### Description (max 4000)
+
+```text
+Your tea is ready and the cards are on the table: the most comfortable way to play Amerikano (Küt).
+
+Bir El Daha brings the classic Turkish rummy game Amerikano to your phone and tablet. Every hand has a clear goal: collect the sets (cards of the same rank) and runs (consecutive cards of the same suit) that the hand asks for, lay them on the table, and go out. The lowest score wins.
+
+COMFORTABLE FOR EVERYONE
+• Big, clear cards: three sizes and an optional four-colour deck
+• At every step the screen answers “what should I do now?”
+• “Hint” and “Auto-arrange” when you are stuck
+• An “Undo” that takes your turn back to its start
+• No rush: slow the game down whenever you like
+• Pick up where you left off: the game is saved after every move
+• A short practice hand that teaches step by step, plus written rules
+• Follows your phone’s text size, with VoiceOver labels
+
+PLAY THE WAY YOU LIKE
+• Against the computer: tables of 3 to 5 players; easy, medium and hard levels
+• With friends: create a table, share the code and play together; fill empty seats with computer players (Apple or Google sign-in required)
+• Four hand lists: Classic (13 hands), Easy Set (16 hands), Hard Set 1 (14 hands), Hard Set 2 (17 hands)
+• The rules you know, such as taking a card out of turn, swapping jokers, going out from the hand and the penalty for not opening; change them in Settings if you like
+
+FAIR AND CALM
+• Cards are dealt at random every hand, and the computer cannot see your cards
+• No ads, no in-app purchases, no betting: the points are only the game’s scores
+• Play as a guest without an account; in games against the computer nothing about you leaves your phone
+• For iPhone and iPad
+
+One more hand, one more tea.
+```
+
+### Keywords (max 100) — comma-separated, no spaces after the commas
+
+```text
+rummy,card game,turkish,melds,sets,runs,friends,online,offline,large cards,easy,family,classic,brain
+```
+
+### What’s New in this version (max 4000)
+
+```text
+First release. Welcome! One more hand, one more tea.
+```
+
+### Support URL
+
+```text
+https://acanonur.github.io/Amerikano/support.html
+```
+
+### Marketing URL (optional)
+
+```text
+https://acanonur.github.io/Amerikano/
+```
+
+### Privacy Policy URL
+
+```text
+https://acanonur.github.io/Amerikano/privacy.html
+```
+
+---
+
+## Not language-specific
+
+### Copyright (max 100)
+
+```text
+2026 {{DEVELOPER_NAME}}
+```
+
+### Category
+
+* **Primary:** Games → subcategory **Card**; second subcategory **Board** (do **not** pick “Casino”).
+* **Secondary category:** leave empty.
+
+### Price
+
+Free. No in-app purchases.
+
+### Screenshots
+
+See `docs/store/SCREENSHOTS.md`.
+
+### Review notes
+
+See `docs/store/REVIEW_NOTES.md`.
+
+### Age rating, privacy answers, export compliance, EU trader status
+
+See `docs/store/CONNECT_ANSWERS.md`.

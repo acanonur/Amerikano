@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Turkish and English texts are complete and consistent
         run: python3 Tools/check_l10n.py
+      - name: App Store listing fits the character limits
+        run: python3 Tools/check_store_listing.py
       - name: JSON and plist files are valid
         run: |
           python3 - <<'EOF'

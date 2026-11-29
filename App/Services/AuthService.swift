@@ -205,10 +205,13 @@ final class AuthService: ObservableObject {
             // Online data first: the security rules need the signed-in account to allow these deletes.
             await RoomService().deleteUserData(uid: uid)
             if let code = appleAuthorizationCode {
-                try await Auth.auth().revokeToken(withAuthorizationCode: code)
+                // Best effort: Firebase can only revoke the Apple token once the Apple key (Team ID, Key ID,
+                // private key) is entered in the Firebase console (docs/RELEASE.md, "Firebase"). Whether or not it
+                // works, the account itself is always deleted, so deletion can never get stuck on this step.
+                try? await Auth.auth().revokeToken(withAuthorizationCode: code)
             }
             try await fbUser.delete()
-            if disconnectGoogle { GIDSignIn.sharedInstance.disconnect(completion: nil) }
+            if disconnectGoogle { try? await GIDSignIn.sharedInstance.disconnect() }
             eraseLocalData(uid: uid)
             user = nil
         } catch {
