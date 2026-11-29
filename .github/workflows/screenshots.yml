@@ -14,9 +14,10 @@ on:
       - ".github/workflows/screenshots.yml"
       - "Tools/screenshots.sh"
 
+# A capture takes ~15 minutes: a newer run waits for the running one instead of cancelling it.
 concurrency:
   group: screenshots-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
