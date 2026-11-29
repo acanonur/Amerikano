@@ -14,7 +14,8 @@ on:
       - ".github/workflows/screenshots.yml"
       - "Tools/screenshots.sh"
 
-# A capture takes ~15 minutes: a newer run waits for the running one instead of cancelling it.
+# A full capture takes 25-30 minutes (each simulator needs several minutes to boot on a shared runner):
+# a newer run waits for the running one instead of cancelling it.
 concurrency:
   group: screenshots-${{ github.ref }}
   cancel-in-progress: false
