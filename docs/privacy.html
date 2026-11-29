@@ -34,8 +34,9 @@
         <h2>Kısaca</h2>
         <ul>
           <li>Hesap açmadan bilgisayara karşı oynayabilirsiniz. Bu durumda hakkınızdaki hiçbir bilgi telefonunuzdan çıkmaz.</li>
-          <li>Arkadaşlarınızla çevrimiçi oynamak için Apple ya da Google ile giriş yapmayı seçerseniz; adınızı,
-            e-posta adresinizi, rastgele bir hesap kimliğini ve katıldığınız oyun odalarının verilerini işleriz.</li>
+          <li>Arkadaşlarınızla ya da tanımadığınız oyuncularla çevrimiçi oynamak için Apple ya da Google ile giriş yapmayı
+            seçerseniz; adınızı, e-posta adresinizi, rastgele bir hesap kimliğini ve katıldığınız masaların verilerini işleriz.
+            Rastgele bir masaya oturduğunuzda adınız masadaki diğer oyunculara görünür.</li>
           <li>Reklam, takip, analiz ve veri satışı yoktur.</li>
         </ul>
       </div>
@@ -46,7 +47,7 @@
         Uygulamayı sildiğinizde bunlar da silinir.</p>
 
       <h2>2. Giriş yapmak (isteğe bağlı)</h2>
-      <p>Arkadaşlarınızla çevrimiçi oynamak için Apple ya da Google ile giriş yaparsınız. Giriş işlemini Google’ın bir
+      <p>Çevrimiçi oynamak için Apple ya da Google ile giriş yaparsınız. Giriş işlemini Google’ın bir
         hizmeti olan Firebase Authentication yürütür. Bize şunlar ulaşır:</p>
       <ul>
         <li>adınız (Apple veya Google’ın verdiği biçimde; Apple ile girişte hangi adı paylaşacağınızı seçebilirsiniz);</li>
@@ -64,16 +65,22 @@
         <li>Masadaki herkes diğer oyuncuların adlarını ve oyunun herkese açık kısmını (atılan kartlar, masaya açılan gruplar) görür.</li>
         <li>Her oyuncu yalnızca kendi görünümünü okuyabilir. Oyunu ev sahibinin telefonu yönetir; bu yüzden o oyunun tüm
           kartlarını bilir, ancak bunları kimseye göstermek üzere tasarlanmamıştır.</li>
-        <li>“Herkese açık” işaretli odalar, “Rastgele oda bul”a basan diğer giriş yapmış oyuncular tarafından bulunabilir.
-          Diğer odalara yalnızca kodla katılınabilir.</li>
+        <li><strong>Rastgele masa:</strong> “Rastgele Masa Bul”a basan oyuncular birbirini tanımadan aynı masaya oturtulabilir.
+          Masa, açan kişinin telefonunda yönetilir. Masaya kimse gelmezse ya da bir yer boş kalırsa o yerlere birkaç
+          saniye içinde bilgisayar oyuncular oturur. Masadaki herkes adınızı görür ve uygunsuz bir ad ya da davranış için
+          sizi bildirebilir; siz de başkalarını bildirebilirsiniz. Masayı açan kişi dışında kimsenin sizin kartlarınıza erişimi yoktur.</li>
+        <li>Arkadaşlarla kurulan odalara yalnızca kodla katılınabilir; bu odalar listelenmez.</li>
+        <li>Oyunu açık tutan telefonun ekranı kilitlenirse oyun diğer oyuncular için durur. Bu yüzden çevrimiçi bir masadayken
+          ekran açık kalır. Bir oyuncu masadan ayrılır ya da uzun süre oynamazsa yerini bilgisayar alır.</li>
         <li>Bir oyuncuyu bildirirseniz; hesap kimliğinizi, bildirilen oyuncunun hesap kimliğini ve adını, oda kodunu ve tarihi
           saklarız. Amacımız bildirimi inceleyebilmektir.</li>
       </ul>
 
       <h2>4. Verileri ne kadar süre saklarız</h2>
       <ul>
-        <li>Oda verileri, ev sahibi lobiden ayrıldığında silinir; her durumda odanın kurulmasından sonra yaklaşık üç gün
-          içinde kendiliğinden silinir.</li>
+        <li>Oda verileri, kimse kalmadığı için lobi kapandığında silinir; kimsenin girmediği ya da sahibi kapanmış rastgele
+          masa lobileri birkaç dakika içinde diğer oyuncuların uygulamaları tarafından temizlenebilir; her durumda odanın
+          kurulmasından sonra yaklaşık üç gün içinde kendiliğinden silinir.</li>
         <li>Bildirimler en çok altı ay saklanır.</li>
         <li>Hesabınız (ad, e-posta, hesap kimliği) siz silene kadar saklanır.</li>
       </ul>
@@ -132,8 +139,9 @@
         <h2>In short</h2>
         <ul>
           <li>You can play against the computer without an account. Then nothing about you leaves your phone.</li>
-          <li>If you choose to sign in with Apple or Google so you can play online with friends, we process your name,
-            email address and a random account ID, plus the data of the game rooms you take part in.</li>
+          <li>If you choose to sign in with Apple or Google so you can play online with friends or with people you do not
+            know, we process your name, email address and a random account ID, plus the data of the tables you take part
+            in. When you sit down at a random table, the other players at that table can see your name.</li>
           <li>There are no ads, no tracking, no analytics and no sale of data.</li>
         </ul>
       </div>
@@ -144,7 +152,7 @@
         when you delete the app.</p>
 
       <h2>2. Signing in (optional)</h2>
-      <p>To play online with friends you sign in with Apple or Google. Signing in is handled by Firebase Authentication,
+      <p>To play online you sign in with Apple or Google. Signing in is handled by Firebase Authentication,
         a service of Google. We receive:</p>
       <ul>
         <li>your name, as Apple or Google provides it (with Sign in with Apple you can choose which name to share);</li>
@@ -163,16 +171,24 @@
           melds on the table).</li>
         <li>Each player can only read their own view. The host’s phone runs the game and therefore knows all the cards of
           that game; it is not designed to show them to anyone.</li>
-        <li>Rooms marked “Open to everyone” can be found by other signed-in players who press “Find a random table”.
-          Other rooms can only be joined with their code.</li>
+        <li><strong>Random tables:</strong> players who press “Find a Random Table” can be seated together without knowing
+          each other. The table is run on the phone of the person who opened it. If nobody else comes, or a seat stays
+          empty, computer players sit down in those seats after a few seconds. Everyone at the table sees your name and can
+          report you for an inappropriate name or behaviour; you can report others too. Nobody except the person who runs
+          the table can access your cards.</li>
+        <li>Tables created for friends can only be joined with their code; they are not listed.</li>
+        <li>When the phone that runs the game locks its screen, the game stops for everybody, so the screen stays on while
+          you are at an online table. When a player leaves the table or does not play for a long time, a computer takes
+          their seat.</li>
         <li>If you report a player, we store your account ID, the reported player’s account ID and name, the room code and
           the date, so that we can look into the report.</li>
       </ul>
 
       <h2>4. How long we keep data</h2>
       <ul>
-        <li>Room data is deleted when the host leaves the lobby, and in any case automatically within about three days
-          after the room was created.</li>
+        <li>Room data is deleted when the lobby closes because nobody is left; random-table lobbies that nobody joined or
+          whose host has gone away can be cleaned up by other players’ apps within minutes; in any case it is deleted
+          automatically within about three days after the room was created.</li>
         <li>Reports are kept for up to six months.</li>
         <li>Your account (name, email, account ID) is kept until you delete it.</li>
       </ul>

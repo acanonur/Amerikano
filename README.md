@@ -32,11 +32,16 @@ Online oyun için Firebase gerekir; ayrıntılı adımlar `docs/RELEASE.md` içi
 3. `firebase deploy --only firestore` ile `firestore.rules` ve otomatik temizlik (TTL) ayarlarını yayınla.
 4. `GoogleService-Info.plist` dosyasını `App/` altına koy.
 
-**`GoogleService-Info.plist` yoksa uygulama yine çalışır:** yalnızca bilgisayara karşı (misafir) oynanır; Apple/Google girişi ve "Arkadaşlarla Oyna" hiç gösterilmez.
+**`GoogleService-Info.plist` yoksa uygulama yine çalışır:** yalnızca bilgisayara karşı (misafir) oynanır; Apple/Google girişi ve "Online Oyna" (rastgele masa, arkadaşlarla oda) hiç gösterilmez.
 
 ## Online mimari
 
-Oda sahibinin cihazı hakemdir (kuralları işletir, botları oynatır). Her oyuncuya `rooms/{kod}/views/{uid}` altında kendi elini içeren, rakip ellerini gizleyen görünüm yazılır; hamleler `actions` altına gider. Ev sahibi oyundan çıkarsa oyun durur; süresi dolan oyuncunun turunu bot oynar. Odalar ve görünümler `expireAt` alanı taşır; Firestore TTL ilkesi bunları kendiliğinden siler.
+Masayı açan kişinin cihazı hakemdir (kuralları işletir, bilgisayar oyuncuları oynatır). Her oyuncuya `rooms/{kod}/views/{uid}` altında kendi elini içeren, rakip ellerini gizleyen görünüm yazılır; hamleler `actions` altına gider. Odalar ve görünümler `expireAt` alanı taşır; Firestore TTL ilkesi bunları kendiliğinden siler.
+
+- **Rastgele masa** (`Room.quick`): "Rastgele Masa Bul" açık bir masaya oturtur ya da 4 kişilik yeni masa açar. Masa 20 sn sonra (biri katılırsa en az 10 sn daha) ya da insanlarla dolunca kendiliğinden başlar; boş yerlere tek bir işlemle bilgisayar oturur (`RoomService.beginPlaying`). Kural parçaları `AmerikanoCore/Online.swift` içinde ve `swift test` ile sınanır.
+- **Arkadaşlarla masa:** oda kodu paylaşılır; ev sahibi lobide kaç bilgisayarın oturacağını seçer (toplam 3–5 oyuncu).
+- **Giden / uzakta olan oyuncu:** masadan ayrılanın yerine bilgisayar oturur (`Action.leaveTable`); süresi dolan oyuncu için ev sahibi çekişi ve bir atışı oynar (açma yok), arka arkaya ikinci kez dolarsa koltuk "uzakta" olur ve bilgisayar oynar, oyuncu dokununca geri döner (`Action.imBack`).
+- **Ev sahibi:** her 10 sn'de `hostSeenAt` yazar; diğer cihazlar 45 sn haber gelmezse uyarır. Ev sahibi oyundan çıkarsa oyun herkes için biter (sunucu tarafı hakem ayrı bir iştir). Lobide ev sahibi ayrılırsa masa sıradaki kişiye devredilir.
 
 ## Testler ve kontroller
 

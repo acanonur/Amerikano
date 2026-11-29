@@ -160,6 +160,8 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     private var ticker: Task<Void, Never>?
     private var tickCount = 0
     private var requeuing = false
+    /// Random tables that were given up on (the host went quiet): not worth trying again right away.
+    private var givenUp = Set<String>()
     private var retryStartAfter = Date.distantPast
     /// The host's last heartbeat and when it arrived here (by this phone's own clock).
     private var lastBeat: Date?
@@ -227,7 +229,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
         Task {
             defer { requeuing = false }
             do {
-                let next = try await service.quickMatch(user: user)
+                let next = try await service.quickMatch(user: user, excluding: givenUp)
                 room = next
                 lastBeat = next.hostSeenAt
                 lastBeatArrived = Date()
@@ -264,6 +266,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
         } else if room.quick, room.status == "lobby", Date().timeIntervalSince(lastBeatArrived) > ClientSession.hostSilenceLimit {
             // The person who opened this random table has gone quiet (app closed, no network): sit down somewhere else.
             let code = room.code, uid = user.uid, svc = service
+            givenUp.insert(code)
             Task { await svc.leaveRoom(code: code, uid: uid, isHost: false) }
             requeue()
         }

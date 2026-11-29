@@ -121,6 +121,10 @@ private struct GameScreen: View {
                     VStack(spacing: 12) {
                         ProgressView().tint(.white).scaleEffect(1.6)
                         Text(L("common.loading")).font(Theme.body).foregroundStyle(Theme.onFelt)
+                        if session.tableProblem == .hostSilent {
+                            Text(L("online.hostSilent")).font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
+                                .multilineTextAlignment(.center).padding(.horizontal, Theme.M.l)
+                        }
                         // If the game never arrives (the host left, or the connection dropped) there must be a way out.
                         Button { session.close(); onExit() } label: { Text(L("game.exit")) }
                             .buttonStyle(OnFeltButtonStyle())

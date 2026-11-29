@@ -9,8 +9,9 @@ when you paste it.
 * Wherever you see `{{SOMETHING}}`, replace it with your own value before pasting (see `docs/RELEASE.md`, “Placeholders”).
 * The URLs assume the web pages in `docs/` are published with GitHub Pages at `https://acanonur.github.io/Amerikano/`.
   If you host them elsewhere, change the URLs here, in `App/Services/AppLinks.swift` and in App Store Connect.
-* If you ship version 1.0 **without** online play (no Firebase), delete the bullet about playing with friends and the
-  sentence “Apple ya da Google ile giriş” / “Apple or Google sign-in” from the descriptions.
+* If you ship version 1.0 **without** online play (no Firebase), delete the two bullets about random tables and playing
+  with friends, the words “rastgele masalarda” / “random tables” in the promotional text, and the sentence “Apple ya da
+  Google ile giriş” / “Apple or Google sign-in” from the descriptions. Do not promise anything the build you upload cannot do.
 
 ---
 
@@ -31,7 +32,7 @@ Küt ve seri oyunu — kolayca
 ### Promotional text (max 170) — can be changed at any time without a new review
 
 ```text
-Çayınızı alın, bir el oynayın. Büyük kartlar, adım adım yönlendirme ve her an “Geri Al” ile Amerikano artık çok rahat. Bilgisayara karşı ya da arkadaşlarınızla.
+Çayınızı alın, bir el oynayın. Büyük kartlar, adım adım yönlendirme ve “Geri Al” ile Amerikano artık çok rahat. Bilgisayara karşı, arkadaşlarla ya da rastgele masalarda.
 ```
 
 ### Description (max 4000)
@@ -53,7 +54,8 @@ HERKES İÇİN RAHAT
 
 NASIL OYNAMAK İSTERSENİZ
 • Bilgisayara karşı: 3 ila 5 kişilik masa; kolay, orta ve zor seviyeler
-• Arkadaşlarla: oda kurun, kodu paylaşın, birlikte oynayın; boş yerleri bilgisayar oyuncularla doldurabilirsiniz (Apple ya da Google ile giriş gerekir)
+• Rastgele masa: tanımadığınız oyuncularla oynayın; kimse gelmezse yerlere bilgisayar oturur, uzun beklemezsiniz (Apple ya da Google ile giriş gerekir)
+• Arkadaşlarla: oda kurun, kodu paylaşın; kalan yerlere 1 ila 3 bilgisayar oyuncu ekleyin (Apple ya da Google ile giriş gerekir)
 • Dört farklı el listesi: Klasik (13 el), Kolay Set (16 el), Zor Set 1 (14 el), Zor Set 2 (17 el)
 • Ortadan alma, joker değişimi, arabitiş ve açamama cezası gibi bildiğiniz kurallar; isterseniz ayarlardan değiştirin
 
@@ -115,7 +117,7 @@ Amerikano Küt card game
 ### Promotional text (max 170) — can be changed at any time without a new review
 
 ```text
-Grab your tea and play a hand. Large cards, step-by-step guidance and an always-visible Undo make Amerikano relaxed and easy. Play the computer or your friends.
+Grab your tea and play a hand. Large cards, step-by-step guidance and an always-visible Undo make Amerikano relaxed and easy. Play the computer, friends or random tables.
 ```
 
 ### Description (max 4000)
@@ -137,7 +139,8 @@ COMFORTABLE FOR EVERYONE
 
 PLAY THE WAY YOU LIKE
 • Against the computer: tables of 3 to 5 players; easy, medium and hard levels
-• With friends: create a table, share the code and play together; fill empty seats with computer players (Apple or Google sign-in required)
+• Random table: play with people you do not know; if nobody comes, computers take the empty seats, so you never wait long (Apple or Google sign-in required)
+• With friends: create a table, share the code; add 1 to 3 computer players for the remaining seats (Apple or Google sign-in required)
 • Four hand lists: Classic (13 hands), Easy Set (16 hands), Hard Set 1 (14 hands), Hard Set 2 (17 hands)
 • The rules you know, such as taking a card out of turn, swapping jokers, going out from the hand and the penalty for not opening; change them in Settings if you like
 
@@ -209,8 +212,8 @@ Merhaba! Bu sürümde şunlara bakmanızı rica ederiz:
 1. “Misafir olarak oyna” ile girin, Yeni Oyun’u başlatın ve birkaç el oynayın. Kartlarınızı dizin, İpucu ve Geri Al’ı deneyin.
 2. Oyundan çıkıp Ana Sayfa’daki “Devam Et” ile kaldığınız yerden devam edin.
 3. Ayarlar’dan kart boyutunu ve dili değiştirin.
-4. Apple ile giriş yaptıysanız: Arkadaşlarla Oyna > Oda Kur > “Boş yerleri bilgisayar doldursun” > Oyunu Başlat.
-5. İkinci bir telefondan odaya kodla katılın ve bir el oynayın.
+4. Apple ile giriş yaptıysanız: Online Oyun > Rastgele Masa Bul. Yaklaşık 20 saniye sonra boş yerlere bilgisayarlar oturur ve oyun başlar.
+5. Online Oyun > Arkadaşlarla Oda Kur: bilgisayar sayısını seçin, ikinci bir telefondan odaya kodla katılın ve bir el oynayın. Katılan oyuncu menüden çıkınca yerine bilgisayarın oturduğunu görün.
 Takıldığınız, yanlış gördüğünüz ya da okumakta zorlandığınız her şeyi bize iletin (TestFlight’tan ekran görüntüsüyle paylaşabilirsiniz).
 ```
 
@@ -221,8 +224,8 @@ Hello! In this build please check:
 1. Choose “Play as guest”, start a New Game and play a few hands. Arrange your cards and try Hint and Undo.
 2. Leave the game and pick it up again with “Continue” on the home screen.
 3. Change the card size and the language in Settings.
-4. If you signed in with Apple: Play with Friends > Create a Table > “Fill empty seats with computers” > Start Game.
-5. From a second phone, join the table with its code and play a hand.
+4. If you signed in with Apple: Play Online > Find a Random Table. After about 20 seconds computers take the empty seats and the game starts.
+5. Play Online > Create a Table for Friends: choose the number of computers, join from a second phone with the code and play a hand. Leave the table from the menu on that phone and watch a computer take its seat.
 Tell us about anything that got stuck, looked wrong or was hard to read (you can send a screenshot from TestFlight).
 ```
 

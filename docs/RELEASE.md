@@ -16,7 +16,8 @@ prepared and verified without your Apple account is already done; this file tell
 | Privacy manifest (`App/PrivacyInfo.xcprivacy`) | Done |
 | Account deletion in the app (required by Apple) | Done |
 | Privacy-policy and support links inside the app | Done |
-| Firestore security rules, hardened and tested against the emulator (25 tests) | Done |
+| Firestore security rules, hardened and tested against the emulator (35 tests) | Done |
+| Online play: random tables with strangers (computers fill empty seats), friends' tables with 1 to 3 computers, a player who leaves or goes away is replaced by a computer | Written; the rules of it (who starts, how many computers, timeouts) are covered by engine tests. **The live part needs your Firebase project and two phones (sections 4 and 6)** |
 | Store texts (Turkish + English), review notes, questionnaire answers | Done: `docs/store/` |
 | Privacy-policy and support web pages | Written: you add your name and email, then publish (section 3) |
 | How the app looks | Checked in iOS 26 simulators (iPhone 17 Pro Max, 17 Pro, 16e, Air; iPad Pro 13″), Turkish and English. This found and fixed three problems, see below |
@@ -43,7 +44,7 @@ landscape, the largest Dynamic Type sizes, VoiceOver, the real Apple and Google 
 
 1. **Online play in version 1.0, or offline-only?**
    * *Offline-only* (no Firebase): fastest and least risky. Players still get the full game against the computer. The sign-in
-     buttons and "Play with Friends" are simply not shown.
+     buttons and "Play Online" are simply not shown.
    * *With online play*: needs Firebase (section 4), costs a little money once many people play (section 4.6), and means you
      handle reports of bad names (section 10).
    * **Recommendation:** ship with online play only after the two-device test in section 6 passes. If you would rather not
@@ -157,15 +158,23 @@ moves and reports automatically once their `expireAt` time has passed; the priva
 **Firestore → Indexes → Single field**, or **Time-to-live**: `expireAt` must be listed for `rooms`, `views`, `actions` and `reports`.
 If the CLI did not create them, add the four policies by hand in the console (collection group + timestamp field `expireAt`).
 
-**Deploy the rules before you submit.** Reviewers test the online features; with the default locked rules they would see
-permission errors and the app would be rejected for not working.
+**Deploy the rules before you submit, and again whenever `firestore.rules` changes** (random tables added new rules: table size
+3 to 5, only people at the table can send moves, and anybody signed in may clear away a random-table lobby whose host has been silent
+for five minutes). Reviewers test the online features; with the default locked rules they would see permission errors and the app
+would be rejected for not working.
+
+No composite index is needed: "Find a Random Table" only asks Firestore for rooms where `status`, `isPublic` and `quick` equal
+fixed values, which Firestore answers with its automatic indexes. If you ever see "The query requires an index" in the Xcode
+console, open the link in that message once and create it.
 
 ### 4.6 Cost
 
 Firestore's free daily quota is small (at the time of writing 20,000 writes per day). By design every move is written for each
-human player, so a four-human online game uses roughly 10,000 writes: the free plan is enough for testing, not for many
-players. When you are ready, switch the project to the pay-as-you-go **Blaze** plan and set a **budget alert** (Google Cloud →
-Billing → Budgets). One full game then costs a few cents at most. Playing against the computer never touches Firebase.
+*human* player (computers need no copy), so a full game uses roughly 2,500 writes per person at the table: a four-human game about
+10,000, a random table with one or two people 3,000 to 6,000. The free plan is enough for testing, not for many players, and random
+tables bring strangers you do not control. Before you open the app to the public, switch the project to the pay-as-you-go **Blaze**
+plan and set a **budget alert** (Google Cloud → Billing → Budgets); a full game then costs about a cent. Playing against the computer
+never touches Firebase.
 
 ---
 
@@ -240,8 +249,18 @@ build) or run from Xcode, on a **real iPhone** and, if you can, an iPad.
 * [ ] First-time tutorial runs; Settings (card size, language, speed) work; Rules page opens.
 * [ ] Settings → **Privacy Policy** and **Support** open in Safari (your pages must be published, section 3).
 * [ ] iPad: rotate to landscape and upside-down; nothing is cut off.
-* [ ] *Only if online:* **Continue with Apple** works. Create a table → *Fill empty seats with computers* → Start → play a hand.
-* [ ] *Only if online, with two devices:* device A creates a table, device B joins with the code, play a hand, device B reports A from the lobby.
+* [ ] *Only if online:* **Continue with Apple** works. **Play Online → Find a Random Table**: a countdown (about 20 s) runs, then computers sit
+      in the empty seats and a game starts. Play a few turns.
+* [ ] *Only if online:* **Create a Table for Friends** → choose the number of computers (1 to 3 with two people) → Start Game → play a hand.
+* [ ] *Only if online, with two devices (this is the test that matters most):*
+  * Random table: device A taps *Find a Random Table*; within 10 s device B does the same. B must land in A's lobby (both see two people and
+    the countdown gets a little longer). Both play a hand. Device B reports A from the lobby.
+  * Device B leaves the running game from the menu: on A a computer takes B's seat and the game goes on without waiting.
+  * Device B stays in the game but does nothing for a few minutes: its seat is played for it (draw and discard first; after two missed turns
+    the seat goes on autopilot and B's table shows a *Tap to play again* banner).
+  * Lock A's screen (A is the host) or close the app on A: after about 45 s B shows *Cannot reach the host*. Unlock A: the game continues.
+  * A leaves the game from the menu: B gets *The table has closed* and goes back to the menu.
+  * A friends' table: A creates it, B joins with the code, both play a hand.
 * [ ] *Only if online:* Settings → Account → **Delete account** → confirm → confirm with Apple → you land on the sign-in screen, and
       signing in again creates a fresh account. Check in Firebase → Authentication that the user is gone.
 
@@ -298,8 +317,15 @@ TestFlight installs on any iPhone, so a friend's phone works.
   sign in again; a session that is already open ends within about an hour.
 * **A player asks you to delete their data**: Authentication → Users → delete the user, and Firestore → delete rooms where
   `hostUid` is that id. (Players can also do it themselves in the app.)
-* **The host phone is the referee.** If the host closes the app, the game stops. This is stated on the support page. It is a
-  design decision of the existing code, not a bug introduced here.
+* **The phone of whoever opened the table is the referee.** It runs the rules and plays the computers; the screen is kept awake while
+  a table is open. If that phone's app is closed or locked the game pauses for everybody; the others are told after about 45 s, and
+  when that person leaves, the game ends for everybody (the others see *The table has closed*). Everyone else who leaves, or stops
+  playing, is simply replaced by a computer. This is stated on the support page. If random tables become popular and you want
+  games to survive the host leaving, the upgrade is a server-side referee (Cloud Functions on the Blaze plan, with the rules engine
+  ported to TypeScript). That is a separate project and is not in this release.
+* **Random-table lobbies** whose host's app was killed stay in the database until the TTL policy removes them (about three days). The app
+  skips them (it only joins tables whose host has been heard from in the last 90 s) and any player's app removes ones that have been silent
+  for five minutes, so they do not pile up.
 
 ---
 
@@ -320,8 +346,8 @@ TestFlight installs on any iPhone, so a friend's phone works.
 
 ## 12. What the automatic checks cover
 
-On every push GitHub runs (`.github/workflows/ci.yml`): the Turkish/English text lint, the listing-length check, the engine tests, the
-Firestore rules tests on the emulator, a Debug build for the simulator, an unsigned Release archive, and `Tools/preflight.sh` on both builds.
+On every push GitHub runs (`.github/workflows/ci.yml`): the Turkish/English text lint, the listing-length check, the engine tests (including
+the lobby, away and timeout rules of online play), the Firestore rules tests on the emulator, a Debug build for the simulator, an unsigned Release archive, and `Tools/preflight.sh` on both builds.
 When the game-table code changes, `.github/workflows/layout-qa.yml` photographs the table on three phone sizes (look at the pictures
 in the run's artifacts or on the `ci-layout-qa` branch). `screenshots.yml` makes the store screenshots on demand.
 They do **not** cover: how the app feels in the hand on a real phone, real Apple/Google sign-in, the live Firebase backend, or Apple's own review.

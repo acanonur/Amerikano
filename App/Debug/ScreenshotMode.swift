@@ -21,6 +21,11 @@ enum ScreenshotMode {
         case result, rules, settings, tutorial
         case delete
         case deleteVerify = "delete-verify"
+        // The online lobbies, with made-up people (nothing talks to Firebase). Only for checking the layout.
+        case lobbyQuick = "lobby-quick"
+        case lobbyFriends = "lobby-friends"
+        case lobbyFriendsHost = "lobby-friends-host"
+        case onlineMenu = "online-menu"
     }
 
     private static func value(for flag: String) -> String? {
@@ -50,7 +55,7 @@ enum ScreenshotMode {
         settings.hasSeenTutorial = true
         switch screen {
         case .login: break
-        case .delete, .deleteVerify: auth.debugSignInForScreenshots(name: playerName)
+        case .delete, .deleteVerify, .onlineMenu: auth.debugSignInForScreenshots(name: playerName)
         default: auth.continueAsGuest(name: playerName)
         }
         if screen == .homeContinue {
@@ -79,6 +84,14 @@ enum ScreenshotMode {
             return AnyView(AccountDeletionView(onClose: {}))
         case .deleteVerify:
             return AnyView(AccountDeletionView(onClose: {}, startConfirmed: true))
+        case .lobbyQuick:
+            return AnyView(LobbyView(model: lobby(quick: true, host: false), onStart: { _ in }))
+        case .lobbyFriends:
+            return AnyView(LobbyView(model: lobby(quick: false, host: false), onStart: { _ in }))
+        case .lobbyFriendsHost:
+            return AnyView(LobbyView(model: lobby(quick: false, host: true), onStart: { _ in }))
+        case .onlineMenu:
+            return AnyView(OnlineMenuView(onBack: {}, onStart: { _ in }))
         case .game:
             return AnyView(GameView(session: HostSession(state: freshDeal(), mySeat: 0), onExit: {}))
         case .gameMid:
@@ -94,6 +107,24 @@ enum ScreenshotMode {
         case .result:
             return AnyView(GameView(session: HostSession(state: finishedHand(), mySeat: 0), onExit: {}))
         }
+    }
+
+    // MARK: Lobbies
+
+    /// A lobby with made-up people. `live: false` keeps it away from Firebase (no listeners, no timers).
+    @MainActor private static func lobby(quick: Bool, host: Bool) -> LobbyModel {
+        let me = AppUser(uid: "me", name: playerName, email: nil, provider: .apple)
+        let friend = language == .tr ? "Ahmet" : "Alex"
+        var room = Room(code: "K7M2P", hostUid: host ? "me" : "friend", status: "lobby", isPublic: quick, quick: quick,
+                        maxPlayers: quick ? 4 : 5,
+                        seats: [Seat(uid: host ? "me" : "friend", name: host ? playerName : friend, isBot: false),
+                                Seat(uid: host ? "friend" : "me", name: host ? friend : playerName, isBot: false)],
+                        config: RuleConfig())
+        room.createdAt = Date()
+        room.hostSeenAt = Date()
+        let model = LobbyModel(room: room, user: me, live: false)
+        if quick { model.secondsLeft = 14 }
+        return model
     }
 
     // MARK: Seeded games

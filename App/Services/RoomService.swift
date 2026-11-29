@@ -119,13 +119,21 @@ final class RoomService {
     /// "Rastgele masa": sits the person at an open random table (the one with the most people first), or opens a
     /// new one when there is none. Nobody has to know anybody: the table starts by itself and computers fill the
     /// seats that stay empty.
-    func quickMatch(user: AppUser) async throws -> Room {
+    /// `excluding`: tables to skip (one whose host went quiet a moment ago still looks alive for a while).
+    func quickMatch(user: AppUser, excluding: Set<String> = []) async throws -> Room {
         guard Backend.isConfigured else { throw RoomError.notConfigured }
         let snap = try await rooms().whereField("status", isEqualTo: "lobby").whereField("isPublic", isEqualTo: true)
             .whereField("quick", isEqualTo: true).limit(to: 25).getDocuments()
         let now = Date()
+        // Housekeeping: lobbies whose host has been gone for minutes only crowd this list. The rules let anybody
+        // signed in remove them (judged by server time, so a wrong phone clock cannot delete a live table).
+        for doc in snap.documents.prefix(5) {
+            guard let room = Self.decode(doc), let seen = room.hostSeenAt ?? room.createdAt,
+                  now.timeIntervalSince(seen) > 300 else { continue }
+            try? await doc.reference.delete()
+        }
         let open = snap.documents.compactMap { Self.decode($0) }
-            .filter { $0.hostUid != user.uid && !$0.seats.contains { $0.uid == user.uid }
+            .filter { $0.hostUid != user.uid && !$0.seats.contains { $0.uid == user.uid } && !excluding.contains($0.code)
                 && $0.humans.count < $0.maxPlayers && Self.isAlive($0, now: now) }
             .sorted { ($0.humans.count, $1.code) > ($1.humans.count, $0.code) }
         for room in open {
@@ -207,9 +215,17 @@ final class RoomService {
         rooms().document(code).updateData(["startsAt": Timestamp(date: date)])
     }
 
+    /// Calls `handler` with the room whenever it changes, and with `nil` only when the room has really been deleted
+    /// on the server. A listener error, a snapshot from the offline cache that does not have the room, or a
+    /// document that cannot be read say nothing about whether the table still exists, so they are ignored.
     func listenRoom(code: String, _ handler: @escaping (Room?) -> Void) {
         listeners.append(rooms().document(code).addSnapshotListener { snap, _ in
-            handler(snap.flatMap { Self.decode($0) })
+            guard let snap else { return }
+            if !snap.exists {
+                if !snap.metadata.isFromCache { handler(nil) }
+                return
+            }
+            if let room = Self.decode(snap) { handler(room) }
         })
     }
 
@@ -332,9 +348,11 @@ final class RoomService {
               let seatsStr = d["seats"] as? String, let seats = try? JSONDecoder().decode([Seat].self, from: Data(seatsStr.utf8)),
               let cfgStr = d["config"] as? String, let cfg = try? JSONDecoder().decode(RuleConfig.self, from: Data(cfgStr.utf8))
         else { return nil }
+        // Whatever is in the database, a table has 3 to 5 seats (the rules enforce it too; this is the second lock).
+        let size = min(LobbyPolicy.maxPlayers, max(LobbyPolicy.minPlayers, d["maxPlayers"] as? Int ?? LobbyPolicy.quickTableSize))
         return Room(code: code ?? (d["code"] as? String ?? ""), hostUid: host, status: status,
                     isPublic: d["isPublic"] as? Bool ?? false, quick: d["quick"] as? Bool ?? false,
-                    maxPlayers: d["maxPlayers"] as? Int ?? 4, seats: seats, config: cfg,
+                    maxPlayers: size, seats: Array(seats.prefix(LobbyPolicy.maxPlayers + 3)), config: cfg,
                     createdAt: (d["createdAt"] as? Timestamp)?.dateValue(),
                     startsAt: (d["startsAt"] as? Timestamp)?.dateValue(),
                     hostSeenAt: (d["hostSeenAt"] as? Timestamp)?.dateValue())

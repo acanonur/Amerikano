@@ -35,7 +35,7 @@ repository; if you add ads, purchases, chat or analytics later, revisit every se
 | Parental controls / Age assurance | No | |
 | Unrestricted web access | No | The app only opens its own privacy and support pages in Safari. |
 | Messaging and chat | **No** | There is no chat. |
-| User-generated content | **No** | Players only see each other’s display names; there is no posting. *(If you want to be conservative, “Yes” does not raise the rating: it is listed in the 4+ tier. The app already has report + contact features for that case.)* |
+| User-generated content | **No** | Players only see each other’s display names, also at random tables with strangers; there is no posting. *(If you want to be conservative, “Yes” does not raise the rating: it is listed in the 4+ tier. The app already has report + contact features for that case, which matters more now that random tables seat strangers together.)* |
 | Advertising | No | |
 | Shared location | No | |
 | Profanity or crude humor, horror/fear, alcohol/tobacco/drugs, sexual content or nudity, medical/wellness, all violence questions, guns/weapons | None / No | |

@@ -4,11 +4,17 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
 
+    // A table has 3 to 5 seats. Checked on every write to a room, so a hostile host cannot make other people's
+    // phones try to draw a million seats.
+    function sensibleTable(d) {
+      return d.maxPlayers is int && d.maxPlayers >= 3 && d.maxPlayers <= 5;
+    }
+
     match /rooms/{code} {
       // Anyone who is signed in may open a room by its code (that is how joining works).
       allow get: if signedIn();
 
-      // Listing is limited to what the app needs: open (public) lobbies for "Rastgele oda bul", and the rooms a
+      // Listing is limited to what the app needs: open (public) lobbies for "Rastgele Masa Bul", and the rooms a
       // person hosts or sits in (account deletion). Private rooms cannot be enumerated by strangers.
       allow list: if signedIn() && (
         resource.data.isPublic == true ||
@@ -17,16 +23,24 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.hostUid == request.auth.uid
-        && request.resource.data.status == 'lobby';
+        && request.resource.data.status == 'lobby'
+        && sensibleTable(request.resource.data);
 
-      // The host may change anything. Anybody else may only change the seat list of a room that is still in the
+      // The host may change anything (that includes handing a lobby over to the next person when the host leaves, and
+      // the heartbeat `hostSeenAt`). Anybody else may only change the seat list of a room that is still in the
       // lobby (that is how people join and leave); they cannot take over the room, start it or change its rules.
-      allow update: if signedIn() && (
+      allow update: if signedIn() && sensibleTable(request.resource.data) && (
         resource.data.hostUid == request.auth.uid ||
         (resource.data.status == 'lobby' &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seats', 'memberUids', 'humanCount'])));
 
-      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+      // The host can delete the room. Anybody signed in can clear away a random table in the lobby whose host has
+      // been silent for five minutes (the app's own housekeeping: such lobbies would otherwise crowd the list that
+      // strangers are matched from until the TTL policy removes them). Server time decides, not the phone's clock.
+      allow delete: if signedIn() && (
+        resource.data.hostUid == request.auth.uid ||
+        (resource.data.status == 'lobby' && resource.data.quick == true &&
+         request.time > resource.data.hostSeenAt + duration.value(5, 'm')));
 
       // Her oyuncu yalnızca kendi (elleri gizlenmiş) görünümünü okuyabilir; sadece ev sahibi yazar.
       match /views/{uid} {
@@ -35,8 +49,10 @@ service cloud.firestore {
           get(/databases/$(db)/documents/rooms/$(code)).data.hostUid == request.auth.uid;
       }
 
+      // Only people sitting at the table can send moves (and only as themselves).
       match /actions/{id} {
-        allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid &&
+          request.auth.uid in get(/databases/$(db)/documents/rooms/$(code)).data.memberUids;
         allow read, delete: if signedIn() &&
           get(/databases/$(db)/documents/rooms/$(code)).data.hostUid == request.auth.uid;
       }

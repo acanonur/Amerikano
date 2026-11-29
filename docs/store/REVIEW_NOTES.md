@@ -14,9 +14,11 @@ TEST WITHOUT AN ACCOUNT (no login needed)
 2. Tap "New Game", then "Start Game". You play against computer players. The first time, a short practice hand explains the controls.
 
 ONLINE PLAY (optional, needs an account)
-- "Play with Friends" needs Sign in with Apple or Google. Any Apple ID works.
-- To test online play on one device: Play with Friends > Create a Table > "Fill empty seats with computers" > Start Game. No second device is needed.
-- Players in a lobby can be reported with the "..." button next to their name (Guideline 1.2). Reports go to the developer.
+- "Play Online" needs Sign in with Apple or Google. Any Apple ID works.
+- Random table (people who do not know each other): Play Online > Find a Random Table. The table waits about 20 seconds for other players; if nobody joins, computer players sit in the empty seats and the game starts by itself (or tap "Start Now"). One device is enough to see a full game.
+- Table for friends: Play Online > Create a Table for Friends > choose how many computer players sit with you > Start Game. Friends join with the table code.
+- The game never waits for an absent player: a player who leaves, or does not move for a while, is replaced by a computer.
+- Players in a lobby can be reported with the "..." button next to their name (Guideline 1.2). There is no chat; the only thing players see of each other is the display name. Reports go to the developer.
 
 ACCOUNT DELETION (Guideline 5.1.1(v))
 Settings > Account > Delete account (also Home > "..." menu next to your name). The app asks for confirmation, then asks you to confirm your identity again with Apple or Google, then deletes the account and the online data.
@@ -33,13 +35,14 @@ OTHER INFORMATION
 | Reviewer does | Result |
 | --- | --- |
 | Taps **Play as guest** | Home screen with *New Game*, *How to Play*, *Settings*. |
-| Taps **Continue with Apple** | Apple sheet; the account is created in Firebase; Home also offers *Play with Friends*. |
-| Taps **Play with Friends** as a guest | Explains that signing in is needed and offers to sign out. |
+| Taps **Continue with Apple** | Apple sheet; the account is created in Firebase; Home also offers *Play Online*. |
+| Taps **Play Online** as a guest | Explains that signing in is needed and offers to sign out. |
+| Taps **Find a Random Table** | A lobby with a countdown; at zero (or on *Start Now*) computers fill the empty seats and the game begins. |
 | Deletes the account | Confirmation → Apple/Google re-confirmation → back to the sign-in screen. |
 
 ## If the reviewer asks about user-generated content (Guideline 1.2)
 
-The only content one player can show another is the display name (taken from Apple/Google or typed by the player).
-There is no chat, no free text, no photos. The app provides: a **Report this player** option in the lobby (stored for the
+The only content one player can show another is the display name (taken from Apple/Google or typed by the player), also at
+random tables where players do not know each other. There is no chat, no free text, no photos. The app provides: a **Report this player** option in the lobby (stored for the
 developer, see `RoomService.report`), names limited to 24 characters, and contact details on the support page. Abusive
 accounts can be disabled by the developer in the Firebase console. See `docs/RELEASE.md`, “Moderation”.

@@ -1,8 +1,8 @@
 name: Layout check
 
-# Photographs the game table on several iPhone sizes (the Debug build can jump straight to seeded game screens, see
-# App/Debug/ScreenshotMode.swift) to catch layout problems such as a hand that is cut off on shorter phones.
-# Runs when the table code changes, or by hand from the Actions tab. The pictures go to the artifact `layout-<device>`
+# Photographs the game table and the online lobbies on several iPhone sizes (the Debug build can jump straight to seeded
+# screens, see App/Debug/ScreenshotMode.swift) to catch layout problems such as a hand that is cut off on shorter phones.
+# Runs when the table or lobby code changes, or by hand from the Actions tab. The pictures go to the artifact `layout-<device>`
 # and to the branch `ci-layout-qa` (overwritten every run). Nothing from that branch ever ships with the app.
 
 on:
@@ -13,6 +13,7 @@ on:
       - ".github/workflows/layout-qa.yml"
       - "App/Views/GameView.swift"
       - "App/Views/HandView.swift"
+      - "App/Views/OnlineViews.swift"
       - "App/Debug/ScreenshotMode.swift"
 
 concurrency:
@@ -53,12 +54,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -quiet 2>&1 | tee build.log || { grep -nE "error:" build.log | sort -u | head -80; exit 1; }
 
-      - name: Capture the game table
+      - name: Capture the game table and the online lobbies
         shell: bash
         env:
           SHOT_DEVICES: ${{ matrix.device }}
-          SHOT_LANGS: tr
-          SHOT_SCREENS: "game game-mid game-play game-mid-play"
+          SHOT_LANGS: "tr en"
+          SHOT_SCREENS: "game game-mid game-play game-mid-play lobby-quick lobby-friends lobby-friends-host online-menu"
         run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
 
       - name: Upload pictures

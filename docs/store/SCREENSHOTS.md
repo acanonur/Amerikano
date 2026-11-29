@@ -49,4 +49,5 @@ The workflow also pushes the same pictures to the branch `ci-store-screenshots` 
 GitHub without downloading a zip. Nothing from that branch ever ships with the app.
 
 (`12-mid-draw` and `13-play` exist too, but only when the **Layout check** workflow asks for them: they are for checking that the
-table fits on different phone sizes, not for the store.)
+table fits on different phone sizes, not for the store. The same goes for `14-lobby-quick`, `15-lobby-friends`, `16-lobby-host` and
+`17-online-menu`: the online lobbies and menu with made-up people, for checking their layout without a Firebase project.)

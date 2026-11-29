@@ -459,7 +459,7 @@ final class ClientSession: GameSession {
     }
 
     private func checkHost() {
-        guard state != nil, !gameIsOver, tableProblem != .hostLeft else { return }
+        guard !gameIsOver, tableProblem != .hostLeft else { return }
         if Date().timeIntervalSince(lastBeatArrived) > Self.hostSilenceLimit { tableProblem = .hostSilent }
     }
 
