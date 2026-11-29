@@ -1,0 +1,13 @@
+{
+  "name": "amerikano-rules-tests",
+  "private": true,
+  "description": "Tests for ../../firestore.rules. Run with the Firestore emulator: see .github/workflows/ci.yml",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.0.0"
+  }
+}

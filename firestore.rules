@@ -1,24 +1,51 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+
     match /rooms/{code} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.hostUid == request.auth.uid;
-      allow update: if request.auth != null &&
-        (resource.data.hostUid == request.auth.uid || resource.data.status == 'lobby');
-      allow delete: if request.auth != null && resource.data.hostUid == request.auth.uid;
+      // Anyone who is signed in may open a room by its code (that is how joining works).
+      allow get: if signedIn();
+
+      // Listing is limited to what the app needs: open (public) lobbies for "Rastgele oda bul", and the rooms a
+      // person hosts or sits in (account deletion). Private rooms cannot be enumerated by strangers.
+      allow list: if signedIn() && (
+        resource.data.isPublic == true ||
+        resource.data.hostUid == request.auth.uid ||
+        request.auth.uid in resource.data.memberUids);
+
+      allow create: if signedIn()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'lobby';
+
+      // The host may change anything. Anybody else may only change the seat list of a room that is still in the
+      // lobby (that is how people join and leave); they cannot take over the room, start it or change its rules.
+      allow update: if signedIn() && (
+        resource.data.hostUid == request.auth.uid ||
+        (resource.data.status == 'lobby' &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seats', 'memberUids', 'humanCount'])));
+
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
 
       // Her oyuncu yalnızca kendi (elleri gizlenmiş) görünümünü okuyabilir; sadece ev sahibi yazar.
       match /views/{uid} {
-        allow read: if request.auth != null && request.auth.uid == uid;
-        allow write: if request.auth != null &&
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow write: if signedIn() &&
           get(/databases/$(db)/documents/rooms/$(code)).data.hostUid == request.auth.uid;
       }
+
       match /actions/{id} {
-        allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
-        allow read, delete: if request.auth != null &&
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+        allow read, delete: if signedIn() &&
           get(/databases/$(db)/documents/rooms/$(code)).data.hostUid == request.auth.uid;
       }
+    }
+
+    // Player reports ("Bu oyuncuyu bildir"): anybody signed in can send one, nobody can read them from the app.
+    // The app owner reads them in the Firebase console.
+    match /reports/{id} {
+      allow create: if signedIn() && request.resource.data.reporterUid == request.auth.uid;
     }
   }
 }

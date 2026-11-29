@@ -23,6 +23,9 @@ final class AuthService: ObservableObject {
     @Published private(set) var user: AppUser?
     @Published var errorMessage: String?
     @Published var busy = false
+    /// Account deletion (App Store guideline 5.1.1(v)): progress and the last error, shown by `AccountDeletionView`.
+    @Published var deleting = false
+    @Published var deletionError: String?
 
     private var currentNonce: String?
     private var handle: AuthStateDidChangeListenerHandle?
@@ -46,15 +49,26 @@ final class AuthService: ObservableObject {
         }
         let provider: AuthProvider = fb.providerData.contains { $0.providerID == "apple.com" } ? .apple : .google
         let override = UserDefaults.standard.string(forKey: nameKey + fb.uid)
-        user = AppUser(uid: fb.uid,
-                       name: override ?? fb.displayName ?? fb.email?.components(separatedBy: "@").first ?? "Oyuncu",
-                       email: fb.email, provider: provider)
+        let raw = override ?? fb.displayName ?? fb.email?.components(separatedBy: "@").first ?? ""
+        let name = Self.cleanName(raw)
+        user = AppUser(uid: fb.uid, name: name.isEmpty ? L("common.player") : name, email: fb.email, provider: provider)
+    }
+
+    /// Names are shown to other players: drop control characters, trim, and keep them short enough for the UI.
+    nonisolated static func cleanName(_ raw: String) -> String {
+        var cleaned = ""
+        cleaned.unicodeScalars.append(contentsOf: raw.unicodeScalars.filter {
+            !CharacterSet.controlCharacters.contains($0) && !CharacterSet.newlines.contains($0)
+        })
+        var s = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.count > 24 { s = String(s.prefix(24)).trimmingCharacters(in: .whitespacesAndNewlines) }
+        return s
     }
 
     // MARK: Misafir
 
     func continueAsGuest(name: String) {
-        let n = name.trimmingCharacters(in: .whitespaces)
+        let n = Self.cleanName(name)
         let g = AppUser(uid: "guest-" + UUID().uuidString, name: n.isEmpty ? "Misafir" : n, email: nil, provider: .guest)
         user = g
         if let data = try? JSONEncoder().encode(g) { UserDefaults.standard.set(data, forKey: guestKey) }
@@ -62,7 +76,7 @@ final class AuthService: ObservableObject {
 
     func rename(_ newName: String) {
         guard var u = user else { return }
-        let n = newName.trimmingCharacters(in: .whitespaces)
+        let n = Self.cleanName(newName)
         guard !n.isEmpty else { return }
         u.name = n
         user = u
@@ -109,7 +123,7 @@ final class AuthService: ObservableObject {
     // MARK: Google
 
     func signInWithGoogle() {
-        guard Backend.isConfigured, let clientID = FirebaseApp.app()?.options.clientID else {
+        guard Backend.isGoogleReady, let clientID = FirebaseApp.app()?.options.clientID else {
             errorMessage = Self.notConfigured; return
         }
         guard let vc = Self.topViewController() else { return }
@@ -133,6 +147,80 @@ final class AuthService: ObservableObject {
         GIDSignIn.sharedInstance.signOut()
         UserDefaults.standard.removeObject(forKey: guestKey)
         user = nil
+    }
+
+    // MARK: Hesabı silme (App Store 5.1.1(v))
+    //
+    // Firebase only deletes an account after a fresh sign-in, and Apple requires the Sign in with Apple token
+    // to be revoked when the account is deleted. So deletion always starts with the person confirming who they
+    // are again (Apple button or Google sign-in) and then runs: re-authenticate → delete online data →
+    // revoke Apple token → delete the Firebase user → erase local data.
+
+    /// Apple: called with the result of the (second) Apple sheet shown by `AccountDeletionView`.
+    func deleteAccountWithApple(_ result: Result<ASAuthorization, Error>) {
+        guard Backend.isConfigured else { deletionError = Self.notConfigured; return }
+        switch result {
+        case .failure(let error):
+            if (error as? ASAuthorizationError)?.code != .canceled { deletionError = error.localizedDescription }
+        case .success(let authorization):
+            guard let cred = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let tokenData = cred.identityToken, let token = String(data: tokenData, encoding: .utf8),
+                  let codeData = cred.authorizationCode, let code = String(data: codeData, encoding: .utf8),
+                  let nonce = currentNonce else { deletionError = L("error.appleIncomplete"); return }
+            let credential = OAuthProvider.appleCredential(withIDToken: token, rawNonce: nonce, fullName: nil)
+            deleting = true
+            Task { await runDeletion(reauthenticateWith: credential, appleAuthorizationCode: code, disconnectGoogle: false) }
+        }
+    }
+
+    /// Google: signs in again, then deletes.
+    func deleteAccountWithGoogle() {
+        guard Backend.isGoogleReady, let clientID = FirebaseApp.app()?.options.clientID else {
+            deletionError = Self.notConfigured; return
+        }
+        guard let vc = Self.topViewController() else { return }
+        GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+        deleting = true
+        Task {
+            do {
+                let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: vc)
+                guard let idToken = result.user.idToken?.tokenString else { throw URLError(.badServerResponse) }
+                let credential = GoogleAuthProvider.credential(withIDToken: idToken,
+                                                               accessToken: result.user.accessToken.tokenString)
+                await runDeletion(reauthenticateWith: credential, appleAuthorizationCode: nil, disconnectGoogle: true)
+            } catch {
+                deleting = false
+                if (error as NSError).code != GIDSignInError.canceled.rawValue { deletionError = error.localizedDescription }
+            }
+        }
+    }
+
+    private func runDeletion(reauthenticateWith credential: AuthCredential,
+                             appleAuthorizationCode: String?, disconnectGoogle: Bool) async {
+        defer { deleting = false }
+        guard let fbUser = Auth.auth().currentUser else { deletionError = Self.notConfigured; return }
+        let uid = fbUser.uid
+        do {
+            _ = try await fbUser.reauthenticate(with: credential)
+            // Online data first: the security rules need the signed-in account to allow these deletes.
+            await RoomService().deleteUserData(uid: uid)
+            if let code = appleAuthorizationCode {
+                try await Auth.auth().revokeToken(withAuthorizationCode: code)
+            }
+            try await fbUser.delete()
+            if disconnectGoogle { GIDSignIn.sharedInstance.disconnect(completion: nil) }
+            eraseLocalData(uid: uid)
+            user = nil
+        } catch {
+            deletionError = error.localizedDescription
+        }
+    }
+
+    /// Everything this phone keeps about the account (the name override, the guest profile and the saved game).
+    private func eraseLocalData(uid: String) {
+        UserDefaults.standard.removeObject(forKey: nameKey + uid)
+        UserDefaults.standard.removeObject(forKey: guestKey)
+        GameStore.shared.clear()
     }
 
     static var notConfigured: String { L("error.notConfigured") }

@@ -1,6 +1,7 @@
 name: CI
 
-# Verifies that the engine tests pass and the iOS app compiles. Runs on every push and pull request.
+# Verifies that the engine tests pass, the security rules behave, and the iOS app compiles (Debug for the
+# simulator and an unsigned Release archive). Runs on every push and pull request.
 # The repository is public, so macOS runner minutes are free.
 
 on:
@@ -17,6 +18,42 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint (localisation, JSON, plists)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Turkish and English texts are complete and consistent
+        run: python3 Tools/check_l10n.py
+      - name: JSON and plist files are valid
+        run: |
+          python3 - <<'EOF'
+          import json, plistlib, glob
+          for f in ["firebase.json", "firestore.indexes.json", "tests/rules/package.json"] + glob.glob("App/Resources/**/*.json", recursive=True):
+              json.load(open(f)); print("json ok", f)
+          for f in ["App/Info.plist", "App/PrivacyInfo.xcprivacy", "App/Amerikano.entitlements"]:
+              plistlib.load(open(f, "rb")); print("plist ok", f)
+          EOF
+
+  rules-tests:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install test dependencies
+        run: npm --prefix tests/rules install --no-audit --no-fund
+      - name: Run the tests against the Firestore emulator
+        run: npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-amerikano "npm --prefix tests/rules test"
+
   engine-tests:
     name: Engine tests (swift test)
     runs-on: macos-26
@@ -49,6 +86,11 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
+      # XcodeGen rewrites App/Info.plist from project.yml. If the committed file differs, someone edited one of
+      # the two by hand and forgot the other.
+      - name: Committed Info.plist matches project.yml
+        run: git diff --exit-code -- App/Info.plist App/Amerikano.entitlements
+
       - name: Build
         shell: bash
         run: |
@@ -57,12 +99,16 @@ jobs:
             -project Amerikano.xcodeproj -scheme Amerikano \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             -quiet 2>&1 | tee build.log || {
               echo "================ ERRORS ================"
               grep -nE "error:" build.log | sort -u | head -80
               exit 1
             }
+
+      - name: Preflight checks on the built app
+        run: Tools/preflight.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app
 
       - name: Upload build log
         if: always()
@@ -71,3 +117,35 @@ jobs:
           name: build-log
           path: build.log
           if-no-files-found: ignore
+
+  release-archive:
+    name: Release archive (unsigned)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive (Release, device)
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Amerikano.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet 2>&1 | tee archive.log || {
+              echo "================ ERRORS ================"
+              grep -nE "error:" archive.log | sort -u | head -80
+              exit 1
+            }
+
+      - name: Preflight checks on the archived app
+        run: Tools/preflight.sh build/Amerikano.xcarchive/Products/Applications/Amerikano.app

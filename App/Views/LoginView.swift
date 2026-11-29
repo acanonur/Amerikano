@@ -4,6 +4,7 @@ import AuthenticationServices
 struct LoginView: View {
     @EnvironmentObject var auth: AuthService
     @EnvironmentObject var settings: AppSettings
+    @Environment(\.openURL) private var openURL
     @State private var guestName = ""
 
     var body: some View {
@@ -22,20 +23,26 @@ struct LoginView: View {
                     .accessibilityElement(children: .combine)
 
                     VStack(spacing: Theme.M.m) {
-                        SignInWithAppleButton(.continue, onRequest: auth.prepareApple, onCompletion: auth.handleApple)
-                            .signInWithAppleButtonStyle(.black)
-                            .frame(height: Theme.M.buttonPrimary)
-                            .clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
+                        // Online sign-in is only offered when the build has a Firebase configuration; otherwise
+                        // the buttons would lead nowhere (see Backend.swift).
+                        if Backend.isConfigured {
+                            SignInWithAppleButton(.continue, onRequest: auth.prepareApple, onCompletion: auth.handleApple)
+                                .signInWithAppleButtonStyle(.black)
+                                .frame(height: Theme.M.buttonPrimary)
+                                .clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
 
-                        Button { auth.signInWithGoogle() } label: { Text(L("login.google")) }
-                            .buttonStyle(SecondaryButtonStyle())
+                            if Backend.isGoogleReady {
+                                Button { auth.signInWithGoogle() } label: { Text(L("login.google")) }
+                                    .buttonStyle(SecondaryButtonStyle())
+                            }
 
-                        HStack(spacing: Theme.M.m) {
-                            Rectangle().fill(Theme.line).frame(height: 2)
-                            Text(L("login.or")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                            Rectangle().fill(Theme.line).frame(height: 2)
+                            HStack(spacing: Theme.M.m) {
+                                Rectangle().fill(Theme.line).frame(height: 2)
+                                Text(L("login.or")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                                Rectangle().fill(Theme.line).frame(height: 2)
+                            }
+                            .accessibilityHidden(true)
                         }
-                        .accessibilityHidden(true)
 
                         TextField(L("login.namePlaceholder"), text: $guestName)
                             .font(Theme.body)
@@ -56,6 +63,14 @@ struct LoginView: View {
                             .foregroundStyle(Theme.inkSoft)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
+
+                        Button { openURL(AppLinks.privacyPolicy) } label: {
+                            Text(L("settings.privacy")).underline()
+                        }
+                        .buttonStyle(.plain)
+                        .font(Theme.body)
+                        .foregroundStyle(Theme.primary)
+                        .frame(minHeight: Theme.M.minTap)
 
                         if auth.busy {
                             HStack(spacing: Theme.M.s) {

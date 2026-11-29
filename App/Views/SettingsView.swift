@@ -3,12 +3,15 @@ import AmerikanoCore
 
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var auth: AuthService
+    @Environment(\.openURL) private var openURL
     let onBack: () -> Void
     /// Called after the tutorial's last screen when she chose "Gerçek oyuna başla".
     let onNewGame: () -> Void
 
     @State private var showTutorial = false
     @State private var showRules = false
+    @State private var showDeleteAccount = false
 
     private let sampleCards: [Card] = [
         Card(id: 1001, suit: .spades, rank: 1),
@@ -70,10 +73,24 @@ struct SettingsView: View {
                           selection: $settings.hapticsOn)
             }
 
+            // Only people with an online account have anything to delete (guests keep a name on this phone only).
+            if let u = auth.user, !u.isGuest {
+                ShellSection(title: L("settings.account")) {
+                    Text(L("settings.signedInAs", u.name)).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { showDeleteAccount = true } label: { Text(L("account.delete")) }
+                        .buttonStyle(DestructiveTextButtonStyle())
+                }
+            }
+
             VStack(spacing: Theme.M.m) {
                 Button { showTutorial = true } label: { Text(L("settings.tutorialAgain")) }
                     .buttonStyle(SecondaryButtonStyle())
                 Button { showRules = true } label: { Text(L("settings.rules")) }
+                    .buttonStyle(SecondaryButtonStyle())
+                Button { openURL(AppLinks.privacyPolicy) } label: { Text(L("settings.privacy")) }
+                    .buttonStyle(SecondaryButtonStyle())
+                Button { openURL(AppLinks.support) } label: { Text(L("settings.support")) }
                     .buttonStyle(SecondaryButtonStyle())
             }
 
@@ -93,6 +110,11 @@ struct SettingsView: View {
         }
         .fullScreenCover(isPresented: $showRules) {
             RulesView(onBack: { showRules = false })
+                .environmentObject(settings)
+        }
+        .fullScreenCover(isPresented: $showDeleteAccount) {
+            AccountDeletionView(onClose: { showDeleteAccount = false })
+                .environmentObject(auth)
                 .environmentObject(settings)
         }
     }

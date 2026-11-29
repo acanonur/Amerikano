@@ -186,6 +186,14 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
 
     private func push() { let r = room; Task { await service.updateSeats(r) } }
 
+    /// "Bu oyuncuyu bildir": only another human can be reported.
+    func report(_ seat: Seat) {
+        guard let reported = seat.uid, reported != user.uid else { return }
+        let code = room.code, me = user.uid, name = seat.name
+        let svc = service
+        Task { await svc.report(code: code, reporterUid: me, reportedUid: reported, reportedName: name) }
+    }
+
     func start() {
         guard isHost, room.seats.count >= 3 else { return }
         let players = room.seats.enumerated().map { i, s in
@@ -212,6 +220,9 @@ struct LobbyView: View {
     @EnvironmentObject var settings: AppSettings
     let onStart: (GameSession) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var reportTarget: Seat?
+    @State private var showReportDialog = false
+    @State private var reportSent = false
 
     var body: some View {
         ShellScreen(title: L("online.lobby"), onBack: { dismiss() }) {
@@ -231,19 +242,38 @@ struct LobbyView: View {
                 VStack(spacing: Theme.M.s) {
                     ForEach(model.room.seats) { seat in
                         HStack(spacing: Theme.M.s) {
-                            Text(seat.name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                            if seat.isBot {
-                                Text(L("common.computer")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                            HStack(spacing: Theme.M.s) {
+                                Text(seat.name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                                if seat.isBot {
+                                    Text(L("common.computer")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                                }
+                                if seat.uid == model.room.hostUid {
+                                    Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary)
+                                }
+                                Spacer(minLength: 0)
                             }
-                            if seat.uid == model.room.hostUid {
-                                Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary)
+                            .accessibilityElement(children: .combine)
+
+                            // Other people's names are visible to strangers, so every other human can be reported
+                            // (App Store guideline 1.2). The report goes to the app owner, see RoomService.report.
+                            if !seat.isBot, let uid = seat.uid, uid != model.user.uid {
+                                Menu {
+                                    Button(L("report.action"), role: .destructive) {
+                                        reportTarget = seat
+                                        showReportDialog = true
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis")
+                                        .font(.system(size: 22, weight: .bold))
+                                        .foregroundStyle(Theme.ink)
+                                        .frame(width: Theme.M.minTap, height: Theme.M.minTap)
+                                }
+                                .accessibilityLabel(L("report.menuLabel", seat.name))
                             }
-                            Spacer(minLength: 0)
                         }
                         .padding(.horizontal, Theme.M.m)
                         .frame(maxWidth: .infinity, minHeight: Theme.M.buttonSecondary, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvas))
-                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -288,6 +318,21 @@ struct LobbyView: View {
         .onChange(of: model.started?.id) { _ in if let g = model.started { onStart(g) } }
         .onChange(of: model.closed) { c in if c { dismiss() } }
         .onDisappear { model.leave() }
+        .confirmationDialog(L("report.title"), isPresented: $showReportDialog, titleVisibility: .visible,
+                            presenting: reportTarget) { seat in
+            Button(L("report.confirm"), role: .destructive) {
+                model.report(seat)
+                reportSent = true
+            }
+            Button(L("common.cancel"), role: .cancel) {}
+        } message: { seat in
+            Text(L("report.body", seat.name))
+        }
+        .alert(L("report.thanksTitle"), isPresented: $reportSent) {
+            Button(L("common.ok"), role: .cancel) {}
+        } message: {
+            Text(L("report.thanksBody"))
+        }
     }
 }
 

@@ -7,7 +7,9 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    # Version shown in the App Store. Raise it for every new release (1.0 -> 1.0.1 -> 1.1 ...).
     MARKETING_VERSION: "1.0"
+    # Build number. App Store Connect needs a NEW, higher number for every upload of the same version.
     CURRENT_PROJECT_VERSION: "1"
 packages:
   AmerikanoCore:
@@ -24,6 +26,10 @@ targets:
     platform: iOS
     sources:
       - path: App
+    # Bundle identifier, team and Google client IDs come from Config/Amerikano.xcconfig (+ your Config/Local.xcconfig).
+    configFiles:
+      Debug: Config/Amerikano.xcconfig
+      Release: Config/Amerikano.xcconfig
     dependencies:
       - package: AmerikanoCore
       - package: Firebase
@@ -40,17 +46,30 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Bir El Daha
-        UILaunchScreen: {}
+        # Read from the build settings above. (XcodeGen would otherwise write the literal 1.0 / 1 and every
+        # upload would carry build number 1.)
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # The app localises itself in code (App/Localization/L10n.swift). Declaring the languages makes iOS
+        # show system texts (Paste, Share, the Sign in with Apple button) in Turkish, and the App Store list them.
+        CFBundleLocalizations: [en, tr]
+        # Only standard HTTPS/TLS is used, which is exempt from the US export documentation (App Store Connect).
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # iPad apps that are not full-screen-only must list all four orientations, or App Store Connect rejects
+        # the upload (ITMS-90474).
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         CFBundleURLTypes:
           - CFBundleURLSchemes: ["$(GOOGLE_REVERSED_CLIENT_ID)"]
         GIDClientID: "$(GOOGLE_CLIENT_ID)"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.amerikano.kut
-        GOOGLE_REVERSED_CLIENT_ID: com.googleusercontent.apps.REPLACE_ME
-        GOOGLE_CLIENT_ID: REPLACE_ME
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_PREVIEWS: YES
         CODE_SIGN_ENTITLEMENTS: App/Amerikano.entitlements

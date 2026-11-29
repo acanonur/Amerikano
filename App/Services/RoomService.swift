@@ -38,10 +38,20 @@ enum RoomError: LocalizedError {
 /// rooms/{code}/views/{uid}      -> o oyuncuya özel (başkalarının eli gizli) oyun durumu
 /// rooms/{code}/actions/{id}     -> oyuncu hamleleri (ev sahibi işler)
 final class RoomService {
+    /// Rooms, game views and moves carry an `expireAt` time. A Firestore TTL policy on that field deletes them
+    /// automatically (see docs/RELEASE.md, "Firebase"), so nothing about a finished game is kept for long.
+    static let retention: TimeInterval = 48 * 3600
+    /// Player reports are kept a little longer so they can be looked at (about six months).
+    static let reportRetention: TimeInterval = 180 * 24 * 3600
+
     private var db: Firestore { Firestore.firestore() }
     private var listeners: [ListenerRegistration] = []
 
     private func rooms() -> CollectionReference { db.collection("rooms") }
+
+    static func expiry(after seconds: TimeInterval = retention) -> Timestamp {
+        Timestamp(date: Date().addingTimeInterval(seconds))
+    }
 
     // MARK: Oda
 
@@ -124,7 +134,7 @@ final class RoomService {
             guard let uid = p.uid else { continue }
             let ref = rooms().document(code).collection("views").document(uid)
             batch.setData(["state": Self.json(state.redacted(for: p.id)), "seq": state.eventSeq,
-                           "updatedAt": FieldValue.serverTimestamp()], forDocument: ref)
+                           "updatedAt": FieldValue.serverTimestamp(), "expireAt": Self.expiry()], forDocument: ref)
         }
         batch.commit()
     }
@@ -140,6 +150,7 @@ final class RoomService {
     func send(code: String, uid: String, action: Action) {
         rooms().document(code).collection("actions").addDocument(data: [
             "uid": uid, "action": Self.json(action), "createdAt": FieldValue.serverTimestamp(),
+            "expireAt": Self.expiry(),
         ])
     }
 
@@ -162,6 +173,43 @@ final class RoomService {
         listeners = []
     }
 
+    // MARK: Hesap silme ve bildirim
+
+    /// Called while the account is being deleted (before the sign-in itself is removed, because the security
+    /// rules need it). Deletes the rooms this person hosts, with their game views and queued moves, and takes
+    /// the person out of other rooms that are still in the lobby. Best effort: a failure here never blocks
+    /// the account deletion, and the TTL policy removes anything that is left.
+    func deleteUserData(uid: String) async {
+        guard Backend.isConfigured else { return }
+        if let hosted = try? await rooms().whereField("hostUid", isEqualTo: uid).getDocuments() {
+            for doc in hosted.documents {
+                let members = (doc.data()["memberUids"] as? [String]) ?? []
+                for member in members {
+                    try? await doc.reference.collection("views").document(member).delete()
+                }
+                if let moves = try? await doc.reference.collection("actions").getDocuments() {
+                    for move in moves.documents { try? await move.reference.delete() }
+                }
+                try? await doc.reference.delete()
+            }
+        }
+        if let joined = try? await rooms().whereField("memberUids", arrayContains: uid).getDocuments() {
+            for doc in joined.documents where (doc.data()["hostUid"] as? String) != uid {
+                await leaveRoom(code: doc.documentID, uid: uid, isHost: false)
+            }
+        }
+    }
+
+    /// "Bu oyuncuyu bildir": stores a report that only the app's owner can read (see firestore.rules).
+    func report(code: String, reporterUid: String, reportedUid: String, reportedName: String) async {
+        guard Backend.isConfigured else { return }
+        _ = try? await db.collection("reports").addDocument(data: [
+            "reporterUid": reporterUid, "reportedUid": reportedUid, "reportedName": reportedName,
+            "roomCode": code, "createdAt": FieldValue.serverTimestamp(),
+            "expireAt": Self.expiry(after: Self.reportRetention),
+        ])
+    }
+
     // MARK: Kodlama
 
     static func makeCode() -> String {
@@ -182,7 +230,7 @@ final class RoomService {
         var d = seatFields(r)
         d["hostUid"] = r.hostUid; d["status"] = r.status; d["isPublic"] = r.isPublic
         d["maxPlayers"] = r.maxPlayers; d["config"] = json(r.config)
-        if create { d["createdAt"] = FieldValue.serverTimestamp() }
+        if create { d["createdAt"] = FieldValue.serverTimestamp(); d["expireAt"] = expiry() }
         return d
     }
 

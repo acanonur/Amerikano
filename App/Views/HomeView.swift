@@ -12,7 +12,7 @@ struct HomeView: View {
     @State private var confirmNewGame = false
 
     enum Sheet: String, Identifiable {
-        case newGame, online, howTo, settings
+        case newGame, online, howTo, settings, deleteAccount
         var id: String { rawValue }
     }
 
@@ -57,6 +57,9 @@ struct HomeView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openNewGame() }
                 })
                     .environmentObject(auth).environmentObject(settings)
+            case .deleteAccount:
+                AccountDeletionView(onClose: { sheet = nil })
+                    .environmentObject(auth).environmentObject(settings)
             }
         }
         .fullScreenCover(item: $game) { g in GameView(session: g) { game = nil } }
@@ -89,6 +92,9 @@ struct HomeView: View {
             Menu {
                 Button(L("home.rename")) { newName = auth.user?.name ?? ""; renaming = true }
                 Button(L("home.signOut"), role: .destructive) { auth.signOut() }
+                if auth.user?.isGuest == false {
+                    Button(L("account.delete"), role: .destructive) { sheet = .deleteAccount }
+                }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 24, weight: .bold))
@@ -140,8 +146,11 @@ struct HomeView: View {
                 Text(L("home.newGameDetail")).font(Theme.label).foregroundStyle(Theme.inkSoft)
             }
 
-            Button { sheet = .online } label: { Text(L("home.online")) }
-                .buttonStyle(SecondaryButtonStyle())
+            // Playing with friends needs the online backend; builds without it simply do not offer it.
+            if Backend.isConfigured {
+                Button { sheet = .online } label: { Text(L("home.online")) }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
             Button { sheet = .howTo } label: { Text(L("home.howTo")) }
                 .buttonStyle(SecondaryButtonStyle())
             Button { sheet = .settings } label: { Text(L("home.settings")) }

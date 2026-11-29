@@ -4,3 +4,21 @@
 xcuserdata/
 DerivedData/
 App/GoogleService-Info.plist
+
+# Personal / secret values: never commit these (the repository is public).
+Config/Local.xcconfig
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.certSigningRequest
+AuthKey_*.p8
+.env
+.env.*
+service-account*.json
+
+# Build output
+build/
+*.xcarchive
+*.ipa
+node_modules/
