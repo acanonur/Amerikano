@@ -6,6 +6,12 @@
 # The Debug build understands `-screenshot <name> -shotLang tr|en` (App/Debug/ScreenshotMode.swift), so each capture is a
 # fresh launch of one seeded screen. Output: <output dir>/<lang>/<device folder>/<NN-name>.jpg
 # JPEG is used on purpose: App Store Connect rejects PNGs that carry an alpha channel, and the simulator writes PNGs with one.
+#
+# Optional environment variables (used by the layout check workflow to run a quick subset):
+#   SHOT_DEVICES  space separated device keys     default: "iphone-6.9 iphone-6.3 ipad-13"
+#                 keys: iphone-6.9 iphone-6.3 ipad-13 iphone-16e (390x844, like iPhone 12-15) iphone-air (420x912)
+#   SHOT_LANGS    space separated languages       default: "tr en"
+#   SHOT_SCREENS  space separated screen names    default: the store set (see SHOTS below)
 set -euo pipefail
 
 APP="${1:?usage: screenshots.sh path/to/Amerikano.app output-dir}"
@@ -13,13 +19,31 @@ OUT="${2:?usage: screenshots.sh path/to/Amerikano.app output-dir}"
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
 mkdir -p "$OUT"
 
+DEVICES="${SHOT_DEVICES:-iphone-6.9 iphone-6.3 ipad-13}"
+LANGS="${SHOT_LANGS:-tr en}"
+
 # screen name -> file name (numbering = order in the App Store gallery)
-SHOTS="game-mid:01-table home-continue:02-home game:03-first-turn rules:04-rules settings:05-settings newgame:06-new-game result:07-result tutorial:08-tutorial login:09-login delete:10-delete-account delete-verify:11-delete-account-verify"
+STORE_SHOTS="game-mid:01-table home-continue:02-home game:03-first-turn rules:04-rules settings:05-settings newgame:06-new-game result:07-result tutorial:08-tutorial login:09-login delete:10-delete-account delete-verify:11-delete-account-verify"
+# extra screens that are only used for layout checks
+EXTRA_SHOTS="game-play:12-play game-mid-play:13-mid-play"
+ALL_SHOTS="$STORE_SHOTS $EXTRA_SHOTS"
+SCREENS="${SHOT_SCREENS:-}"
 
-echo "Available simulators:"
-{ xcrun simctl list devices available | grep -E "iPhone|iPad" | sed 's/^/  /' | head -40; } || true
+# device key -> simulator name patterns (regular expressions, '|' separates the alternatives, newest runtime wins)
+patterns_for() {
+  case "$1" in
+    iphone-6.9) echo 'iPhone 17 Pro Max|iPhone 16 Pro Max|iPhone 15 Pro Max' ;;
+    iphone-6.3) echo 'iPhone 17 Pro|iPhone 16 Pro|iPhone 15 Pro' ;;
+    ipad-13)    echo 'iPad Pro 13-inch \(M5\)|iPad Pro 13-inch \(M4\)|iPad Pro \(12\.9-inch\).*' ;;
+    iphone-16e) echo 'iPhone 16e|iPhone 17e' ;;
+    iphone-air) echo 'iPhone Air' ;;
+    *) echo "" ;;
+  esac
+}
 
-# udid_for "<regex>": the newest available device whose name matches the regex (exactly), or empty.
+{ echo "Available simulators:"; xcrun simctl list devices available | grep -E "iPhone|iPad" | sed 's/^/  /' | head -60; } || true
+
+# udid_for "<regex>": the newest available device whose name matches the regex exactly, or empty.
 udid_for() {
   xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
@@ -36,14 +60,37 @@ print(found[-1][1] if found else "")
 ' "$1"
 }
 
+file_size() { stat -f%z "$1" 2>/dev/null || echo 0; }
+
+# capture <udid> <screen> <lang> <png path> <jpg path>: launches the screen, waits, photographs it. A capture that is
+# (almost) one flat colour means the app had not drawn its first frame yet (cold simulator): wait and try again.
+capture() {
+  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay
+  case "$screen" in game*|result|tutorial) delay=7;; *) delay=4;; esac
+  for attempt in 1 2 3; do
+    xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" >/dev/null || true
+    sleep "$delay"
+    if xcrun simctl io "$udid" screenshot --type=png "$png" >/dev/null 2>&1; then
+      sips -s format jpeg -s formatOptions best "$png" --out "$jpg" >/dev/null
+      rm -f "$png"
+      # Every real screen is far above 200 KB at full resolution; a blank launch screen is ~130 KB.
+      if [ "$(file_size "$jpg")" -ge 200000 ]; then return 0; fi
+    fi
+    echo "   (attempt $attempt: $screen looked blank, waiting longer)"
+    delay=$((delay + 8))
+  done
+  echo "!! $screen stayed blank on $udid"
+}
+
 capture_device() {
-  local label="$1" folder="$2"; shift 2
-  local udid="" pattern
-  for pattern in "$@"; do
+  local key="$1" label="$1" udid="" pattern patterns
+  IFS='|' read -r -a patterns <<< "$(patterns_for "$key")"
+  for pattern in "${patterns[@]}"; do
+    [ -z "$pattern" ] && continue
     udid="$(udid_for "$pattern")"
     [ -n "$udid" ] && break
   done
-  if [ -z "$udid" ]; then echo "!! no simulator found for $label (patterns: $*)"; return 0; fi
+  if [ -z "$udid" ]; then echo "!! no simulator found for $key"; return 0; fi
   echo "== $label ($udid)"
 
   xcrun simctl boot "$udid" 2>/dev/null || true
@@ -52,28 +99,32 @@ capture_device() {
     --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" || true
   xcrun simctl install "$udid" "$APP"
 
-  local lang entry screen file
-  for lang in tr en; do
-    mkdir -p "$OUT/$lang/$folder"
-    for entry in $SHOTS; do
+  # Warm-up: the very first launch on a freshly booted simulator is slow; do it once and ignore the result.
+  xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot login -shotLang tr >/dev/null || true
+  sleep 12
+
+  local lang entry screen file wanted
+  for lang in $LANGS; do
+    mkdir -p "$OUT/$lang/$key"
+    for entry in $ALL_SHOTS; do
       screen="${entry%%:*}"; file="${entry##*:}"
-      xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" >/dev/null
-      case "$screen" in game*|result|tutorial) sleep 7;; *) sleep 4;; esac
-      xcrun simctl io "$udid" screenshot --type=png "$OUT/$lang/$folder/$file.png" >/dev/null
-      sips -s format jpeg -s formatOptions best "$OUT/$lang/$folder/$file.png" --out "$OUT/$lang/$folder/$file.jpg" >/dev/null
-      rm "$OUT/$lang/$folder/$file.png"
+      if [ -n "$SCREENS" ]; then
+        wanted=0; for s in $SCREENS; do [ "$s" = "$screen" ] && wanted=1; done
+        [ "$wanted" = 1 ] || continue
+      else
+        case " $STORE_SHOTS " in *" $entry "*) ;; *) continue;; esac
+      fi
+      capture "$udid" "$screen" "$lang" "$OUT/$lang/$key/$file.png" "$OUT/$lang/$key/$file.jpg"
     done
   done
   xcrun simctl terminate "$udid" "$BUNDLE_ID" 2>/dev/null || true
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 }
 
-# Required by App Store Connect: iPhone (6.9" 1320x2868 or the 6.3" 1206x2622 class) and iPad 13" (2064x2752).
-capture_device "iPhone 6.9-inch" "iphone-6.9" "iPhone 17 Pro Max" "iPhone 16 Pro Max" "iPhone 15 Pro Max"
-capture_device "iPhone 6.3-inch" "iphone-6.3" "iPhone 17 Pro" "iPhone 16 Pro" "iPhone 15 Pro"
-capture_device "iPad 13-inch" "ipad-13" "iPad Pro 13-inch \(M5\)" "iPad Pro 13-inch \(M4\)" "iPad Pro \(12\.9-inch\).*"
+for device in $DEVICES; do capture_device "$device"; done
 
 echo "== Result"
 find "$OUT" -name '*.jpg' | sort | while read -r f; do
-  printf '%s  %sx%s\n' "${f#$OUT/}" "$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')" "$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')"
+  printf '%s  %sx%s  %s bytes\n' "${f#$OUT/}" "$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')" \
+    "$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')" "$(file_size "$f")"
 done

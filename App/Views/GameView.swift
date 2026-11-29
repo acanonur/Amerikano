@@ -102,7 +102,13 @@ private struct GameScreen: View {
             ZStack {
                 Theme.felt.ignoresSafeArea()
                 if let s = session.state, s.players.indices.contains(mySeat) {
-                    content(s, size: geo.size)
+                    // The table is laid out on a virtual canvas and shrunk to fit short phones (see `tableScale`).
+                    let scale = tableScale(for: geo.size)
+                    let canvas = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
+                    content(s, size: canvas)
+                        .frame(width: canvas.width, height: canvas.height, alignment: .top)
+                        .scaleEffect(scale, anchor: .top)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                     if s.phase == .handOver || s.phase == .gameOver {
                         ResultView(state: s, mySeat: mySeat, isHost: session.isHost,
                                    onNext: { session.submit(.nextHand) },
@@ -152,6 +158,38 @@ private struct GameScreen: View {
 
     private var canClaimNow: Bool {
         session.state?.claimEligibleSeats().contains(mySeat) ?? false
+    }
+
+    // MARK: Fitting the table to the screen
+
+    /// The stack of top bar, opponents, table, coach banner, piles, buttons and hand needs about 840 pt even after the
+    /// space cascade has squeezed everything (compact opponents, 85 % hand cards, a one-line table summary), and
+    /// DESIGN.md §4.4 says the table must never scroll. Phones shorter than a Pro Max (most iPhones) do not have that
+    /// much room, so the hand was cut off at the bottom.
+    ///
+    /// The table is therefore laid out on a virtual canvas `1/scale` times larger than the screen and shrunk to fit.
+    /// The scale depends only on the screen, the card-size setting and the text size, never on the game state, so
+    /// nothing jumps while she plays. Big phones and iPads get 1.0 and look exactly as designed.
+    private func tableScale(for size: CGSize) -> CGFloat {
+        guard size.width > 0, size.height > 0 else { return 1 }
+        var scale: CGFloat = 1
+        while scale > 0.56 {
+            if worstCaseHeight(width: size.width / scale) <= size.height / scale { return scale }
+            scale -= 0.04
+        }
+        return 0.56
+    }
+
+    /// The tallest stack the cascade can still squeeze: compact opponents, 85 % hand cards, a collapsed table summary,
+    /// the full-size piles stage and up to 15 cards in hand.
+    private func worstCaseHeight(width w: CGFloat) -> CGFloat {
+        let cw = max(240, min(w, 720) - 2 * Theme.M.gutter)
+        let hand = HandView.estimatedHeight(cards: 15, containerWidth: cw,
+                                            cardW: (settings.cardScale.handWidth * 0.85).rounded())
+        let top: CGFloat = 84 + 52 + 64          // top bar and goal line, compact opponents, one-line table summary
+        let toolbar = HandToolbar.height(twoRows: w < 420)
+        let gaps: CGFloat = 6 * Theme.M.s + Theme.M.s      // seven sections, plus the bottom padding
+        return top + bannerHeight + pilesStageHeight + toolbar + hand + gaps
     }
 
     // MARK: Content

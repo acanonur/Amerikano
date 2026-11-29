@@ -315,6 +315,12 @@ struct HandView: View {
             + headerHeight + 2 * railPad
     }
 
+    /// Height of an unarranged hand of `n` cards. `GameScreen.tableScale` uses it to size the table for the worst case.
+    static func estimatedHeight(cards n: Int, containerWidth: CGFloat, cardW: CGFloat) -> CGFloat {
+        HandLayout.plain(ids: Array(0..<n), width: containerWidth - 2 * railPad, cardW: cardW).size.height
+            + headerHeight + 2 * railPad
+    }
+
     private static func caption(for g: HandGroup, cards: [Card]) -> String? {
         if g.kind == nil {
             if g.cardIDs.count == 1, cards.first(where: { $0.id == g.cardIDs[0] })?.isJoker == true { return L("group.joker") }

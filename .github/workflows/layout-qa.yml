@@ -1,0 +1,92 @@
+name: Layout check
+
+# Photographs the game table on several iPhone sizes (the Debug build can jump straight to seeded game screens, see
+# App/Debug/ScreenshotMode.swift) to catch layout problems such as a hand that is cut off on shorter phones.
+# Runs when the table code changes, or by hand from the Actions tab. The pictures go to the artifact `layout-<device>`
+# and to the branch `ci-layout-qa` (overwritten every run). Nothing from that branch ever ships with the app.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - ".github/workflows/layout-qa.yml"
+      - "App/Views/GameView.swift"
+      - "App/Views/HandView.swift"
+      - "App/Debug/ScreenshotMode.swift"
+
+concurrency:
+  group: layout-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    name: Table on ${{ matrix.device }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # iphone-6.3 = 402x874 (iPhone 16/17 Pro), iphone-16e = 390x844 (like iPhone 12 to 15), iphone-air = 420x912
+        device: [iphone-6.3, iphone-16e, iphone-air]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (Debug, iOS Simulator)
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet 2>&1 | tee build.log || { grep -nE "error:" build.log | sort -u | head -80; exit 1; }
+
+      - name: Capture the game table
+        shell: bash
+        env:
+          SHOT_DEVICES: ${{ matrix.device }}
+          SHOT_LANGS: tr
+          SHOT_SCREENS: "game game-mid game-play game-mid-play"
+        run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
+
+      - name: Upload pictures
+        uses: actions/upload-artifact@v4
+        with:
+          name: layout-${{ matrix.device }}
+          path: qa
+          if-no-files-found: error
+
+  publish:
+    name: Publish to the ci-layout-qa branch
+    needs: capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: layout-*
+          path: qa
+          merge-multiple: true
+
+      - name: Push
+        shell: bash
+        run: |
+          cd qa
+          git init -q -b ci-layout-qa
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Layout check from ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ci-layout-qa

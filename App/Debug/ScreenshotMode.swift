@@ -16,6 +16,8 @@ enum ScreenshotMode {
         case newGame = "newgame"
         case game
         case gameMid = "game-mid"
+        case gamePlay = "game-play"
+        case gameMidPlay = "game-mid-play"
         case result, rules, settings, tutorial
         case delete
         case deleteVerify = "delete-verify"
@@ -81,6 +83,14 @@ enum ScreenshotMode {
             return AnyView(GameView(session: HostSession(state: freshDeal(), mySeat: 0), onExit: {}))
         case .gameMid:
             return AnyView(GameView(session: HostSession(state: midGame(), mySeat: 0), onExit: {}))
+        case .gamePlay:
+            var s = freshDeal()
+            try? s.apply(.drawDeck, by: 0)          // she has drawn: the "meld / discard" part of her turn
+            return AnyView(GameView(session: HostSession(state: s, mySeat: 0), onExit: {}))
+        case .gameMidPlay:
+            var s = midGame()
+            try? s.apply(.drawDeck, by: 0)
+            return AnyView(GameView(session: HostSession(state: s, mySeat: 0), onExit: {}))
         case .result:
             return AnyView(GameView(session: HostSession(state: finishedHand(), mySeat: 0), onExit: {}))
         }
