@@ -40,5 +40,9 @@ repeatable and contain made-up player names. That code is compiled out of the Re
 | `08-tutorial` | The guided practice hand | Optional |
 | `04-rules` | The rules page | Optional |
 | `09-login` | Sign-in screen | **No**: Apple does not want login screens as store screenshots |
+| `10-delete-account`, `11-delete-account-verify` | The two steps of "Delete account" (shown with a pretend Apple account) | **No**: only for checking the screens yourself |
 
 The numbering is only the capture order; upload them in the order you like.
+
+The workflow also pushes the same pictures to the branch `ci-screenshots` (overwritten on every run), so you can browse them on
+GitHub without downloading a zip. Nothing from that branch ever ships with the app.
