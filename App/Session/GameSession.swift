@@ -10,11 +10,19 @@ struct BannerMessage: Equatable {
     var tone: Tone = .info
 }
 
+/// Something is wrong with an online table that the player should be told about.
+enum TableProblem: Equatable {
+    /// The table's host has not been heard from for a while (phone locked, app closed, no network).
+    case hostSilent
+    /// The host ended the game or left it; there is nothing to wait for.
+    case hostLeft
+}
+
 /// Oyun ekranının konuştuğu ortak arayüz.
 @MainActor
 class GameSession: ObservableObject, Identifiable {
-    /// Online turn clock: 180 s per turn, a warning at 30 s, "more time" adds 60 s (at most twice).
-    static let onlineTurnLimit: TimeInterval = 180
+    /// Online turn clock: the limit per turn comes from `LobbyPolicy.turnLimit`, a warning at 30 s,
+    /// "more time" adds 60 s (at most twice).
     static let warningSeconds: TimeInterval = 30
     static let extensionSeconds: TimeInterval = 60
     static let maxExtensions = 2
@@ -22,6 +30,8 @@ class GameSession: ObservableObject, Identifiable {
     let id = UUID()
     @Published var state: GameState? { didSet { stateDidChange() } }
     @Published var banner: BannerMessage?
+    /// Online: set when the table cannot go on normally (see `TableProblem`). Always nil offline.
+    @Published var tableProblem: TableProblem?
     @Published private(set) var canUndo = false
     /// The most recent move the engine refused. Prevention is the rule, so this is a UI bug indicator.
     @Published var lastError: GameError?
@@ -106,6 +116,11 @@ final class HostSession: GameSession {
     private var history: [Snapshot] = []
     private var turnKey: String?
     private var extensionsUsed = 0
+    /// A random table ("quick"): shorter turns, because strangers are waiting.
+    private let quick: Bool
+    /// Who ran out of time how often in a row (online). Never sent to anybody.
+    private var away = AwayTracker()
+    private var heartbeat: Task<Void, Never>?
 
     override var isOnline: Bool { service != nil }
     override var roomCode: String? { code }
@@ -113,10 +128,11 @@ final class HostSession: GameSession {
     private var claimWindow: TimeInterval { AppSettings.shared.gameSpeed.claimWindow }
 
     init(state: GameState, mySeat: Int, service: RoomService? = nil, code: String? = nil, hostUid: String? = nil,
-         handOrder: [Int] = []) {
+         handOrder: [Int] = [], quick: Bool = false) {
         self.service = service
         self.code = code
         self.hostUid = hostUid
+        self.quick = quick
         super.init()
         self.state = state
         self.mySeat = mySeat
@@ -124,6 +140,13 @@ final class HostSession: GameSession {
         if let service, let code {
             service.listenActions(code: code) { [weak self] uid, action in
                 Task { @MainActor in self?.receive(action, fromUID: uid) }
+            }
+            // "I am still here": the other players watch this to know whether the table is alive.
+            heartbeat = Task {
+                while !Task.isCancelled {
+                    service.heartbeat(code: code)
+                    try? await Task.sleep(nanoseconds: 10_000_000_000)
+                }
             }
         }
         refreshUndo()
@@ -143,31 +166,80 @@ final class HostSession: GameSession {
         handle(action, seat: seat)
     }
 
-    private func handle(_ action: Action, seat: Int) {
+    /// `auto` = the move comes from the computer (a bot, or a person's seat on autopilot), not from the person.
+    private func handle(_ action: Action, seat: Int, auto: Bool = false) {
         guard let before = state else { return }
-        if case .moreTime = action { grantMoreTime(seat); return }
+        // Table management: never an engine move.
+        switch action {
+        case .moreTime: grantMoreTime(seat); return
+        case .leaveTable: seatLeft(seat); return
+        case .imBack: cameBack(seat); return
+        default: break
+        }
         // Ortadan alma penceresi boyunca sıradaki oyuncunun çekişi bekler.
-        if case .drawDeck = action, waitForClaimWindow(action, seat) { return }
-        if case .drawDiscard = action, waitForClaimWindow(action, seat) { return }
+        if case .drawDeck = action, waitForClaimWindow(action, seat, auto) { return }
+        if case .drawDiscard = action, waitForClaimWindow(action, seat, auto) { return }
         do {
             try state!.apply(action, by: seat)
             pushHistory(before, seat: seat)
             lastError = nil
+            if !auto { personActed(seat) }
             changed()
         } catch let e as GameError {
             if seat == mySeat { lastError = e }
         } catch {}
     }
 
-    private func waitForClaimWindow(_ action: Action, _ seat: Int) -> Bool {
+    private func waitForClaimWindow(_ action: Action, _ seat: Int, _ auto: Bool) -> Bool {
         guard !claimSkipped else { return false }
         let remaining = claimDeadline.timeIntervalSinceNow
         guard remaining > 0 else { return false }
         Task {
             try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000) + 50_000_000)
-            handle(action, seat: seat)
+            handle(action, seat: seat, auto: auto)
         }
         return true
+    }
+
+    // MARK: People leaving, going away and coming back (online)
+
+    /// A person made a real move: they are here, so the missed-turn count starts again and the computer gives the seat back.
+    private func personActed(_ seat: Int) {
+        guard isOnline, state?.players.indices.contains(seat) == true, state?.players[seat].isBot == false else { return }
+        away.acted(seat)
+        if state?.players[seat].isAway == true { state?.setAway(seat, false) }
+    }
+
+    /// A person left the table. The computer sits down in their place with their name, so the game goes on for
+    /// everybody else. (The host leaving ends the game for everyone: see `close()`.)
+    private func seatLeft(_ seat: Int) {
+        guard isOnline, seat != mySeat, var s = state, s.players.indices.contains(seat), !s.players[seat].isBot else { return }
+        s.replaceWithBot(seat: seat)
+        state = s
+        away.acted(seat)
+        changed()
+    }
+
+    /// A person whose seat was on autopilot says they are back.
+    private func cameBack(_ seat: Int) {
+        guard isOnline, state?.players.indices.contains(seat) == true, state?.players[seat].isAway == true else { return }
+        away.acted(seat)
+        state?.setAway(seat, false)
+        changed()
+    }
+
+    /// Online only: a person's time ran out. The host plays the draw and a discard for them, never an opening or a
+    /// lay-off, so the table keeps moving without making decisions that matter. The second time in a row the seat
+    /// goes on autopilot until the person says they are back.
+    private func turnTimedOut(_ seat: Int) {
+        guard var s = state, s.current == seat, s.phase == .draw || s.phase == .play, !s.players[seat].isBot else { return }
+        if away.timedOut(seat) { s.setAway(seat, true) }
+        for _ in 0..<2 {
+            guard s.current == seat, let action = Bot.timeoutAction(state: s, seat: seat) else { break }
+            do { try s.apply(action, by: seat) } catch { break }
+        }
+        state = s
+        changed()
     }
 
     /// Nobody but the local player's own turn may end the window early: online, another human who is still
@@ -241,7 +313,7 @@ final class HostSession: GameSession {
         if turnKey != key || s.turnDeadline == nil {
             turnKey = key
             extensionsUsed = 0
-            state!.turnDeadline = Date().addingTimeInterval(Self.onlineTurnLimit)
+            state!.turnDeadline = Date().addingTimeInterval(LobbyPolicy.turnLimit(quick: quick, missedTurns: away.missedTurns(seat)))
             publish()
         }
         return state!.turnDeadline ?? .distantFuture
@@ -281,7 +353,7 @@ final class HostSession: GameSession {
             if await sleep(15) { handle(.nextHand, seat: mySeat) }
         case .draw, .play:
             if s.phase == .draw && s.discardFresh {
-                let humansWhoCanClaim = s.claimEligibleSeats().filter { !s.players[$0].isBot }
+                let humansWhoCanClaim = s.claimEligibleSeats().filter { !s.players[$0].isBot && !s.players[$0].isAway }
                 if !humansWhoCanClaim.isEmpty && !claimSkipped {
                     claimDeadline = Date().addingTimeInterval(claimWindow)
                     claimWaitActive = true
@@ -289,19 +361,20 @@ final class HostSession: GameSession {
                     claimWaitActive = false
                 }
                 if let seat = botClaimant(state!) {
-                    handle(.claim, seat: seat)
+                    handle(.claim, seat: seat, auto: true)
                     return
                 }
             }
             let seat = state!.current
-            if state!.players[seat].isBot {
+            // A computer, or a person who is away: the computer plays the seat.
+            if state!.players[seat].isBot || state!.players[seat].isAway {
                 claimSkipped = false
                 guard await sleep(Double.random(in: AppSettings.shared.gameSpeed.botDelay)) else { return }
-                handle(Bot.nextAction(state: state!, seat: seat), seat: seat)
+                handle(Bot.nextAction(state: state!, seat: seat), seat: seat, auto: true)
             } else if isOnline {
                 let deadline = ensureDeadline(for: seat)
                 guard await sleep(deadline.timeIntervalSinceNow) else { return }
-                forcedDrawOnTimeout(seat)
+                turnTimedOut(seat)
             }
         }
     }
@@ -317,16 +390,13 @@ final class HostSession: GameSession {
         return nil
     }
 
-    /// Online only. When time runs out the host applies ONLY the forced draw, never a discard or an opening.
-    private func forcedDrawOnTimeout(_ seat: Int) {
-        guard let s = state, s.current == seat, s.phase == .draw else { return }
-        claimSkipped = true
-        handle(.drawDeck, seat: seat)
-        claimSkipped = false
-    }
-
     override func close() {
         loop?.cancel()
+        heartbeat?.cancel()
+        // The host leaving ends an online game for everybody: the others are told, instead of waiting for ever.
+        if let service, let code, state?.phase != .gameOver {
+            Task { await service.setStatus(code: code, "abandoned") }
+        }
         service?.stopListening()
         if !isOnline { GameStore.shared.flush() }
     }
@@ -335,9 +405,16 @@ final class HostSession: GameSession {
 /// Online oyunda ev sahibi olmayan oyuncu: sadece kendi görünümünü dinler, hamleleri gönderir.
 @MainActor
 final class ClientSession: GameSession {
+    /// How long the host's heartbeat (every 10 s) may be missing before the player is told.
+    static let hostSilenceLimit: TimeInterval = 45
+
     private let service: RoomService
     private let code: String
     private let uid: String
+    /// The last heartbeat value seen and when it arrived here (by this phone's clock, so a wrong clock cannot matter).
+    private var lastBeat: Date?
+    private var lastBeatArrived = Date()
+    private var watchdog: Task<Void, Never>?
 
     override var isHost: Bool { false }
     override var isOnline: Bool { true }
@@ -355,10 +432,45 @@ final class ClientSession: GameSession {
                 if let seat = st.players.first(where: { $0.uid == uid })?.id { self.mySeat = seat }
             }
         }
+        service.listenRoom(code: code) { [weak self] room in
+            Task { @MainActor in self?.roomChanged(room) }
+        }
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard let self else { return }
+                self.checkHost()
+            }
+        }
+    }
+
+    private var gameIsOver: Bool { state?.phase == .gameOver }
+
+    private func roomChanged(_ room: Room?) {
+        guard tableProblem != .hostLeft, !gameIsOver else { return }
+        // The room is gone, or the host left while the game was still going: nothing more will happen.
+        // ("finished" is the normal end of a game; the host's last move may arrive after the room changed.)
+        guard let room, room.status != "abandoned" else { tableProblem = .hostLeft; return }
+        if room.hostSeenAt != lastBeat {
+            lastBeat = room.hostSeenAt
+            lastBeatArrived = Date()
+            if tableProblem == .hostSilent { tableProblem = nil }
+        }
+    }
+
+    private func checkHost() {
+        guard state != nil, !gameIsOver, tableProblem != .hostLeft else { return }
+        if Date().timeIntervalSince(lastBeatArrived) > Self.hostSilenceLimit { tableProblem = .hostSilent }
     }
 
     override func submit(_ action: Action) { service.send(code: code, uid: uid, action: action) }
     override func requestMoreTime() { service.send(code: code, uid: uid, action: .moreTime) }
     override func undo() { banner = BannerMessage(key: "coach.noUndoOnline", tone: .info) }
-    override func close() { service.stopListening() }
+
+    override func close() {
+        watchdog?.cancel()
+        // Leaving a running game: the computer takes the seat so the others can finish.
+        if tableProblem != .hostLeft, !gameIsOver { service.send(code: code, uid: uid, action: .leaveTable) }
+        service.stopListening()
+    }
 }

@@ -12,8 +12,6 @@ struct OnlineMenuView: View {
     @State private var lobby: LobbyModel?
     @State private var mode: Mode?
     @State private var code = ""
-    @State private var maxPlayers = 4
-    @State private var isPublic = false
     @State private var config = RuleConfig()
     @State private var busy = false
     @State private var error: String?
@@ -53,13 +51,24 @@ struct OnlineMenuView: View {
 
     private var form: some View {
         ShellScreen(title: L("online.title"), onBack: onBack) {
-            VStack(spacing: Theme.M.m) {
-                Button { run { try await quick() } } label: { Text(L("online.quick")) }
-                    .buttonStyle(PrimaryButtonStyle())
-                Button { withAnimation(Theme.anim(0.2)) { mode = (mode == .create ? nil : .create) } } label: {
-                    Text(L("online.createRoom"))
+            VStack(spacing: Theme.M.l) {
+                // The main way in: sit down at a table with people you do not know. Nothing to set up.
+                VStack(spacing: Theme.M.xs) {
+                    Button { run { try await quick() } } label: { Text(L("online.quick")) }
+                        .buttonStyle(PrimaryButtonStyle())
+                    Text(L("online.quickDetail")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                VStack(spacing: Theme.M.xs) {
+                    Button { withAnimation(Theme.anim(0.2)) { mode = (mode == .create ? nil : .create) } } label: {
+                        Text(L("online.createRoom"))
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    Text(L("online.createDetail")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Button { withAnimation(Theme.anim(0.2)) { mode = (mode == .join ? nil : .join) } } label: {
                     Text(L("online.joinRoom"))
                 }
@@ -87,11 +96,6 @@ struct OnlineMenuView: View {
             }
 
             if mode == .create {
-                ShellSection(title: L("newgame.players")) {
-                    ChoiceRow(options: [3, 4, 5].map { (value: $0, title: L("newgame.playerCount", $0)) },
-                              selection: $maxPlayers)
-                    YesNoRow(title: L("online.publicRoom"), isOn: $isPublic)
-                }
                 RuleOptionsSection(config: $config)
                 Button { run { try await create() } } label: { Text(L("online.createRoom")) }
                     .buttonStyle(PrimaryButtonStyle())
@@ -108,6 +112,7 @@ struct OnlineMenuView: View {
     }
 
     private func run(_ work: @escaping () async throws -> Void) {
+        guard !busy else { return }
         busy = true
         Task {
             defer { busy = false }
@@ -117,7 +122,7 @@ struct OnlineMenuView: View {
 
     private func quick() async throws {
         guard let u = auth.user else { return }
-        let room = try await service.quickMatch(user: u, config: config)
+        let room = try await service.quickMatch(user: u)
         lobby = LobbyModel(room: room, user: u)
     }
     private func join() async throws {
@@ -127,7 +132,8 @@ struct OnlineMenuView: View {
     }
     private func create() async throws {
         guard let u = auth.user else { return }
-        let room = try await service.createRoom(host: u, config: config, maxPlayers: maxPlayers, isPublic: isPublic)
+        // A table of friends: four seats to begin with. The host decides in the lobby how many computers sit with them.
+        let room = try await service.createRoom(host: u, config: config, maxPlayers: LobbyPolicy.quickTableSize, isPublic: false)
         lobby = LobbyModel(room: room, user: u)
     }
 }
@@ -141,50 +147,138 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     @Published var room: Room
     @Published var started: GameSession?
     @Published var closed = false
-    let service = RoomService()
+    /// The game is being set up (the host pressed start, or the waiting time of a random table ran out).
+    @Published var starting = false
+    /// Random tables: whole seconds until the computers fill the empty seats and the game starts.
+    @Published var secondsLeft: Int?
+    @Published var errorText: String?
+
+    let service: RoomService
     let user: AppUser
+    /// False only for the debug screenshots: no listeners, no timers, nothing talks to Firebase.
+    private let live: Bool
+    private var ticker: Task<Void, Never>?
+    private var tickCount = 0
+    private var requeuing = false
+    private var retryStartAfter = Date.distantPast
+    /// The host's last heartbeat and when it arrived here (by this phone's own clock).
+    private var lastBeat: Date?
+    private var lastBeatArrived = Date()
+
     var isHost: Bool { room.hostUid == user.uid }
 
-    init(room: Room, user: AppUser) {
+    init(room: Room, user: AppUser, service: RoomService = RoomService(), live: Bool = true) {
         self.room = room
         self.user = user
+        self.service = service
+        self.live = live
+        self.lastBeat = room.hostSeenAt
+        guard live else { return }
+        listen()
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.tick()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+    }
+
+    private func listen() {
         service.listenRoom(code: room.code) { [weak self] r in
             Task { @MainActor in self?.handle(r) }
         }
     }
 
     private func handle(_ r: Room?) {
-        guard let r else { if started == nil { closed = true }; return }
+        guard started == nil else { return }
+        guard let r else { roomGone(); return }
+        let somebodyJoined = r.humans.count > room.humans.count
         room = r
-        if r.status == "playing", !isHost, started == nil {
+        if r.hostSeenAt != lastBeat {
+            lastBeat = r.hostSeenAt
+            lastBeatArrived = Date()
+        }
+        if r.status == "playing", !isHost {
+            // A table that started without me in it (my seat was lost): there is nothing to join.
+            guard r.seats.contains(where: { $0.uid == user.uid }) else { roomGone(); return }
             started = ClientSession(service: service, code: r.code, uid: user.uid)
+            return
+        }
+        // Host of a random table: somebody sat down, so give them a moment before the computers fill the rest.
+        if somebodyJoined, isHost, r.quick, let current = r.startsAt {
+            let next = LobbyPolicy.startDate(afterJoinAt: Date(), current: current)
+            if next > current {
+                room.startsAt = next
+                service.setStartsAt(code: r.code, next)
+            }
         }
     }
 
-    func addBot() {
-        guard isHost, room.seats.count < room.maxPlayers else { return }
-        let used = Set(room.seats.map { $0.name })
-        let name = ["Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif", "Burak"].first { !used.contains($0) } ?? L("common.computer")
-        room.seats.append(Seat(uid: nil, name: name, isBot: true, botLevel: .normal))
-        push()
+    /// The table vanished from under us. At a random table that just means: look for another one.
+    private func roomGone() {
+        if room.quick { requeue() } else { closed = true }
     }
 
-    func fillWithBots() { while room.seats.count < room.maxPlayers { addBot() } }
-
-    func remove(_ seat: Seat) {
-        guard isHost, seat.uid != user.uid else { return }
-        room.seats.removeAll { $0.id == seat.id }
-        push()
+    private func requeue() {
+        guard !requeuing, started == nil else { return }
+        requeuing = true
+        service.stopListening()
+        Task {
+            defer { requeuing = false }
+            do {
+                let next = try await service.quickMatch(user: user)
+                room = next
+                lastBeat = next.hostSeenAt
+                lastBeatArrived = Date()
+                listen()
+            } catch {
+                closed = true
+            }
+        }
     }
 
-    func setMax(_ n: Int) {
-        guard isHost else { return }
-        room.maxPlayers = n
-        while room.seats.count > n, let i = room.seats.lastIndex(where: { $0.isBot }) { room.seats.remove(at: i) }
-        push()
+    // MARK: Once a second
+
+    private func tick() {
+        guard started == nil, !closed else { return }
+        tickCount += 1
+        if room.quick, let at = room.startsAt {
+            secondsLeft = min(60, max(0, Int(at.timeIntervalSinceNow.rounded(.up))))
+        } else {
+            secondsLeft = nil
+        }
+        guard !requeuing else { return }
+        if isHost {
+            if tickCount % 10 == 0 { service.heartbeat(code: room.code) }
+            guard room.quick else { return }
+            if room.startsAt == nil {
+                let at = LobbyPolicy.quickStartDate(opened: Date())
+                room.startsAt = at
+                service.setStartsAt(code: room.code, at)
+            }
+            if !starting, Date() >= retryStartAfter, let at = room.startsAt,
+               LobbyPolicy.shouldStart(now: Date(), startsAt: at, humans: room.humans.count, tableSize: room.maxPlayers) {
+                start(manual: false)
+            }
+        } else if room.quick, room.status == "lobby", Date().timeIntervalSince(lastBeatArrived) > ClientSession.hostSilenceLimit {
+            // The person who opened this random table has gone quiet (app closed, no network): sit down somewhere else.
+            let code = room.code, uid = user.uid, svc = service
+            Task { await svc.leaveRoom(code: code, uid: uid, isHost: false) }
+            requeue()
+        }
     }
 
-    private func push() { let r = room; Task { await service.updateSeats(r) } }
+    // MARK: Host controls
+
+    /// Friends' table: how many computers sit with the people (the table ends up with 3 to 5 players).
+    func setBots(_ n: Int) {
+        guard isHost, !room.quick else { return }
+        let seats = LobbyPolicy.tableSize(humans: room.humans.count, bots: n)
+        room.maxPlayers = seats
+        let code = room.code, svc = service
+        Task { await svc.setMaxPlayers(code: code, seats) }
+    }
 
     /// "Bu oyuncuyu bildir": only another human can be reported.
     func report(_ seat: Seat) {
@@ -194,24 +288,37 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
         Task { await svc.report(code: code, reporterUid: me, reportedUid: reported, reportedName: name) }
     }
 
-    func start() {
-        guard isHost, room.seats.count >= 3 else { return }
-        let players = room.seats.enumerated().map { i, s in
-            PlayerState(id: i, name: s.name, uid: s.uid, isBot: s.isBot, botLevel: s.botLevel)
-        }
-        let mySeat = room.seats.firstIndex { $0.uid == user.uid } ?? 0
-        let state = GameState(players: players, config: room.config)
-        let code = room.code
+    /// Starts the game: the empty seats are filled with computers in one step (see `RoomService.beginPlaying`).
+    /// `manual` = the host pressed the button; the automatic start of a random table retries quietly.
+    func start(manual: Bool = true) {
+        guard isHost, started == nil, !starting else { return }
+        starting = true
+        let svc = service, code = room.code, me = user
         Task {
-            await service.setStatus(code: code, "playing")
+            do {
+                let table = try await svc.beginPlaying(code: code, hostUid: me.uid)
+                let players = table.seats.enumerated().map { i, seat in
+                    PlayerState(id: i, name: seat.name, uid: seat.uid, isBot: seat.isBot, botLevel: seat.botLevel)
+                }
+                let mySeat = table.seats.firstIndex { $0.uid == me.uid } ?? 0
+                let state = GameState(players: players, config: table.config)
+                ticker?.cancel()
+                started = HostSession(state: state, mySeat: mySeat, service: svc, code: code, hostUid: me.uid, quick: table.quick)
+            } catch {
+                starting = false
+                retryStartAfter = Date().addingTimeInterval(5)
+                if manual { errorText = error.localizedDescription }
+            }
         }
-        started = HostSession(state: state, mySeat: mySeat, service: service, code: code, hostUid: user.uid)
     }
 
     func leave() {
+        ticker?.cancel()
+        guard live, started == nil, !starting else { return }
         let code = room.code, uid = user.uid, host = isHost
         let svc = service
-        if started == nil { svc.stopListening(); Task { await svc.leaveRoom(code: code, uid: uid, isHost: host) } }
+        svc.stopListening()
+        Task { await svc.leaveRoom(code: code, uid: uid, isHost: host) }
     }
 }
 
@@ -222,94 +329,28 @@ struct LobbyView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var reportTarget: Seat?
     @State private var showReportDialog = false
-    @State private var reportSent = false
+    /// One alert for everything this screen has to say (a second `.alert` on the same view is unreliable).
+    @State private var notice: Notice?
+
+    private enum Notice: Equatable { case reported, failed(String) }
+
+    private var room: Room { model.room }
+    private var people: [Seat] { room.humans }
+    private var emptySeats: Int { max(0, room.maxPlayers - people.count) }
+    private var computers: Int { emptySeats }
 
     var body: some View {
-        ShellScreen(title: L("online.lobby"), onBack: { dismiss() }) {
-            ShellSection(title: L("online.code")) {
-                Text(model.room.code)
-                    .font(Theme.display(40).monospaced())
-                    .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(L("online.code") + " " + model.room.code.map { String($0) }.joined(separator: " "))
-                ShareLink(item: L("online.shareText", model.room.code)) { Text(L("online.share")) }
-                    .buttonStyle(SecondaryButtonStyle())
-                Text(L10n.ruleSetName(model.room.config.ruleSetId))
-                    .font(Theme.body).foregroundStyle(Theme.inkSoft)
-            }
+        ShellScreen(title: room.quick ? L("online.quickLobby") : L("online.lobby"), onBack: { dismiss() }) {
+            if room.quick { searchPanel } else { codePanel }
 
-            ShellSection(title: L("online.players", model.room.seats.count, model.room.maxPlayers)) {
+            ShellSection(title: L("online.players", people.count, room.maxPlayers)) {
                 VStack(spacing: Theme.M.s) {
-                    ForEach(model.room.seats) { seat in
-                        HStack(spacing: Theme.M.s) {
-                            HStack(spacing: Theme.M.s) {
-                                Text(seat.name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                                if seat.isBot {
-                                    Text(L("common.computer")).font(Theme.label).foregroundStyle(Theme.inkSoft)
-                                }
-                                if seat.uid == model.room.hostUid {
-                                    Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .accessibilityElement(children: .combine)
-
-                            // Other people's names are visible to strangers, so every other human can be reported
-                            // (App Store guideline 1.2). The report goes to the app owner, see RoomService.report.
-                            if !seat.isBot, let uid = seat.uid, uid != model.user.uid {
-                                Menu {
-                                    Button(L("report.action"), role: .destructive) {
-                                        reportTarget = seat
-                                        showReportDialog = true
-                                    }
-                                } label: {
-                                    Image(systemName: "ellipsis")
-                                        .font(.system(size: 22, weight: .bold))
-                                        .foregroundStyle(Theme.ink)
-                                        .frame(width: Theme.M.minTap, height: Theme.M.minTap)
-                                }
-                                .accessibilityLabel(L("report.menuLabel", seat.name))
-                            }
-                        }
-                        .padding(.horizontal, Theme.M.m)
-                        .frame(maxWidth: .infinity, minHeight: Theme.M.buttonSecondary, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvas))
-                    }
+                    ForEach(people) { seat in personRow(seat) }
+                    ForEach(0..<emptySeats, id: \.self) { _ in emptyRow }
                 }
             }
 
-            if model.isHost {
-                ShellSection(title: L("newgame.players")) {
-                    ChoiceRow(options: [3, 4, 5].map { (value: $0, title: L("newgame.playerCount", $0)) },
-                              selection: Binding(get: { model.room.maxPlayers }, set: model.setMax))
-                }
-                let full = model.room.seats.count >= model.room.maxPlayers
-                let enough = model.room.seats.count >= 3
-                // Buttons that cannot be used are not shown faded; they are replaced by the line that
-                // explains why (DESIGN.md §3.4).
-                VStack(spacing: Theme.M.m) {
-                    if !full {
-                        Button { model.addBot() } label: { Text(L("online.addBot")) }
-                            .buttonStyle(SecondaryButtonStyle())
-                        Button { model.fillWithBots() } label: { Text(L("online.fillBots")) }
-                            .buttonStyle(SecondaryButtonStyle())
-                    }
-                    if enough {
-                        Button { model.start() } label: { Text(L("online.start")) }
-                            .buttonStyle(PrimaryButtonStyle())
-                    } else {
-                        Text(L("online.minPlayers")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                    }
-                }
-            } else {
-                HStack(spacing: Theme.M.m) {
-                    ProgressView()
-                    Text(L("online.waitHost")).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                }
-                .padding(Theme.M.l)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .panelBackground()
-            }
+            if model.isHost { hostControls } else { guestPanel }
 
             Button { dismiss() } label: { Text(L("online.leave")) }
                 .buttonStyle(DestructiveTextButtonStyle())
@@ -317,22 +358,185 @@ struct LobbyView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: model.started?.id) { _ in if let g = model.started { onStart(g) } }
         .onChange(of: model.closed) { c in if c { dismiss() } }
-        .onDisappear { model.leave() }
+        .onAppear { KeepAwake.hold("lobby") }
+        .onDisappear { KeepAwake.release("lobby"); model.leave() }
+        .onChange(of: model.errorText) { text in
+            if let text { notice = .failed(text); model.errorText = nil }
+        }
         .confirmationDialog(L("report.title"), isPresented: $showReportDialog, titleVisibility: .visible,
                             presenting: reportTarget) { seat in
             Button(L("report.confirm"), role: .destructive) {
                 model.report(seat)
-                reportSent = true
+                notice = .reported
             }
             Button(L("common.cancel"), role: .cancel) {}
         } message: { seat in
             Text(L("report.body", seat.name))
         }
-        .alert(L("report.thanksTitle"), isPresented: $reportSent) {
+        .alert(noticeTitle, isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button(L("common.ok"), role: .cancel) {}
         } message: {
-            Text(L("report.thanksBody"))
+            Text(noticeMessage)
         }
+    }
+
+    private var noticeTitle: String {
+        switch notice {
+        case .reported: return L("report.thanksTitle")
+        case .failed(let text): return text
+        case nil: return ""
+        }
+    }
+
+    private var noticeMessage: String {
+        if case .reported = notice { return L("report.thanksBody") }
+        return ""
+    }
+
+    /// "The game starts in 12 seconds" (random table).
+    private var countdownText: String {
+        if model.starting || model.secondsLeft == 0 { return L("online.startingNow") }
+        if let seconds = model.secondsLeft { return L("online.startsIn", seconds) }
+        return L("common.loading")
+    }
+
+    // MARK: Panels
+
+    /// Random table: what is happening and when the game starts.
+    private var searchPanel: some View {
+        ShellSection(title: L("online.searching")) {
+            HStack(spacing: Theme.M.m) {
+                ProgressView()
+                Text(countdownText)
+                    .font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+            Text(L("online.quickExplain")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(L10n.ruleSetName(room.config.ruleSetId)).font(Theme.label).foregroundStyle(Theme.inkSoft)
+        }
+    }
+
+    /// Friends' table: the code to send and the rules.
+    private var codePanel: some View {
+        ShellSection(title: L("online.code")) {
+            Text(room.code)
+                .font(Theme.display(40).monospaced())
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(L("online.code") + " " + room.code.map { String($0) }.joined(separator: " "))
+            ShareLink(item: L("online.shareText", room.code)) { Text(L("online.share")) }
+                .buttonStyle(SecondaryButtonStyle())
+            Text(L10n.ruleSetName(room.config.ruleSetId))
+                .font(Theme.body).foregroundStyle(Theme.inkSoft)
+        }
+    }
+
+    @ViewBuilder
+    private var hostControls: some View {
+        if room.quick {
+            // Nobody has to wait for the clock: start now and let the computers sit down.
+            if model.starting {
+                startingRow
+            } else {
+                Button { model.start() } label: { Text(L("online.startNow")) }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        } else {
+            ShellSection(title: L("online.computers")) {
+                ChoiceRow(options: LobbyPolicy.botOptions(humans: people.count).map { (value: $0, title: String($0)) },
+                          selection: Binding(get: { computers }, set: { model.setBots($0) }))
+                Text(L("online.composition", people.count, computers))
+                    .font(Theme.body).foregroundStyle(Theme.inkSoft)
+            }
+            // Buttons that cannot be used are not shown faded (DESIGN.md §3.4); the table always has 3 to 5 seats, so
+            // the game can always start.
+            if model.starting {
+                startingRow
+            } else {
+                Button { model.start() } label: { Text(L("online.start")) }
+                    .buttonStyle(PrimaryButtonStyle())
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var guestPanel: some View {
+        if !room.quick {
+            VStack(alignment: .leading, spacing: Theme.M.s) {
+                HStack(spacing: Theme.M.m) {
+                    ProgressView()
+                    Text(L("online.waitHost")).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                }
+                Text(L("online.composition", people.count, computers))
+                    .font(Theme.body).foregroundStyle(Theme.inkSoft)
+            }
+            .padding(Theme.M.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .panelBackground()
+        }
+    }
+
+    private var startingRow: some View {
+        HStack(spacing: Theme.M.m) {
+            ProgressView()
+            Text(L("online.startingNow")).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+        }
+        .padding(Theme.M.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panelBackground()
+    }
+
+    // MARK: Rows
+
+    private func personRow(_ seat: Seat) -> some View {
+        HStack(spacing: Theme.M.s) {
+            HStack(spacing: Theme.M.s) {
+                Text(seat.name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                if seat.uid == model.user.uid {
+                    Text(L("common.you")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                }
+                if seat.uid == room.hostUid && !room.quick {
+                    Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+
+            // Other people's names are visible to strangers, so every other human can be reported
+            // (App Store guideline 1.2). The report goes to the app owner, see RoomService.report.
+            if let uid = seat.uid, uid != model.user.uid {
+                Menu {
+                    Button(L("report.action"), role: .destructive) {
+                        reportTarget = seat
+                        showReportDialog = true
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: Theme.M.minTap, height: Theme.M.minTap)
+                }
+                .accessibilityLabel(L("report.menuLabel", seat.name))
+            }
+        }
+        .padding(.horizontal, Theme.M.m)
+        .frame(maxWidth: .infinity, minHeight: Theme.M.buttonSecondary, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvas))
+    }
+
+    /// A seat nobody has taken. At a random table somebody may still come; at a table of friends a computer sits there.
+    private var emptyRow: some View {
+        HStack(spacing: Theme.M.s) {
+            Text(room.quick ? L("online.waitingPlayer") : L("common.computer"))
+                .font(Theme.body).foregroundStyle(Theme.inkSoft)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.M.m)
+        .frame(maxWidth: .infinity, minHeight: Theme.M.buttonSecondary, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
+            .strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 2, dash: [6, 5])))
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AmerikanoCore
 
 /// The game table (DESIGN.md §4.4). `GameView` only owns the session so "Yeniden Oyna" can swap it;
@@ -132,16 +133,25 @@ private struct GameScreen: View {
         .onChange(of: canClaimNow) { now in claimStart = now ? Date() : nil }
         .onChange(of: arrange.order) { session.updateHandOrder($0) }
         .onAppear {
+            // An online table stops for everybody when a phone goes to sleep, so the screen stays on.
+            if session.isOnline { KeepAwake.hold("game") }
             if let s = session.state, s.players.indices.contains(mySeat) {
                 if !session.handOrder.isEmpty { arrange.restore(order: session.handOrder) }
                 arrange.sync(hand: s.players[mySeat].hand)
             }
         }
+        .onDisappear { KeepAwake.release("game") }
         .confirmationDialog(L("game.exitTitle"), isPresented: $confirmExit, titleVisibility: .visible) {
             Button(L("game.exit"), role: .destructive) { session.close(); onExit() }
             Button(L("game.exitStay"), role: .cancel) {}
         } message: {
-            Text(L("game.exitBody"))
+            Text(exitMessage)
+        }
+        // The host left (or closed) the table while the game was running: nothing more will happen, say so and go home.
+        .alert(L("online.hostLeftTitle"), isPresented: Binding(get: { session.tableProblem == .hostLeft }, set: { _ in })) {
+            Button(L("common.ok")) { session.close(); onExit() }
+        } message: {
+            Text(L("online.hostLeftBody"))
         }
         .confirmationDialog(L("hand.sort"), isPresented: $showSort, titleVisibility: .visible) {
             Button(L("hand.sortByRank")) { sort(byRank: true) }
@@ -158,6 +168,13 @@ private struct GameScreen: View {
 
     private var canClaimNow: Bool {
         session.state?.claimEligibleSeats().contains(mySeat) ?? false
+    }
+
+    /// What leaving does depends on the game: offline it is saved; online a computer takes the seat, and when the
+    /// host leaves the game ends for everybody.
+    private var exitMessage: String {
+        guard session.isOnline else { return L("game.exitBody") }
+        return session.isHost ? L("game.exitBodyHost") : L("game.exitBodyGuest")
     }
 
     // MARK: Fitting the table to the screen
@@ -360,7 +377,7 @@ private struct GameScreen: View {
                     Text(active ? L("opp.playing") : L("common.cards", p.hand.count))
                         .font(Theme.label).lineLimit(1).minimumScaleFactor(0.85)
                     if !compact {
-                        let tag = [p.isBot ? L("common.computer") : nil, p.opened ? L("opp.opened") : nil]
+                        let tag = [p.isBot ? L("common.computer") : (p.isAway ? L("opp.away") : nil), p.opened ? L("opp.opened") : nil]
                             .compactMap { $0 }.joined(separator: " · ")
                         Text(tag.isEmpty ? " " : tag)
                             .font(Theme.small).lineLimit(1).minimumScaleFactor(0.8)
@@ -461,6 +478,13 @@ private struct GameScreen: View {
 
     private func coachState(_ s: GameState, me: PlayerState, myTurn: Bool, playing: Bool, openGroups: [[Int]]?,
                             selected: Card?, targets: [(meld: Int, options: [LayOffOption])]) -> CoachState {
+        // 0. the table itself has a problem (online), or the computer has been playing for her
+        if session.tableProblem == .hostSilent {
+            return CoachState(text: L("online.hostSilent"), tone: .warning, action: nil)
+        }
+        if me.isAway {
+            return CoachState(text: L("online.awayBack"), tone: .warning, action: { session.submit(.imBack) })
+        }
         // 1. a message she just caused (hint, undo result, gentle refusal)
         if let local { return CoachState(local, action: nil) }
         // 2. the session's persistent banner (joker taken, turn clock, undo result)
