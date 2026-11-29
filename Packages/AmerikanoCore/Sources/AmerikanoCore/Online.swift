@@ -1,0 +1,142 @@
+import Foundation
+
+// Online play, the parts that do not need Firebase or a screen. Keeping them here means they are covered by
+// `swift test` and the app only has to wire them up.
+
+/// How a table of strangers (or friends) is put together and when it starts.
+public enum LobbyPolicy {
+    public static let minPlayers = 3
+    public static let maxPlayers = 5
+
+    /// A random table always has four seats; computers fill the ones nobody took.
+    public static let quickTableSize = 4
+    /// A random table starts this long after it was opened, with computers in every empty seat...
+    public static let quickWait: TimeInterval = 20
+    /// ...but when somebody joins, at least this much time is left, so the newcomer is not rushed into a game
+    /// against computers before anyone else can arrive.
+    public static let quickWaitAfterJoin: TimeInterval = 10
+
+    /// When a table that was opened at `opened` starts if nobody else joins.
+    public static func quickStartDate(opened: Date) -> Date { opened.addingTimeInterval(quickWait) }
+
+    /// The start time after somebody joined at `now`: never earlier than it was, never less than
+    /// `quickWaitAfterJoin` away.
+    public static func startDate(afterJoinAt now: Date, current: Date) -> Date {
+        max(current, now.addingTimeInterval(quickWaitAfterJoin))
+    }
+
+    /// A random table starts when every seat is taken by a person, or when the waiting time is over.
+    public static func shouldStart(now: Date, startsAt: Date, humans: Int, tableSize: Int) -> Bool {
+        humans >= tableSize || now >= startsAt
+    }
+
+    /// Computers needed so that a table of `tableSize` seats is full (and has at least the minimum number of players).
+    public static func botsNeeded(humans: Int, tableSize: Int) -> Int {
+        max(0, max(tableSize, minPlayers) - humans)
+    }
+
+    /// How many computers the host can choose for `humans` people: the table must end up with 3 to 5 players.
+    /// One person alone can pick 2, 3 or 4; two people 1, 2 or 3; three people 0, 1 or 2.
+    public static func botOptions(humans: Int) -> [Int] {
+        guard humans >= 1, humans <= maxPlayers else { return [] }
+        return (0..<maxPlayers).filter { (minPlayers...maxPlayers).contains(humans + $0) }
+    }
+
+    /// The number of seats of a table with `humans` people and `bots` computers, kept within 3 to 5.
+    public static func tableSize(humans: Int, bots: Int) -> Int {
+        min(maxPlayers, max(minPlayers, humans + max(0, bots)))
+    }
+
+    public static let botNamePool = ["Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif", "Burak", "Selin", "Can"]
+
+    /// `count` computer names that nobody at the table already has. When the pool runs out the names are numbered.
+    public static func botNames(count: Int, avoiding used: [String], pool: [String] = botNamePool.shuffled()) -> [String] {
+        guard count > 0 else { return [] }
+        var taken = Set(used)
+        var result: [String] = []
+        for name in pool where result.count < count {
+            if taken.insert(name).inserted { result.append(name) }
+        }
+        var n = 1
+        while result.count < count {
+            let name = "Bot \(n)"
+            n += 1
+            if taken.insert(name).inserted { result.append(name) }
+        }
+        return result
+    }
+
+    // MARK: Turn clock
+
+    /// Seconds a person may take for a turn: shorter at a table of strangers, where the others should not wait long.
+    public static func turnLimit(quick: Bool) -> TimeInterval { quick ? 90 : 180 }
+    /// After a turn ran out of time the next one is short, because the person is probably gone.
+    public static let turnLimitAfterMiss: TimeInterval = 30
+
+    /// The time allowed for a turn of a person who has already missed `missedTurns` turns in a row.
+    public static func turnLimit(quick: Bool, missedTurns: Int) -> TimeInterval {
+        let base = turnLimit(quick: quick)
+        return missedTurns > 0 ? min(base, turnLimitAfterMiss) : base
+    }
+}
+
+/// Remembers, for every seat, how many turns in a row ran out of time. After `autopilotAfter` the computer plays
+/// the seat until the person is back. Lives on the host only; nothing here is sent to anybody.
+public struct AwayTracker: Equatable, Sendable {
+    public static let autopilotAfter = 2
+
+    private var missed: [Int: Int] = [:]
+
+    public init() {}
+
+    public func missedTurns(_ seat: Int) -> Int { missed[seat] ?? 0 }
+
+    /// A turn of this seat ran out of time. Returns true when the seat should now go on autopilot.
+    @discardableResult
+    public mutating func timedOut(_ seat: Int) -> Bool {
+        let count = (missed[seat] ?? 0) + 1
+        missed[seat] = count
+        return count >= Self.autopilotAfter
+    }
+
+    /// The person did something (or said they are back).
+    public mutating func acted(_ seat: Int) { missed[seat] = nil }
+}
+
+extension GameState {
+    /// A person left the table: the computer takes the seat, with their name, and plays on. Their account is
+    /// detached, so nothing they send afterwards is accepted for this seat.
+    public mutating func replaceWithBot(seat: Int, level: BotLevel = .normal) {
+        guard players.indices.contains(seat), !players[seat].isBot else { return }
+        players[seat].isBot = true
+        players[seat].botLevel = level
+        players[seat].uid = nil
+        players[seat].away = nil
+        addLog("\(players[seat].name) masadan ayrıldı, bilgisayar devam ediyor")
+    }
+
+    /// Marks a seat as away (the computer plays it) or back (the person plays it again). Computers cannot be away.
+    public mutating func setAway(_ seat: Int, _ away: Bool) {
+        guard players.indices.contains(seat), !players[seat].isBot, players[seat].isAway != away else { return }
+        players[seat].away = away ? true : nil
+        addLog(away ? "\(players[seat].name) uzakta, bilgisayar oynuyor" : "\(players[seat].name) döndü")
+    }
+}
+
+extension Bot {
+    /// What the host plays for a person whose time ran out: the draw from the deck and then the card the computer
+    /// would throw away. Never an opening or a lay-off, so somebody who was only slow does not lose cards to a bad
+    /// move. Nil when there is nothing to play.
+    public static func timeoutAction(state: GameState, seat: Int) -> Action? {
+        guard state.players.indices.contains(seat), state.current == seat else { return nil }
+        switch state.phase {
+        case .draw:
+            return .drawDeck
+        case .play:
+            guard !state.players[seat].hand.isEmpty else { return nil }
+            return .discard(card: chooseDiscard(state, seat))
+        case .handOver, .gameOver:
+            return nil
+        }
+    }
+}

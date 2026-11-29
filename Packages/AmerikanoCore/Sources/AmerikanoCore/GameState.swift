@@ -22,6 +22,10 @@ public struct PlayerState: Codable, Identifiable, Sendable {
     public var totalScore = 0
     public var handsWon = 0
     public var handScores: [Int] = []
+    /// Online: this person ran out of time twice in a row, so the computer plays their seat until they say they are
+    /// back. Optional so that games saved before this existed still load.
+    public var away: Bool? = nil
+    public var isAway: Bool { away == true }
 
     public init(id: Int, name: String, uid: String? = nil, isBot: Bool, botLevel: BotLevel = .normal) {
         self.id = id; self.name = name; self.uid = uid; self.isBot = isBot; self.botLevel = botLevel
@@ -66,6 +70,8 @@ public enum Action: Codable, Sendable, Equatable {
     case discard(card: Int)
     case nextHand
     case moreTime                                // online: ask the host for 60 more seconds (handled by the session, not the engine)
+    case leaveTable                              // online: this person leaves; the computer takes the seat (session, not engine)
+    case imBack                                  // online: this person was away and wants to play again (session, not engine)
 }
 
 public struct GameState: Codable, Sendable {

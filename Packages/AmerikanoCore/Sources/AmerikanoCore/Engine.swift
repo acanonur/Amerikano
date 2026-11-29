@@ -18,7 +18,8 @@ extension GameState {
         case .layOff(let card, let meld, let option): try layOff(seat, cardID: card, meldID: meld, option: option)
         case .discard(let card): try discardCard(seat, cardID: card)
         case .nextHand: try nextHand()
-        case .moreTime: throw GameError.wrongPhase
+        // Table management of an online game: the host's session handles these, the rules engine never does.
+        case .moreTime, .leaveTable, .imBack: throw GameError.wrongPhase
         }
     }
 
