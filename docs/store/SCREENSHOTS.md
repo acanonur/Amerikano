@@ -18,8 +18,8 @@ not need a Mac to get them.
 
 ## How to get them
 
-1. GitHub → **Actions** → **Screenshots** → **Run workflow** (25 to 30 minutes: every simulator takes minutes to boot on a shared
-   runner). The pictures are saved as the artifact `screenshots`
+1. GitHub → **Actions** → **Screenshots** → **Run workflow** (about 20 minutes: each simulator takes minutes to boot on a shared
+   runner; the three devices run side by side). The pictures are saved as the artifact `screenshots`
    (a zip with `tr/` and `en/` folders, each containing `iphone-6.9`, `iphone-6.3` and `ipad-13`).
 2. Unzip, open the folder for the language, and drag the files of one device class at a time into the matching box on the version page
    in App Store Connect. Use the `tr` folder for the Turkish localization and `en` for English (U.S.).
@@ -32,7 +32,7 @@ repeatable and contain made-up player names. That code is compiled out of the Re
 
 | File | Screen | Use it? |
 | --- | --- | --- |
-| `01-table` | The game table in mid-game: hand, groups on the table, the coach banner | Yes, first |
+| `01-table` | The game table in mid-game, her turn to meld or discard: groups on the table, the coach banner, her hand | Yes, first |
 | `03-first-turn` | The first turn: "Sıra sizde. Bir kart çekin." | Yes |
 | `07-result` | End of a hand with the scores | Yes |
 | `02-home` | Home with the "Continue" card | Yes |
@@ -45,5 +45,8 @@ repeatable and contain made-up player names. That code is compiled out of the Re
 
 The numbering is only the capture order; upload them in the order you like.
 
-The workflow also pushes the same pictures to the branch `ci-screenshots` (overwritten on every run), so you can browse them on
+The workflow also pushes the same pictures to the branch `ci-store-screenshots` (overwritten on every run), so you can browse them on
 GitHub without downloading a zip. Nothing from that branch ever ships with the app.
+
+(`12-mid-draw` and `13-play` exist too, but only when the **Layout check** workflow asks for them: they are for checking that the
+table fits on different phone sizes, not for the store.)
