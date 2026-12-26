@@ -9,7 +9,8 @@ when you paste it.
 * Wherever you see `{{SOMETHING}}`, replace it with your own value before pasting (see `docs/RELEASE.md`, “Placeholders”).
 * The URLs assume the web pages in `docs/` are published with GitHub Pages at `https://acanonur.github.io/Amerikano/`.
   If you host them elsewhere, change the URLs here, in `App/Services/AppLinks.swift` and in App Store Connect.
-* If you ship version 1.0 **without** online play (no Firebase), delete the two bullets about random tables and playing
+* Version 1.0 ships **with** online play, so the texts below mention it. Only if you ever upload a build **without** online play
+  (no Firebase, `ALLOW_OFFLINE_RELEASE=1`), delete the two bullets about random tables and playing
   with friends, the words “rastgele masalarda” / “random tables” in the promotional text, and the sentence “Apple ya da
   Google ile giriş” / “Apple or Google sign-in” from the descriptions. Do not promise anything the build you upload cannot do.
 

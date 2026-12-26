@@ -23,7 +23,7 @@ GOOGLE_CLIENT_ID = ...                                  # GoogleService-Info.pli
 GOOGLE_REVERSED_CLIENT_ID = ...                         # aynı dosyadaki REVERSED_CLIENT_ID
 ```
 
-## Online kurulum (bir kerelik, isteğe bağlı)
+## Online kurulum (bir kerelik; 1.0 online ile yayınlanır)
 
 Online oyun için Firebase gerekir; ayrıntılı adımlar `docs/RELEASE.md` içinde (bölüm 4). Özet:
 
@@ -34,7 +34,7 @@ Online oyun için Firebase gerekir; ayrıntılı adımlar `docs/RELEASE.md` içi
 5. Herkese açmadan önce projeyi **Blaze** (kullandıkça öde) planına al ve bütçe uyarısı kur: rastgele masalar tanımadığınız kişileri getirir, kullanım sizin denetiminizde değildir (bir oyun yaklaşık bir kuruş eder; ayrıntı `docs/RELEASE.md` §4.6).
 6. İki gerçek telefonla dene (`docs/RELEASE.md` §6): rastgele masa, masadan ayrılma, ev sahibinin ekranını kilitleme.
 
-**`GoogleService-Info.plist` yoksa uygulama yine çalışır:** yalnızca bilgisayara karşı (misafir) oynanır; Apple/Google girişi ve "Online Oyna" (rastgele masa, arkadaşlarla oda) hiç gösterilmez.
+**`GoogleService-Info.plist` yoksa geliştirme sırasında uygulama yine çalışır:** yalnızca bilgisayara karşı (misafir) oynanır; Apple/Google girişi ve "Online Oyna" (rastgele masa, arkadaşlarla oda) hiç gösterilmez. Ama **App Store'a gidecek yapıda dosya bulunmalıdır**: 1.0 online ile yayınlanır, bu yüzden `Tools/preflight.sh --release` ve `release.yml` dosyasız yapıyı reddeder (bilerek çevrimdışı yayın için `ALLOW_OFFLINE_RELEASE=1`).
 
 ## Online mimari
 

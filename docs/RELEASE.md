@@ -44,13 +44,14 @@ landscape, the largest Dynamic Type sizes, VoiceOver, the real Apple and Google 
 
 ## 1. Decide first (10 minutes)
 
-1. **Online play in version 1.0, or offline-only?**
-   * *Offline-only* (no Firebase): fastest and least risky. Players still get the full game against the computer. The sign-in
-     buttons and "Play Online" are simply not shown.
-   * *With online play*: needs Firebase (section 4), costs a little money once many people play (section 4.6), and means you
-     handle reports of bad names (section 10).
-   * **Recommendation:** ship with online play only after the two-device test in section 6 passes. If you would rather not
-     deal with Firebase yet, ship offline-only as 1.0 and add online in 1.1; nothing in the code needs to change for that.
+1. **Online play in version 1.0: decided, it ships WITH online play** (random tables and tables for friends).
+   * That makes the Firebase project (section 4) **required**, and the two-device test in section 6 has to pass before you submit.
+     It costs a little money once many people play (section 4.6) and means you handle reports of bad names (section 10).
+   * The build you upload must contain `GoogleService-Info.plist`. `Tools/preflight.sh --release` and the release workflow refuse a
+     build without it, so an offline-only build cannot go out by accident while the store page promises online play.
+   * Fallback, if you ever need to ship without Firebase (for example an urgent update): set `ALLOW_OFFLINE_RELEASE=1` (an
+     environment variable for the preflight, a repository variable for the release workflow), and take the online lines out of
+     the store texts as `docs/store/LISTING.md` explains. The app itself already copes: the online buttons are simply not shown.
 2. **Bundle ID.** The default is `com.amerikano.kut`. Bundle IDs are unique worldwide; if Apple says it is taken, choose your
    own (for example `com.yourname.birelDaha`). Decide **before** step 2.2, because the same ID goes into the Apple developer
    portal, App Store Connect and Firebase. Set it in `Config/Local.xcconfig` (see 5.2).
@@ -93,7 +94,7 @@ The legal pages contain three placeholders. Search for `{{` in `docs/*.html` and
 | --- | --- |
 | `{{DEVELOPER_NAME}}` | The name you enrolled with (your legal name, or your company). It is public. |
 | `{{CONTACT_EMAIL}}` | A support address players can write to. It is public on the web page: use a dedicated address. |
-| `{{FIRESTORE_REGION}}` | Where you create the Firestore database (section 4.3), e.g. `Europe (eur3)`. Skip if you ship offline-only and delete that sentence. |
+| `{{FIRESTORE_REGION}}` | Where you create the Firestore database (section 4.3), e.g. `Europe (eur3)`. (Only an offline-only build could skip it and delete that sentence.) |
 
 On a Mac (this edits the files in place; check the result with `git diff`):
 
@@ -115,7 +116,7 @@ browser:
 
 ---
 
-## 4. Firebase (only if you ship online play)
+## 4. Firebase (required: 1.0 ships with online play)
 
 ### 4.1 Project
 
@@ -251,10 +252,10 @@ build) or run from Xcode, on a **real iPhone** and, if you can, an iPad.
 * [ ] First-time tutorial runs; Settings (card size, language, speed) work; Rules page opens.
 * [ ] Settings → **Privacy Policy** and **Support** open in Safari (your pages must be published, section 3).
 * [ ] iPad: rotate to landscape and upside-down; nothing is cut off.
-* [ ] *Only if online:* **Continue with Apple** works. **Play Online → Find a Random Table**: a countdown (about 20 s) runs, then computers sit
+* [ ] **Continue with Apple** works. **Play Online → Find a Random Table**: a countdown (about 20 s) runs, then computers sit
       in the empty seats and a game starts. Play a few turns.
-* [ ] *Only if online:* **Create a Table for Friends** → choose the number of computers (1 to 3 with two people) → Start Game → play a hand.
-* [ ] *Only if online, with two devices (this is the test that matters most):*
+* [ ] **Create a Table for Friends** → choose the number of computers (1 to 3 with two people) → Start Game → play a hand.
+* [ ] *With two devices (this is the test that matters most):*
   * Random table: device A taps *Find a Random Table*; within 10 s device B does the same. B must land in A's lobby (both see two people and
     the countdown gets a little longer). Both play a hand. Device B reports A from the lobby, and again during the game with Help → Report a player; both reports show up in Firestore → `reports`.
   * Device B leaves the running game from the menu: on A a computer takes B's seat and the game goes on without waiting.
@@ -263,7 +264,7 @@ build) or run from Xcode, on a **real iPhone** and, if you can, an iPad.
   * Press the side button on A (A is the host) or switch to another app on A: after about 45 s B shows *Cannot reach the host*. Come back to the game on A: it continues.
   * A leaves the game from the menu: B gets *The table has closed* and goes back to the menu.
   * A friends' table: A creates it, B joins with the code, both play a hand.
-* [ ] *Only if online:* Settings → Account → **Delete account** → confirm → confirm with Apple → you land on the sign-in screen, and
+* [ ] Settings → Account → **Delete account** → confirm → confirm with Apple → you land on the sign-in screen, and
       signing in again creates a fresh account. Check in Firebase → Authentication that the user is gone.
 
 If anything fails, fix it before submitting: reviewers do exactly these things.

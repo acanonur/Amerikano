@@ -72,7 +72,12 @@ if [ -f "$APP/GoogleService-Info.plist" ]; then
     [ "$scheme" = "$rev" ] && ok "URL scheme matches REVERSED_CLIENT_ID" || bad "URL scheme '$scheme' differs from REVERSED_CLIENT_ID '$rev'";;
   esac
 else
-  ok "no GoogleService-Info.plist: offline-only build (online buttons are hidden)"
+  if [ "${ALLOW_OFFLINE_RELEASE:-}" = 1 ]; then
+    ok "no GoogleService-Info.plist: offline-only build, allowed on purpose (ALLOW_OFFLINE_RELEASE=1)"
+  else
+    # Version 1.0 ships WITH online play and the store texts promise it, so a build without Firebase must not go out by accident.
+    strict "no GoogleService-Info.plist: this is an offline-only build, but 1.0 is meant to ship with online play (docs/RELEASE.md section 1). Add the file (section 4.2), or set ALLOW_OFFLINE_RELEASE=1 to ship offline-only on purpose"
+  fi
 fi
 
 echo "== SDK =="

@@ -68,7 +68,8 @@ privacy manifests; Xcode merges them when you archive (Xcode → Product → Arc
 
 **Privacy Policy URL:** `https://acanonur.github.io/Amerikano/privacy.html` (see `docs/RELEASE.md`, “Web pages”).
 
-If you ship **without** online play (no Firebase), answer **Data Not Collected** for everything and delete the four
+Version 1.0 ships with online play, so use the table above. Only if you ever ship a build **without** online play (no Firebase),
+answer **Data Not Collected** for everything and delete the four
 `NSPrivacyCollectedDataType` entries from `App/PrivacyInfo.xcprivacy`.
 
 ## 5. Export compliance (encryption)

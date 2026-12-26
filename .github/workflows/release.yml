@@ -12,9 +12,10 @@ name: Release to TestFlight
 #   ASC_KEY_ID                    App Store Connect API key id        (App Store Connect > Users and Access > Integrations)
 #   ASC_ISSUER_ID                 the Issuer ID shown above the keys list
 #   ASC_KEY_P8                    the full text of the downloaded AuthKey_XXXX.p8 file (create the key with the Admin role)
-#   GOOGLE_SERVICE_INFO_PLIST_B64 optional: GoogleService-Info.plist as base64 (`base64 -i GoogleService-Info.plist | pbcopy`).
-#                                 Without it the build is offline-only (no online play).
-# Optional repository variable (Variables tab): BUNDLE_ID, if you do not use the default com.amerikano.kut.
+#   GOOGLE_SERVICE_INFO_PLIST_B64 GoogleService-Info.plist as base64 (`base64 -i GoogleService-Info.plist | pbcopy`).
+#                                 Required: version 1.0 ships with online play, and the strict preflight refuses a build without it.
+# Optional repository variables (Variables tab): BUNDLE_ID, if you do not use the default com.amerikano.kut;
+#   ALLOW_OFFLINE_RELEASE = 1 to ship an offline-only build on purpose (then the secret above is not needed).
 
 on:
   workflow_dispatch:
@@ -43,6 +44,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       GOOGLE_PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
+      ALLOW_OFFLINE_RELEASE: ${{ vars.ALLOW_OFFLINE_RELEASE }}
       BUNDLE_ID_VAR: ${{ vars.BUNDLE_ID }}
       INPUT_VERSION: ${{ inputs.version }}
     steps:
@@ -56,6 +58,8 @@ jobs:
           [ -n "$ASC_KEY_ID" ]    || missing="$missing ASC_KEY_ID"
           [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
           [ -n "$ASC_KEY_P8" ]    || missing="$missing ASC_KEY_P8"
+          # 1.0 ships with online play: without the Firebase file the build would be offline-only.
+          [ -n "$GOOGLE_PLIST_B64" ] || [ "$ALLOW_OFFLINE_RELEASE" = "1" ] || missing="$missing GOOGLE_SERVICE_INFO_PLIST_B64"
           if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing (see the top of .github/workflows/release.yml)"; exit 1; fi
 
       - name: Install XcodeGen
@@ -77,7 +81,7 @@ jobs:
             echo "Online play: ON (GoogleService-Info.plist found)"
           else
             [ -n "$BUNDLE_ID_VAR" ] && echo "PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID_VAR" >> Config/Local.xcconfig
-            echo "Online play: OFF (no GOOGLE_SERVICE_INFO_PLIST_B64 secret)"
+            echo "Online play: OFF (no GOOGLE_SERVICE_INFO_PLIST_B64 secret; allowed because ALLOW_OFFLINE_RELEASE=1)"
           fi
           echo "--- Config/Local.xcconfig (secrets are not in it) ---"
           cat Config/Local.xcconfig
