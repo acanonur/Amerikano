@@ -36,6 +36,9 @@ struct TrayState: Equatable {
     }
 }
 
+/// What the tray is for: the first opening of the hand, or (after it) one more set or run.
+enum TrayMode { case opening, newGroups }
+
 /// Live validation of the tray against the contract, in words.
 struct TrayCheck {
     enum PlateStatus: Equatable {
@@ -52,13 +55,15 @@ struct TrayCheck {
     var ready: Bool
     var reason: String?
 
-    static func evaluate(tray: TrayState, state: GameState, seat: Int) -> TrayCheck {
+    static func evaluate(tray: TrayState, state: GameState, seat: Int, mode: TrayMode = .opening) -> TrayCheck {
         let hand = state.players[seat].hand
         let byID = Dictionary(hand.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let contract = state.contract
         let config = state.config
-        let goOut = contract.goOutFromHand
-        let allowJokers = goOut ? config.jokerInGoOut : config.jokerInFirstMeld
+        let extra = mode == .newGroups
+        let goOut = contract.goOutFromHand && !extra
+        // Jokers have to wait until after the opening; from then on they fit every group.
+        let allowJokers = extra || (goOut ? config.jokerInGoOut : config.jokerInFirstMeld)
 
         var status: [PlateStatus] = []
         var valid: [(kind: GroupKind, size: Int, ids: [Int])] = []
@@ -66,7 +71,7 @@ struct TrayCheck {
             let cards = ids.compactMap { byID[$0] }
             if cards.isEmpty { status.append(.empty); continue }
             let ok = Meld.make(from: cards, allowJokers: allowJokers || (config.jokerInPairs && cards.count == 2), config: config)
-            if let m = ok, !(goOut && m.kind == .pair) {
+            if let m = ok, !((goOut || extra) && m.kind == .pair) {
                 status.append(.ok(kind: m.kind, size: m.cards.count))
                 valid.append((m.kind, m.cards.count, ids))
             } else if couldGrow(cards, allowJokers: allowJokers) {
@@ -84,7 +89,11 @@ struct TrayCheck {
         var ready = false
         var reason: String?
 
-        if goOut {
+        if extra {
+            let nonEmpty = status.filter { $0 != .empty }
+            ready = !valid.isEmpty && nonEmpty.count == valid.count
+            if !ready { reason = L("tray.newGroupRule") }
+        } else if goOut {
             let allValid = !valid.isEmpty && status.filter { $0 != .empty }.allSatisfy { if case .ok = $0 { return true } else { return false } }
             ready = allValid && leftover.count <= 1
             if !ready { reason = L("tray.goOutRule") }
@@ -128,6 +137,7 @@ struct OpeningTrayView: View {
     let state: GameState
     let seat: Int
     @Binding var tray: TrayState
+    var mode: TrayMode = .opening
     let cardW: CGFloat
     var notice: String? = nil
     let onHelp: () -> Void
@@ -136,15 +146,15 @@ struct OpeningTrayView: View {
     let onClose: () -> Void
 
     var body: some View {
-        let check = TrayCheck.evaluate(tray: tray, state: state, seat: seat)
-        let goOut = state.contract.goOutFromHand
+        let check = TrayCheck.evaluate(tray: tray, state: state, seat: seat, mode: mode)
+        let goOut = state.contract.goOutFromHand && mode == .opening
         VStack(spacing: Theme.M.s) {
             HStack {
-                Text(L("tray.title")).font(Theme.headline).foregroundStyle(Theme.ink)
+                Text(mode == .opening ? L("tray.title") : L("tray.titleNewGroup")).font(Theme.headline).foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(L("common.close"), action: onClose)
-                    .buttonStyle(QuietButtonStyle()).frame(width: 120)
+                    .buttonStyle(QuietButtonStyle()).frame(width: pt(120))
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.M.m) {
@@ -166,7 +176,7 @@ struct OpeningTrayView: View {
                 }
                 .padding(.bottom, Theme.M.s)
             }
-            VStack(spacing: 4) {
+            VStack(spacing: pt(4)) {
                 Button(goOut ? L("tray.finishHand") : L("tray.put")) {
                     if check.ready {
                         onOpen(tray.plates.filter { !$0.isEmpty }, goOut ? check.leftover.first : nil)
@@ -190,16 +200,16 @@ struct OpeningTrayView: View {
 
     @ViewBuilder
     private func checklist(_ check: TrayCheck, goOut: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(goOut ? L("tray.goOutRule") : L("tray.needed"))
+        VStack(alignment: .leading, spacing: pt(6)) {
+            Text(mode == .newGroups ? L("tray.newGroupRule") : (goOut ? L("tray.goOutRule") : L("tray.needed")))
                 .font(Theme.body).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            if !goOut {
+            if !goOut && mode == .opening {
                 let byID = Dictionary(state.players[seat].hand.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
                 ForEach(Array(check.rows.enumerated()), id: \.offset) { _, r in
-                    HStack(spacing: 8) {
+                    HStack(spacing: pt(8)) {
                         Image(systemName: r.satisfied ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .font(.system(size: 26))
+                            .font(.system(size: pt(26)))
                             .foregroundStyle(r.satisfied ? Theme.success : Theme.warning)
                             .accessibilityHidden(true)
                         Text(L10n.groupName(kind: r.kind, size: r.size))
@@ -226,7 +236,7 @@ struct OpeningTrayView: View {
         let byID = Dictionary(hand.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let isActive = i == tray.active
         let step = cardW * 0.62
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: pt(6)) {
             Text(L("tray.groupN", i + 1)).font(Theme.label).foregroundStyle(Theme.onFelt)
             if ids.isEmpty {
                 CardSlotView(width: cardW * 0.8, caption: nil)
@@ -251,8 +261,8 @@ struct OpeningTrayView: View {
         }
         .padding(Theme.M.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.feltDeep))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+        .background(RoundedRectangle(cornerRadius: pt(16), style: .continuous).fill(Theme.feltDeep))
+        .overlay(RoundedRectangle(cornerRadius: pt(16), style: .continuous)
             .strokeBorder(isActive ? Theme.accent : Color.clear, lineWidth: 5))
         .contentShape(Rectangle())
         .onTapGesture { tray.active = i }
@@ -264,7 +274,7 @@ struct OpeningTrayView: View {
             case .empty, .needMore:
                 Text(L("tray.needMore"))
             case .ok(let kind, let size):
-                HStack(spacing: 6) {
+                HStack(spacing: pt(6)) {
                     Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
                     Text(L("tray.ok", L10n.groupName(kind: kind, size: size)))
                 }
@@ -279,7 +289,7 @@ struct OpeningTrayView: View {
 
     private func leftoverSlot(_ check: TrayCheck) -> some View {
         let byID = Dictionary(state.players[seat].hand.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: pt(6)) {
             Text(L("tray.discardSlot")).font(Theme.label).foregroundStyle(Theme.onFelt)
             if check.leftover.count == 1, let c = byID[check.leftover[0]] {
                 CardView(c, width: cardW)
@@ -289,6 +299,6 @@ struct OpeningTrayView: View {
         }
         .padding(Theme.M.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.feltDeep))
+        .background(RoundedRectangle(cornerRadius: pt(16), style: .continuous).fill(Theme.feltDeep))
     }
 }

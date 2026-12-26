@@ -6,6 +6,9 @@ import UIKit
 // NOTE: This file is compiled for macOS by Tools/make_icon.swift. It must not import
 // AmerikanoCore and every UIKit-only API must live inside `#if canImport(UIKit)`.
 
+/// A fixed size from the design (points on a phone), larger on an iPad. See `Theme.unit`.
+func pt(_ v: CGFloat) -> CGFloat { v * Theme.unit }
+
 extension Color {
     /// 0xRRGGBB literal.
     init(hex: UInt32) {
@@ -18,6 +21,10 @@ extension Color {
 }
 
 enum Theme {
+    /// Everything on an iPad is drawn a third larger: the same screens, held further away. 1 on phones.
+    /// Set once by `AmerikanoApp`; views multiply every fixed size with it through `pt()`.
+    static var unit: CGFloat = 1
+
     // MARK: Paper
     static let canvas = Color(hex: 0xFFF7EC)
     static let canvasDeep = Color(hex: 0xF6E7D2)
@@ -74,7 +81,7 @@ enum Theme {
         #endif
     }
     private static func font(_ size: CGFloat, _ weight: Font.Weight) -> Font {
-        .system(size: scaled(size), weight: weight, design: .rounded)
+        .system(size: scaled(size) * unit, weight: weight, design: .rounded)
     }
     static func display(_ s: CGFloat = 40) -> Font { font(s, .bold) }
     static var title: Font { font(30, .bold) }
@@ -89,21 +96,22 @@ enum Theme {
 
     // MARK: Metrics
     enum M {
-        static let xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12, l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 32
-        static let gutter: CGFloat = 16
-        static let minTap: CGFloat = 56
-        static let buttonPrimary: CGFloat = 68
-        static let buttonSecondary: CGFloat = 60
-        static let buttonQuiet: CGFloat = 56
-        static let coachBanner: CGFloat = 88
-        static let radiusChip: CGFloat = 14
-        static let radiusButton: CGFloat = 18
-        static let radiusPanel: CGFloat = 20
-        static let radiusTray: CGFloat = 24
-        static let tapGap: CGFloat = 12
-        static let pileCardWidth: CGFloat = 104
-        static let meldCardWidth: CGFloat = 64
-        static let trayCardWidth: CGFloat = 84
+        static var xs: CGFloat { pt(4) }
+        static var s: CGFloat { pt(8) }
+        static var m: CGFloat { pt(12) }
+        static var l: CGFloat { pt(16) }
+        static var xl: CGFloat { pt(24) }
+        static var xxl: CGFloat { pt(32) }
+        static var gutter: CGFloat { pt(16) }
+        static var minTap: CGFloat { pt(56) }
+        static var buttonPrimary: CGFloat { pt(68) }
+        static var buttonSecondary: CGFloat { pt(60) }
+        static var buttonQuiet: CGFloat { pt(56) }
+        static var coachBanner: CGFloat { pt(88) }
+        static var radiusChip: CGFloat { pt(14) }
+        static var radiusButton: CGFloat { pt(18) }
+        static var radiusPanel: CGFloat { pt(20) }
+        static var radiusTray: CGFloat { pt(24) }
     }
 
     // MARK: Motion
@@ -124,9 +132,9 @@ enum Theme {
         return .easeInOut(duration: base * animationScale())
     }
 
-    // MARK: Legacy (kept so unmigrated views compile; remove once TABLE/SHELL land)
-    static let gold = accent
-    static let panel = Color.black.opacity(0.28)
+    // MARK: People at the table (white text on each has at least 4.5 : 1)
+    static let people: [Color] = [Color(hex: 0x8E2436), Color(hex: 0x0B4FA8), Color(hex: 0x6A2E86), Color(hex: 0x8A4B00), Color(hex: 0x0F6B6B)]
+    static func person(_ seat: Int) -> Color { people[((seat % people.count) + people.count) % people.count] }
 }
 
 // MARK: - Button styles

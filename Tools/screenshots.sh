@@ -23,9 +23,9 @@ DEVICES="${SHOT_DEVICES:-iphone-6.9 iphone-6.3 ipad-13}"
 LANGS="${SHOT_LANGS:-tr en}"
 
 # screen name -> file name (numbering = order in the App Store gallery)
-STORE_SHOTS="game-mid-play:01-table home-continue:02-home game:03-first-turn rules:04-rules settings:05-settings newgame:06-new-game result:07-result tutorial:08-tutorial login:09-login delete:10-delete-account delete-verify:11-delete-account-verify"
+STORE_SHOTS="table:01-table question:02-question opening:03-opening home-continue:04-home result:05-result newgame:06-new-game tutorial:07-tutorial rules:08-rules settings:09-settings login:10-login delete:11-delete-account delete-verify:12-delete-account-verify"
 # extra screens that are only used for layout checks
-EXTRA_SHOTS="game-mid:12-mid-draw game-play:13-play lobby-quick:14-lobby-quick lobby-quick-host:18-lobby-quick-host lobby-friends:15-lobby-friends lobby-friends-host:16-lobby-host online-menu:17-online-menu"
+EXTRA_SHOTS="first-turn:20-first-turn first-play:21-first-play new-group:22-new-group game-over:23-game-over lobby-quick:30-lobby-quick lobby-quick-host:31-lobby-quick-host lobby-friends:32-lobby-friends lobby-friends-host:33-lobby-host online-menu:34-online-menu"
 ALL_SHOTS="$STORE_SHOTS $EXTRA_SHOTS"
 SCREENS="${SHOT_SCREENS:-}"
 

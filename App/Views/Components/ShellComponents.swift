@@ -13,12 +13,12 @@ struct ShellHeader: View {
             if let onBack {
                 Button(action: onBack) {
                     HStack(spacing: Theme.M.s) {
-                        Image(systemName: "chevron.left").font(.system(size: 20, weight: .bold))
+                        Image(systemName: "chevron.left").font(.system(size: pt(20), weight: .bold))
                         Text(L("common.back"))
                     }
                 }
                 .buttonStyle(QuietButtonStyle())
-                .frame(width: 160)
+                .frame(width: pt(160))
             }
             Text(title)
                 .font(Theme.title)
@@ -55,7 +55,7 @@ struct ShellScreen<Content: View, Footer: View>: View {
                 }
                 .padding(.horizontal, Theme.M.gutter)
                 .padding(.vertical, Theme.M.l)
-                .frame(maxWidth: 620, alignment: .leading)
+                .frame(maxWidth: pt(620), alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -63,7 +63,7 @@ struct ShellScreen<Content: View, Footer: View>: View {
                     footer
                         .padding(.horizontal, Theme.M.gutter)
                         .padding(.vertical, Theme.M.m)
-                        .frame(maxWidth: 620)
+                        .frame(maxWidth: pt(620))
                         .frame(maxWidth: .infinity)
                         .background(Theme.canvas)
                 }
@@ -105,7 +105,7 @@ struct OptionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.M.s) {
-                if selected { Image(systemName: "checkmark").font(.system(size: 20, weight: .heavy)) }
+                if selected { Image(systemName: "checkmark").font(.system(size: pt(20), weight: .heavy)) }
                 // One word stays on one line and shrinks a little instead of breaking in the middle ("Norma-l");
                 // two or more words may use two lines.
                 Text(title)
@@ -116,7 +116,7 @@ struct OptionButton: View {
             }
             .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
             .padding(.horizontal, Theme.M.s)
-            .frame(maxWidth: .infinity, minHeight: 72)
+            .frame(maxWidth: .infinity, minHeight: pt(72))
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
                 .fill(selected ? Theme.accent : Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
@@ -188,15 +188,15 @@ struct BigStepper: View {
     private func stepButton(_ glyph: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         if enabled {
             Button(action: action) {
-                Text(glyph).font(.system(size: 32, weight: .bold, design: .rounded))
+                Text(glyph).font(.system(size: pt(32), weight: .bold, design: .rounded))
             }
             .buttonStyle(QuietButtonStyle())
-            .frame(width: 84)
+            .frame(width: pt(84))
         } else {
             Text(glyph)
-                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .font(.system(size: pt(32), weight: .bold, design: .rounded))
                 .foregroundStyle(Theme.inkSoft)
-                .frame(width: 84, height: Theme.M.buttonQuiet)
+                .frame(width: pt(84), height: Theme.M.buttonQuiet)
                 .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.canvas))
                 .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
                     .strokeBorder(Theme.line, lineWidth: 2))

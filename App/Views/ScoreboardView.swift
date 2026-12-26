@@ -41,14 +41,14 @@ struct ScoreboardView: View {
                     }
                     Spacer()
                     Button(L("common.close")) { dismiss() }
-                        .buttonStyle(SecondaryButtonStyle()).frame(width: 130)
+                        .buttonStyle(SecondaryButtonStyle()).frame(width: pt(130))
                 }
                 if handsPlayed > 0 {
                     Text(L("score.tapRow")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                 }
                 header
                 ScrollView {
-                    VStack(spacing: 6) {
+                    VStack(spacing: pt(6)) {
                         ForEach(0..<handsPlayed, id: \.self) { i in row(i) }
                     }
                 }
@@ -64,7 +64,7 @@ struct ScoreboardView: View {
     private struct HandIndex: Identifiable { var value: Int; var id: Int { value } }
 
     private var header: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: pt(4)) {
             Color.clear.frame(width: firstColumn, height: 1)
             ForEach(state.players) { p in
                 Text(ScoreText.name(p, mySeat: mySeat))
@@ -77,19 +77,19 @@ struct ScoreboardView: View {
 
     private func row(_ i: Int) -> some View {
         Button { detail = i } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: pt(4)) {
                 Text(L("score.hand", i + 1)).font(Theme.label).foregroundStyle(Theme.ink)
                     .frame(width: firstColumn, alignment: .leading)
                 ForEach(state.players) { p in
                     let v = p.handScores.indices.contains(i) ? p.handScores[i] : 0
                     Text("\(v)")
                         .font(Theme.number).foregroundStyle(Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background { if v == 0 { RoundedRectangle(cornerRadius: 10).fill(Theme.accent) } }
+                        .frame(maxWidth: .infinity, minHeight: pt(44))
+                        .background { if v == 0 { RoundedRectangle(cornerRadius: pt(10)).fill(Theme.accent) } }
                 }
             }
             .padding(.horizontal, Theme.M.s)
-            .frame(minHeight: 60)
+            .frame(minHeight: pt(60))
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).strokeBorder(Theme.line, lineWidth: 1.5))
         }
@@ -102,7 +102,7 @@ struct ScoreboardView: View {
     }
 
     private var totalRow: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: pt(4)) {
             Text(L("score.total")).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
                 .frame(width: firstColumn, alignment: .leading)
             ForEach(state.players) { p in
@@ -111,7 +111,7 @@ struct ScoreboardView: View {
             }
         }
         .padding(.horizontal, Theme.M.s)
-        .frame(minHeight: 64)
+        .frame(minHeight: pt(64))
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.accent))
     }
 }
@@ -145,7 +145,7 @@ struct HandDetailView: View {
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button(L("common.close")) { dismiss() }
-                        .buttonStyle(SecondaryButtonStyle()).frame(width: 130)
+                        .buttonStyle(SecondaryButtonStyle()).frame(width: pt(130))
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.M.m) {
@@ -167,14 +167,14 @@ struct HandDetailView: View {
 
     private func chip(_ text: String) -> some View {
         Text(text).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, Theme.M.m).padding(.vertical, 8)
+            .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
             .background(Capsule().fill(Theme.accent))
     }
 
     private func playerBlock(_ p: PlayerState) -> some View {
         let pts = p.handScores.indices.contains(index) ? p.handScores[index] : 0
         let penalty = (result != nil && p.id != winner?.id && !didOpen(p)) ? state.config.notOpenedPenalty : 0
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: pt(6)) {
             HStack {
                 Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
                 Spacer()
@@ -188,8 +188,8 @@ struct HandDetailView: View {
             }
             if let r = result, r.remainingHands.indices.contains(p.id), !r.remainingHands[p.id].isEmpty {
                 Text(L("score.remaining")).font(Theme.label).foregroundStyle(Theme.inkSoft)
-                FlowLayout(spacing: 4) {
-                    ForEach(r.remainingHands[p.id]) { c in CardView(c, width: 52) }
+                FlowLayout(spacing: pt(4)) {
+                    ForEach(r.remainingHands[p.id]) { c in CardView(c, width: pt(52)) }
                 }
             }
         }

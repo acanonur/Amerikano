@@ -33,7 +33,7 @@ struct CardView: View {
 
     private var height: CGFloat { Self.height(forWidth: width) }
     private var radius: CGFloat { width * 0.10 }
-    private var edgeWidth: CGFloat { width >= 110 ? 2.5 : 1.5 }
+    private var edgeWidth: CGFloat { width >= pt(110) ? 2.5 : (width < pt(40) ? 1 : 1.5) }
     private var hidden: Bool { faceDown || card.isHidden }
     private var useFourColor: Bool { fourColor ?? AppSettings.shared.fourColorDeck }
     private var ink: Color { Theme.suitColor(card.suit?.rawValue, fourColor: useFourColor) }
@@ -71,15 +71,15 @@ struct CardView: View {
         .overlay(alignment: .bottom) {
             if isNew && !hidden {
                 Text(L("hand.newBadge"))
-                    .font(.system(size: max(17, width * 0.18), weight: .heavy, design: .rounded))
+                    .font(.system(size: max(pt(17), width * 0.18), weight: .heavy, design: .rounded))
                     .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .padding(.horizontal, pt(8)).padding(.vertical, 2)
                     .background(Capsule().fill(Theme.accent))
                     .overlay(Capsule().strokeBorder(Theme.cardEdge, lineWidth: 1.5))
                     .offset(y: -width * 0.10)
             }
         }
-        .offset(y: selected ? -24 : 0)
+        .offset(y: selected ? -HandLayout.liftRoom : 0)
         .shadow(color: .black.opacity(selected ? 0.36 : 0.18), radius: selected ? 14 : 8, y: 3)
         .animation(Theme.anim(0.15), value: selected)
         .accessibilityElement(children: .ignore)
@@ -154,11 +154,11 @@ struct CardView: View {
 
     private var ribbon: some View {
         Text(L("hand.inTray"))
-            .font(.system(size: max(16, width * 0.17), weight: .heavy, design: .rounded))
+            .font(.system(size: max(pt(16), width * 0.17), weight: .heavy, design: .rounded))
             .foregroundStyle(Theme.onAccent)
             .lineLimit(1).minimumScaleFactor(0.8)
             .padding(.horizontal, width * 0.06)
-            .frame(width: width, height: max(24, width * 0.26), alignment: .leading)
+            .frame(width: width, height: max(pt(24), width * 0.26), alignment: .leading)
             .background(Theme.accent)
             .offset(y: height * 0.42)
     }
@@ -193,11 +193,11 @@ struct CardSlotView: View {
             .strokeBorder(Theme.onFelt, style: StrokeStyle(lineWidth: 3, dash: [9, 6]))
             .frame(width: width, height: h)
             .overlay {
-                VStack(spacing: 4) {
+                VStack(spacing: pt(4)) {
                     Text("+").font(.system(size: width * 0.40, weight: .bold, design: .rounded))
                     if let caption {
                         Text(caption).font(Theme.label).multilineTextAlignment(.center)
-                            .minimumScaleFactor(0.85).padding(.horizontal, 4)
+                            .minimumScaleFactor(0.85).padding(.horizontal, pt(4))
                     }
                 }
                 .foregroundStyle(Theme.onFelt)

@@ -33,7 +33,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, Theme.M.gutter)
                 .padding(.vertical, Theme.M.l)
-                .frame(maxWidth: 560)
+                .frame(maxWidth: pt(560))
                 .frame(maxWidth: .infinity)
             }
         }
@@ -81,7 +81,7 @@ struct HomeView: View {
             Text(auth.user?.initial ?? "?")
                 .font(Theme.headline)
                 .foregroundStyle(Theme.onAccent)
-                .frame(width: 56, height: 56)
+                .frame(width: pt(56), height: pt(56))
                 .background(Circle().fill(Theme.accent))
                 .accessibilityHidden(true)
             Text(auth.user?.name ?? "")
@@ -97,7 +97,7 @@ struct HomeView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: pt(24), weight: .bold))
                     .foregroundStyle(Theme.ink)
                     .frame(width: Theme.M.minTap, height: Theme.M.minTap)
                     .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvasDeep))
@@ -105,17 +105,23 @@ struct HomeView: View {
             .accessibilityLabel(L("home.rename"))
         }
         .padding(Theme.M.m)
-        .frame(minHeight: 72)
+        .frame(minHeight: pt(72))
         .panelBackground()
     }
 
+    /// A piece of the card table: a fan of cards on green cloth, and the name of the game.
     private var header: some View {
         VStack(spacing: Theme.M.xs) {
-            LogoView(size: 72)
-            Text(L("app.name")).font(Theme.display(40)).foregroundStyle(Theme.primary)
-            Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+            CardFan(cardW: pt(70)).padding(.top, Theme.M.m)
+            Text(L("app.name")).font(Theme.display(38)).foregroundStyle(Theme.onFelt)
+            Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.onFelt)
                 .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, Theme.M.l)
+        .padding(.bottom, Theme.M.l)
+        .frame(maxWidth: .infinity)
+        .background(FeltBackground().clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous)))
+        .shadow(color: .black.opacity(0.18), radius: pt(8), y: pt(3))
         .accessibilityElement(children: .combine)
     }
 
@@ -151,10 +157,12 @@ struct HomeView: View {
                 Button { sheet = .online } label: { Text(L("home.online")) }
                     .buttonStyle(SecondaryButtonStyle())
             }
-            Button { sheet = .howTo } label: { Text(L("home.howTo")) }
-                .buttonStyle(SecondaryButtonStyle())
-            Button { sheet = .settings } label: { Text(L("home.settings")) }
-                .buttonStyle(QuietButtonStyle())
+            HStack(spacing: Theme.M.m) {
+                Button { sheet = .howTo } label: { Text(L("home.howTo")) }
+                    .buttonStyle(QuietButtonStyle())
+                Button { sheet = .settings } label: { Text(L("home.settings")) }
+                    .buttonStyle(QuietButtonStyle())
+            }
         }
     }
 
@@ -169,5 +177,25 @@ struct HomeView: View {
     private func start(_ g: GameSession) {
         sheet = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { game = g }
+    }
+}
+
+/// Five cards held like a hand. Decoration only.
+struct CardFan: View {
+    let cardW: CGFloat
+    private let cards = [Card(id: 80_001, suit: .spades, rank: 1), Card(id: 80_002, suit: .hearts, rank: 13), Card(id: 80_003, suit: nil, rank: 0),
+                         Card(id: 80_004, suit: .diamonds, rank: 12), Card(id: 80_005, suit: .clubs, rank: 11)]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(cards.enumerated()), id: \.offset) { i, c in
+                let k = CGFloat(i) - 2
+                CardView(c, width: cardW)
+                    .rotationEffect(.degrees(Double(k) * 11), anchor: .bottom)
+                    .offset(x: k * cardW * 0.42, y: abs(k) * cardW * 0.07)
+            }
+        }
+        .frame(height: CardView.height(forWidth: cardW) * 1.16)
+        .accessibilityHidden(true)
     }
 }

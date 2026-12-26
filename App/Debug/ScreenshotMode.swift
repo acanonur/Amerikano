@@ -14,11 +14,17 @@ enum ScreenshotMode {
         case login, home
         case homeContinue = "home-continue"
         case newGame = "newgame"
-        case game
-        case gameMid = "game-mid"
-        case gamePlay = "game-play"
-        case gameMidPlay = "game-mid-play"
-        case result, rules, settings, tutorial
+        case rules, settings, tutorial
+        // The table (see DemoScenes): her first turn, in full swing, a question about a thrown card, the opening tray,
+        // the tray for a new group, the end of a hand and the end of a game.
+        case firstTurn = "first-turn"
+        case firstPlay = "first-play"
+        case table
+        case question
+        case opening
+        case newGroup = "new-group"
+        case result
+        case gameOver = "game-over"
         case delete
         case deleteVerify = "delete-verify"
         // The online lobbies, with made-up people (nothing talks to Firebase). Only for checking the layout.
@@ -60,7 +66,7 @@ enum ScreenshotMode {
         default: auth.continueAsGuest(name: playerName)
         }
         if screen == .homeContinue {
-            GameStore.shared.save(state: midGame(), mySeat: 0, order: [])
+            GameStore.shared.save(state: scenes.table() ?? scenes.firstTurn(), mySeat: 0, order: [])
             GameStore.shared.flush()
         }
     }
@@ -95,22 +101,28 @@ enum ScreenshotMode {
             return AnyView(LobbyView(model: lobby(quick: false, host: true), onStart: { _ in }))
         case .onlineMenu:
             return AnyView(OnlineMenuView(onBack: {}, onStart: { _ in }))
-        case .game:
-            return AnyView(GameView(session: HostSession(state: freshDeal(), mySeat: 0), onExit: {}))
-        case .gameMid:
-            return AnyView(GameView(session: HostSession(state: midGame(), mySeat: 0), onExit: {}))
-        case .gamePlay:
-            var s = freshDeal()
+        case .firstTurn:
+            return game(scenes.firstTurn())
+        case .firstPlay:
+            var s = scenes.firstTurn()
             try? s.apply(.drawDeck, by: 0)          // she has drawn: the "meld / discard" part of her turn
-            return AnyView(GameView(session: HostSession(state: s, mySeat: 0), onExit: {}))
-        case .gameMidPlay:
-            var s = midGame()
-            try? s.apply(.drawDeck, by: 0)
-            return AnyView(GameView(session: HostSession(state: s, mySeat: 0), onExit: {}))
-        case .result:
-            return AnyView(GameView(session: HostSession(state: finishedHand(), mySeat: 0), onExit: {}))
+            return game(s)
+        case .table, .newGroup: return game(scenes.table())
+        case .question: return game(scenes.question())
+        case .opening: return game(scenes.opening())
+        case .result: return game(scenes.finishedHand())
+        case .gameOver: return game(scenes.finishedGame())
         }
     }
+
+    private static var scenes: DemoScenes { DemoScenes(playerName: playerName) }
+
+    @MainActor private static func game(_ state: GameState?) -> AnyView {
+        AnyView(GameView(session: HostSession(state: state ?? scenes.firstTurn(), mySeat: 0), onExit: {}))
+    }
+
+    /// The two tray screens open the tray by themselves.
+    static var opensTray: Bool { screen == .opening || screen == .newGroup }
 
     // MARK: Lobbies
 
@@ -122,62 +134,12 @@ enum ScreenshotMode {
                         maxPlayers: quick ? 4 : 5,
                         seats: [Seat(uid: host ? "me" : "friend", name: host ? playerName : friend, isBot: false),
                                 Seat(uid: host ? "friend" : "me", name: host ? friend : playerName, isBot: false)],
-                        config: RuleConfig())
+                        config: LobbyPolicy.quickConfig)
         room.createdAt = Date()
         room.hostSeenAt = Date()
         let model = LobbyModel(room: room, user: me, live: false)
         if quick { model.secondsLeft = 14 }
         return model
-    }
-
-    // MARK: Seeded games
-
-    private static let seed: UInt64 = 20_261_129
-
-    private static func players() -> [PlayerState] {
-        var list = [PlayerState(id: 0, name: playerName, isBot: false)]
-        for (i, name) in ["Ayşe", "Mehmet", "Zeynep"].enumerated() {
-            list.append(PlayerState(id: i + 1, name: name, isBot: true, botLevel: .normal))
-        }
-        return list
-    }
-
-    /// Her very first turn: a fresh deal, the cards in her hand, the deck and the first discard on the table.
-    private static func freshDeal() -> GameState {
-        var s = GameState(players: players(), config: RuleConfig(), seed: seed)
-        s.current = 0
-        s.phase = .draw
-        return s
-    }
-
-    /// Lets the computer play every seat (hers included) until she has opened and it is her turn to draw, so the
-    /// table shows groups already laid out.
-    private static func midGame() -> GameState {
-        var s = GameState(players: players(), config: RuleConfig(), seed: seed)
-        s.players[0].botLevel = .hard
-        var steps = 0
-        while steps < 800, s.phase == .draw || s.phase == .play {
-            steps += 1
-            if s.current == 0, s.phase == .draw, s.players[0].opened, s.melds.count >= 3 { break }
-            let seat = s.current
-            do { try s.apply(Bot.nextAction(state: s, seat: seat), by: seat) } catch { break }
-        }
-        s.players[0].botLevel = .normal
-        return s
-    }
-
-    /// A hand that has just ended, for the result screen.
-    private static func finishedHand() -> GameState {
-        var s = GameState(players: players(), config: RuleConfig(), seed: seed)
-        s.players[0].botLevel = .hard
-        var steps = 0
-        while steps < 1500, s.phase == .draw || s.phase == .play {
-            steps += 1
-            let seat = s.current
-            do { try s.apply(Bot.nextAction(state: s, seat: seat), by: seat) } catch { break }
-        }
-        s.players[0].botLevel = .normal
-        return s
     }
 }
 #endif

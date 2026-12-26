@@ -38,7 +38,7 @@ struct SettingsView: View {
                 ChoiceRow(options: [(value: true, title: L("common.yes")), (value: false, title: L("common.no"))],
                           selection: $settings.fourColorDeck)
                 HStack(spacing: Theme.M.s) {
-                    ForEach(sampleCards) { c in CardView(c, width: 64, fourColor: settings.fourColorDeck) }
+                    ForEach(sampleCards) { c in CardView(c, width: pt(64), fourColor: settings.fourColorDeck) }
                     Spacer(minLength: 0)
                 }
                 .accessibilityHidden(true)
@@ -54,6 +54,13 @@ struct SettingsView: View {
                 if settings.gameSpeed == .slow {
                     Text(L("settings.speedSlowDetail")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                 }
+            }
+
+            ShellSection(title: L("settings.askCards")) {
+                ChoiceRow(options: [(value: false, title: L("settings.askUseful")), (value: true, title: L("settings.askAlways"))],
+                          selection: $settings.askEveryCard)
+                Text(L("settings.askDetail")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             ShellSection(title: L("settings.language")) {

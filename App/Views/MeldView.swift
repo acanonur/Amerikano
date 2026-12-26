@@ -8,13 +8,16 @@ struct MeldView: View {
     var highlighted = false
     var showCaption = true
     var maxWidth: CGFloat? = nil
+    /// Cards that are still flying to this group (see `TableMotion`).
+    var flyingIDs: Set<Int> = []
 
-    init(_ meld: Meld, width: CGFloat, highlighted: Bool = false, showCaption: Bool = true, maxWidth: CGFloat? = nil) {
+    init(_ meld: Meld, width: CGFloat, highlighted: Bool = false, showCaption: Bool = true, maxWidth: CGFloat? = nil, flyingIDs: Set<Int> = []) {
         self.meld = meld
         self.width = width
         self.highlighted = highlighted
         self.showCaption = showCaption
         self.maxWidth = maxWidth
+        self.flyingIDs = flyingIDs
     }
 
     static func caption(for meld: Meld) -> String {
@@ -28,15 +31,16 @@ struct MeldView: View {
         let inner = maxWidth - 2 * pad
         return min(ideal, max(width * 0.36, (inner - width) / CGFloat(meld.cards.count - 1)))
     }
-    private var pad: CGFloat { 8 }
+    private var pad: CGFloat { pt(8) }
     private var cardH: CGFloat { CardView.height(forWidth: width) }
     private var innerWidth: CGFloat { width + step * CGFloat(max(0, meld.cards.count - 1)) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: pt(6)) {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(meld.cards.enumerated()), id: \.element.id) { i, c in
                     CardView(c, width: width)
+                        .opacity(flyingIDs.contains(c.id) ? 0 : 1)
                         .offset(x: CGFloat(i) * step)
                 }
             }
@@ -49,18 +53,18 @@ struct MeldView: View {
             }
         }
         .padding(pad)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.feltDeep))
+        .background(RoundedRectangle(cornerRadius: pt(16), style: .continuous).fill(Theme.feltDeep))
         .overlay {
             if highlighted {
-                RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.success, lineWidth: 4)
+                RoundedRectangle(cornerRadius: pt(16), style: .continuous).strokeBorder(Theme.success, lineWidth: 4)
             }
         }
         .overlay(alignment: .topTrailing) {
             if highlighted {
                 Text("+")
-                    .font(.system(size: 28, weight: .heavy, design: .rounded))
+                    .font(.system(size: pt(28), weight: .heavy, design: .rounded))
                     .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: pt(36), height: pt(36))
                     .background(Circle().fill(Theme.success))
                     .overlay(Circle().strokeBorder(.white, lineWidth: 2))
                     .offset(x: 6, y: -6)

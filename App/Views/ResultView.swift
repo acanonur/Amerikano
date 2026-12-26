@@ -1,7 +1,8 @@
 import SwiftUI
 import AmerikanoCore
 
-/// End of hand / end of game. Full-screen paper panel over the table. Nothing advances by itself.
+/// End of hand / end of game: a paper panel over the table. Who finished, what this hand cost everybody, how the game
+/// stands now and what the next hand asks for. Nothing advances by itself.
 struct ResultView: View {
     let state: GameState
     let mySeat: Int
@@ -10,78 +11,99 @@ struct ResultView: View {
     let onScoreboard: () -> Void
     let onHome: () -> Void
     var onReplay: (() -> Void)? = nil
+    /// "Bir El Daha": the same players, the same scores, one more hand. Only against the computer.
+    var onExtraHand: (() -> Void)? = nil
+
+    private var over: Bool { state.phase == .gameOver }
+    private var iWon: Bool {
+        over ? state.standings.first?.id == mySeat : state.lastResult?.winnerSeat == mySeat
+    }
 
     var body: some View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
-            VStack(spacing: Theme.M.m) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.M.m) {
-                        if state.phase == .gameOver { gameOver } else { handOver }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                buttons
+            ViewThatFits(in: .vertical) {
+                panel { content }
+                panel { ScrollView { content } }
             }
+            .frame(maxWidth: pt(560))
             .padding(Theme.M.l)
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.surface))
-            .padding(Theme.M.xl)
+            if iWon { Celebration() }
         }
         .accessibilityAddTraits(.isModal)
+    }
+
+    private func panel<C: View>(@ViewBuilder _ inner: () -> C) -> some View {
+        VStack(spacing: Theme.M.l) {
+            inner()
+            buttons
+        }
+        .padding(Theme.M.l)
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.surface))
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: Theme.M.m) {
+            if over { gameOver } else { handOver }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: End of hand
 
     @ViewBuilder
     private var handOver: some View {
-        Text(L("result.handOver")).font(Theme.title).foregroundStyle(Theme.ink)
-            .accessibilityAddTraits(.isHeader)
         if let r = state.lastResult {
-            Text(headline(r)).font(Theme.headline).foregroundStyle(Theme.ink)
+            headline(title: L("result.handOver"), text: winnerText(r), person: r.winnerSeat, trophy: false)
             if let m = ScoreText.multiplier(state: state, result: r) {
                 chip(m)
             } else if ScoreText.deckRanOut(r) {
                 Text(L("result.deckEmpty")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            VStack(spacing: 6) {
-                ForEach(state.players) { p in handRow(p, r) }
+            VStack(spacing: pt(6)) {
+                columns(L("result.thisHand"), L("score.total"))
+                ForEach(state.standings) { p in
+                    row(p, first: L("result.plus", points(p, r)), second: "\(p.totalScore)",
+                        note: p.id != r.winnerSeat && !p.opened && state.config.notOpenedPenalty > 0
+                            ? L("result.notOpened", state.config.notOpenedPenalty) : nil,
+                        leader: p.id == state.standings.first?.id)
+                }
+            }
+            if let next = nextContract {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("result.nextHand", state.handIndex + 2, state.handCount)).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                    Text(L10n.contractPhrase(next)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, Theme.M.m)
+                .padding(.vertical, Theme.M.s)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
+                    .strokeBorder(Theme.line, lineWidth: 2))
+                .accessibilityElement(children: .combine)
+            } else {
+                Text(L("result.lastHandDone")).font(Theme.body).foregroundStyle(Theme.inkSoft)
             }
         }
     }
 
-    private func headline(_ r: HandResult) -> String {
+    private var nextContract: Contract? {
+        state.contracts.indices.contains(state.handIndex + 1) ? state.contracts[state.handIndex + 1] : nil
+    }
+
+    private func winnerText(_ r: HandResult) -> String {
         guard let w = r.winnerSeat else { return L("result.draw") }
         return w == mySeat ? L("result.winnerYou") : L("result.winner", state.players[w].name)
     }
 
+    private func points(_ p: PlayerState, _ r: HandResult) -> Int { r.points.indices.contains(p.id) ? r.points[p.id] : 0 }
+
     private func chip(_ text: String) -> some View {
         Text(text).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, Theme.M.m).padding(.vertical, 8)
+            .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
             .background(Capsule().fill(Theme.accent))
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func handRow(_ p: PlayerState, _ r: HandResult) -> some View {
-        let total = r.points.indices.contains(p.id) ? r.points[p.id] : 0
-        let penalty = (p.id != r.winnerSeat && !p.opened) ? state.config.notOpenedPenalty : 0
-        return VStack(spacing: 2) {
-            HStack {
-                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                Spacer()
-                Text(L("common.points", total - penalty)).font(Theme.number).foregroundStyle(Theme.ink)
-            }
-            if penalty > 0 {
-                HStack {
-                    Spacer()
-                    Text(L("result.notOpened", penalty)).font(Theme.label).foregroundStyle(Theme.warning)
-                }
-            }
-        }
-        .padding(.horizontal, Theme.M.m)
-        .frame(minHeight: 60)
-        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
-            .fill(p.id == r.winnerSeat ? Theme.accent : Theme.canvas))
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: End of game
@@ -89,34 +111,75 @@ struct ResultView: View {
     @ViewBuilder
     private var gameOver: some View {
         let ranking = state.standings
-        HStack(spacing: Theme.M.m) {
-            Image(systemName: "trophy.fill").font(.system(size: 44)).foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("result.gameOver")).font(Theme.title).foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                if let first = ranking.first {
-                    Text(L("result.champion", first.id == mySeat ? L("common.you") : first.name))
-                        .font(Theme.headline).foregroundStyle(Theme.ink)
-                }
-            }
+        if let first = ranking.first {
+            headline(title: L("result.gameOver"),
+                     text: first.id == mySeat ? L("result.championYou") : L("result.champion", first.name),
+                     person: first.id, trophy: true)
         }
         Text(L("result.lowestWins")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-        VStack(spacing: 6) {
+        VStack(spacing: pt(6)) {
+            columns(L("result.handsWon"), L("score.total"))
             ForEach(Array(ranking.enumerated()), id: \.element.id) { i, p in
-                HStack {
-                    Text("\(i + 1).").font(Theme.number).foregroundStyle(Theme.ink).frame(width: 40, alignment: .leading)
-                    Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                    Spacer()
-                    Text(L("common.points", p.totalScore)).font(Theme.number).foregroundStyle(Theme.ink)
-                }
-                .padding(.horizontal, Theme.M.m)
-                .frame(minHeight: 60)
-                .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
-                    .fill(i == 0 ? Theme.accent : Theme.canvas))
-                .accessibilityElement(children: .combine)
+                row(p, first: "\(p.handsWon)", second: "\(p.totalScore)", note: nil, leader: i == 0, place: i + 1)
             }
         }
+    }
+
+    // MARK: Pieces
+
+    private func headline(title: String, text: String, person: Int?, trophy: Bool) -> some View {
+        HStack(spacing: Theme.M.m) {
+            if trophy {
+                Image(systemName: "trophy.fill").font(.system(size: pt(44))).foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            } else if let person {
+                Avatar(player: state.players[person], size: pt(52))
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                Text(text).font(Theme.title).foregroundStyle(Theme.ink)
+                    .lineLimit(2).minimumScaleFactor(0.75)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
+    }
+
+    private static let numberWidth: CGFloat = 76
+
+    private func columns(_ first: String, _ second: String) -> some View {
+        HStack(spacing: Theme.M.s) {
+            Spacer(minLength: 0)
+            Text(first).frame(width: pt(Self.numberWidth), alignment: .trailing)
+            Text(second).frame(width: pt(Self.numberWidth), alignment: .trailing)
+        }
+        .font(Theme.label).foregroundStyle(Theme.inkSoft)
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .padding(.horizontal, Theme.M.m)
+        .accessibilityHidden(true)
+    }
+
+    private func row(_ p: PlayerState, first: String, second: String, note: String?, leader: Bool, place: Int? = nil) -> some View {
+        HStack(spacing: Theme.M.s) {
+            if let place { Text("\(place).").font(Theme.number).frame(width: pt(30), alignment: .leading) }
+            Avatar(player: p, size: pt(34))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).lineLimit(1).minimumScaleFactor(0.75)
+                if let note { Text(note).font(Theme.small).foregroundStyle(leader ? Theme.onAccent : Theme.warning).lineLimit(1).minimumScaleFactor(0.75) }
+                else if leader && !over { Text(L("result.leads")).font(Theme.small).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            Text(first).font(Theme.number).frame(width: pt(Self.numberWidth), alignment: .trailing)
+            Text(second).font(Theme.number.weight(.bold)).frame(width: pt(Self.numberWidth), alignment: .trailing)
+        }
+        .foregroundStyle(leader ? Theme.onAccent : Theme.ink)
+        .padding(.horizontal, Theme.M.m)
+        .frame(minHeight: pt(56))
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
+            .fill(leader ? Theme.accent : Theme.canvas))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([place.map { "\($0)." }, ScoreText.name(p, mySeat: mySeat), note,
+                             (over ? L("result.handsWon") : L("result.thisHand")) + " " + first,
+                             L("score.total") + " " + second].compactMap { $0 }.joined(separator: ", "))
     }
 
     // MARK: Buttons (no auto-advance, ever)
@@ -124,23 +187,78 @@ struct ResultView: View {
     @ViewBuilder
     private var buttons: some View {
         VStack(spacing: Theme.M.s) {
-            if state.phase == .gameOver {
-                if let onReplay {
-                    Button(L("result.playAgain"), action: onReplay).buttonStyle(PrimaryButtonStyle())
-                    Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle())
+            if over {
+                if let onExtraHand {
+                    Button(L("result.extraHand"), action: onExtraHand).buttonStyle(PrimaryButtonStyle())
+                    HStack(spacing: Theme.M.s) {
+                        if let onReplay { Button(L("result.playAgain"), action: onReplay).buttonStyle(SecondaryButtonStyle()) }
+                        Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle())
+                    }
                 } else {
                     Button(L("result.home"), action: onHome).buttonStyle(PrimaryButtonStyle())
                 }
                 Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle())
             } else {
                 if isHost {
-                    Button(L("result.next"), action: onNext).buttonStyle(PrimaryButtonStyle())
+                    Button(nextContract == nil ? L("result.finish") : L("result.next"), action: onNext).buttonStyle(PrimaryButtonStyle())
                 } else {
                     Text(L("result.waitHost")).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: Theme.M.buttonPrimary)
                 }
-                Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(SecondaryButtonStyle())
+                Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle())
             }
+        }
+    }
+}
+
+/// A round badge with the first letter of a name; every seat has its own colour.
+struct Avatar: View {
+    let player: PlayerState
+    let size: CGFloat
+    var body: some View {
+        Text(String(player.name.prefix(1)).uppercased(with: L10n.locale))
+            .font(.system(size: size * 0.52, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Circle().fill(Theme.person(player.id)))
+            .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Suit signs fall over the panel for three seconds when she has won. Not with Reduce Motion.
+struct Celebration: View {
+    @State private var start = Date()
+    private static let pieces: [(x: Double, delay: Double, speed: Double, turn: Double, size: Double, suit: Int)] = (0..<36).map { i in
+        // A fixed scatter (golden-ratio steps), so it looks random and is always the same.
+        let r = { (k: Double) in (Double(i) * 0.618_034 * k).truncatingRemainder(dividingBy: 1) }
+        return (r(1), r(1.7) * 0.9, 0.75 + r(2.3) * 0.6, r(3.1) * 360, 20 + r(4.7) * 18, i % 4)
+    }
+
+    var body: some View {
+        if !reduceMotion {
+            TimelineView(.animation) { ctx in
+                Canvas { g, size in
+                    let t = ctx.date.timeIntervalSince(start)
+                    guard t < 3.6 else { return }
+                    for p in Self.pieces {
+                        let age = t - p.delay
+                        guard age > 0 else { continue }
+                        let y = -40 + age * p.speed * Double(size.height) * 0.42
+                        let x = p.x * Double(size.width) + sin(age * 2.2 + p.turn) * 18
+                        var c = g
+                        c.opacity = min(1, max(0, (3.4 - t) * 1.5))
+                        c.translateBy(x: x, y: y)
+                        c.rotate(by: .degrees(p.turn + age * 90))
+                        let sign = ["♠", "♥", "♦", "♣"][p.suit]
+                        c.draw(Text(sign).font(.system(size: pt(p.size))).foregroundColor([Theme.accent, Theme.primary, Theme.accent, Color.white][p.suit]),
+                               at: .zero)
+                    }
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 }

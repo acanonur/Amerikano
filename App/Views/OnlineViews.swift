@@ -12,7 +12,7 @@ struct OnlineMenuView: View {
     @State private var lobby: LobbyModel?
     @State private var mode: Mode?
     @State private var code = ""
-    @State private var config = RuleConfig()
+    @State private var config = LobbyPolicy.quickConfig
     @State private var busy = false
     @State private var error: String?
 
@@ -96,6 +96,7 @@ struct OnlineMenuView: View {
             }
 
             if mode == .create {
+                ShellSection(title: L("newgame.length")) { GameLengthRow(config: $config) }
                 RuleOptionsSection(config: $config)
                 Button { run { try await create() } } label: { Text(L("online.createRoom")) }
                     .buttonStyle(PrimaryButtonStyle())
@@ -413,7 +414,7 @@ struct LobbyView: View {
             }
             Text(L("online.quickExplain")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(L10n.ruleSetName(room.config.ruleSetId)).font(Theme.label).foregroundStyle(Theme.inkSoft)
+            Text(L10n.rulesLine(room.config)).font(Theme.label).foregroundStyle(Theme.inkSoft)
         }
     }
 
@@ -427,7 +428,7 @@ struct LobbyView: View {
                 .accessibilityLabel(L("online.code") + " " + room.code.map { String($0) }.joined(separator: " "))
             ShareLink(item: L("online.shareText", room.code)) { Text(L("online.share")) }
                 .buttonStyle(SecondaryButtonStyle())
-            Text(L10n.ruleSetName(room.config.ruleSetId))
+            Text(L10n.rulesLine(room.config))
                 .font(Theme.body).foregroundStyle(Theme.inkSoft)
         }
     }
@@ -533,7 +534,7 @@ struct LobbyView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: pt(22), weight: .bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: Theme.M.minTap, height: Theme.M.minTap)
                 }

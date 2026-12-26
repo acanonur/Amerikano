@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct AmerikanoApp: App {
@@ -6,6 +7,7 @@ struct AmerikanoApp: App {
     @StateObject private var settings: AppSettings
 
     init() {
+        Theme.unit = UIDevice.current.userInterfaceIdiom == .pad ? 1.3 : 1
         #if DEBUG
         ScreenshotMode.resetDefaults()   // Debug builds only; see App/Debug/ScreenshotMode.swift
         #endif

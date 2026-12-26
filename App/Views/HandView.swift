@@ -23,8 +23,8 @@ struct HandLayout {
     var cardW: CGFloat = 0
     var cardH: CGFloat = 0
 
-    static let liftRoom: CGFloat = 24
-    static let captionBand: CGFloat = 30
+    static var liftRoom: CGFloat { pt(24) }
+    static var captionBand: CGFloat { pt(30) }
 
     /// One free-standing hand: balanced rows, top row first.
     static func plain(ids: [Int], width W: CGFloat, cardW: CGFloat) -> HandLayout {
@@ -32,7 +32,7 @@ struct HandLayout {
         var out = HandLayout(cardW: cardW, cardH: cardH)
         let n = ids.count
         guard n > 0 else { out.size = CGSize(width: W, height: cardH + liftRoom); return out }
-        let minStep = max(34, 0.36 * cardW)
+        let minStep = max(pt(34), 0.36 * cardW)
         let maxPerRow = max(1, Int(floor((W - cardW) / minStep)) + 1)
         var rows = max(1, min(3, Int(ceil(Double(n) / Double(maxPerRow)))))
         let stepFloor = 0.32 * cardW
@@ -60,7 +60,7 @@ struct HandLayout {
     static func grouped(groups: [GroupSpec], width W: CGFloat, cardW: CGFloat) -> HandLayout {
         let cardH = CardView.height(forWidth: cardW)
         var out = HandLayout(cardW: cardW, cardH: cardH)
-        let gapWhite = max(14, 0.24 * cardW)
+        let gapWhite = max(pt(14), 0.24 * cardW)
         let rowStepY = 0.62 * cardH + captionBand
         var chosen: HandLayout?
         var s = 0.62 * cardW
@@ -283,10 +283,12 @@ struct HandView: View {
     var selectedID: Int?
     var trayIDs: Set<Int> = []
     var hintIDs: Set<Int> = []
+    /// Cards that are still on their way to the hand (see `TableMotion`): their place is kept free.
+    var flyingIDs: Set<Int> = []
     let onTap: (Int) -> Void
 
-    private static let railPad: CGFloat = 8
-    static let headerHeight: CGFloat = 28
+    private static var railPad: CGFloat { pt(8) }
+    static var headerHeight: CGFloat { pt(28) }
 
     // Drag state (a drag can never lose, play or discard a card).
     @State private var dragID: Int?
@@ -338,7 +340,7 @@ struct HandView: View {
         let ids = cards.map { $0.id }
         let base = Self.layout(hand: hand, arrange: arrange, containerWidth: containerWidth, cardW: cardW)
         let display = displayLayout(ids: ids, base: base)
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: pt(4)) {
             Text(L("hand.title", hand.count))
                 .font(Theme.label)
                 .foregroundStyle(Theme.onFelt)
@@ -358,7 +360,7 @@ struct HandView: View {
                         .font(Theme.label)
                         .foregroundStyle(Theme.onFelt)
                         .lineLimit(1).minimumScaleFactor(0.8)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, pt(6))
                         .frame(width: cap.frame.width, height: cap.frame.height)
                         .background(Capsule().fill(Theme.feltEdge))
                         .position(x: cap.frame.midX, y: cap.frame.midY)
@@ -376,7 +378,7 @@ struct HandView: View {
         }
         .padding(Self.railPad)
         .frame(width: containerWidth, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.feltDeep))
+        .background(RoundedRectangle(cornerRadius: pt(20), style: .continuous).fill(Theme.feltDeep))
         .onChange(of: ids) { newIDs in
             if let d = dragID, !newIDs.contains(d) { cancelDrag() }
         }
@@ -394,9 +396,9 @@ struct HandView: View {
     private func insertionBar(at f: CGRect) -> some View {
         VStack(spacing: 0) {
             Image(systemName: "arrowtriangle.down.fill")
-                .font(.system(size: 16))
+                .font(.system(size: pt(16)))
                 .foregroundStyle(Theme.accent)
-            Rectangle().fill(Theme.accent).frame(width: 6, height: f.height)
+            Rectangle().fill(Theme.accent).frame(width: pt(6), height: f.height)
         }
         .position(x: f.minX, y: f.minY + f.height / 2 - 8)
         .allowsHitTesting(false)
@@ -421,6 +423,8 @@ struct HandView: View {
                         .strokeBorder(Theme.accent, lineWidth: 6)
                 }
             }
+            .spot(.card(c.id))
+            .opacity(flyingIDs.contains(c.id) ? 0 : 1)
             .scaleEffect(dragging ? 1.08 : 1)
             .shadow(color: .black.opacity(dragging ? 0.35 : 0), radius: dragging ? 14 : 0, y: 6)
             .accessibilityAddTraits(.isButton)
@@ -501,7 +505,7 @@ private struct ToolbarButtonStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .minimumScaleFactor(0.9)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, pt(4))
             .frame(maxWidth: .infinity, minHeight: Theme.M.buttonQuiet)
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
                 .fill(configuration.isPressed ? Theme.line : Theme.canvasDeep))

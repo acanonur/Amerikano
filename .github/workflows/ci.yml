@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Turkish and English texts are complete and consistent
         run: python3 Tools/check_l10n.py
+      - name: Sounds match the script that makes them
+        run: python3 Tools/make_sounds.py --check
       - name: App Store listing fits the character limits
         run: python3 Tools/check_store_listing.py
       - name: JSON and plist files are valid

@@ -139,7 +139,7 @@ final class RoomService {
         for room in open {
             if let joined = try? await joinRoom(code: room.code, user: user, requireAlive: true) { return joined }
         }
-        return try await createRoom(host: user, config: RuleConfig(), maxPlayers: LobbyPolicy.quickTableSize,
+        return try await createRoom(host: user, config: LobbyPolicy.quickConfig, maxPlayers: LobbyPolicy.quickTableSize,
                                     isPublic: true, quick: true)
     }
 

@@ -66,6 +66,19 @@ public enum LobbyPolicy {
         return result
     }
 
+    /// Seconds a person at an online table has to say whether they want the thrown card. Offline there is no clock.
+    public static let claimWindow: TimeInterval = 8
+
+    /// Hands of a game between strangers: short, so that people stay until the end.
+    public static let quickHands = 4
+
+    /// The rules of a random table.
+    public static var quickConfig: RuleConfig {
+        var c = RuleConfig()
+        c.handsToPlay = quickHands
+        return c
+    }
+
     // MARK: Turn clock
 
     /// Seconds a person may take for a turn: shorter at a table of strangers, where the others should not wait long.

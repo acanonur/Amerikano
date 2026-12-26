@@ -13,7 +13,7 @@ struct LoginView: View {
             ScrollView {
                 VStack(spacing: Theme.M.l) {
                     VStack(spacing: Theme.M.s) {
-                        LogoView(size: 160)
+                        LogoView(size: pt(160))
                         Text(L("app.name")).font(Theme.display(40)).foregroundStyle(Theme.primary)
                         Text(L("app.subtitle")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                         Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.inkSoft)
@@ -82,7 +82,7 @@ struct LoginView: View {
                 }
                 .padding(.horizontal, Theme.M.gutter)
                 .padding(.bottom, Theme.M.xl)
-                .frame(maxWidth: 520)
+                .frame(maxWidth: pt(520))
                 .frame(maxWidth: .infinity)
             }
         }

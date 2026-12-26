@@ -20,7 +20,7 @@ extension GameState {
         case .discard(let card): try discardCard(seat, cardID: card)
         case .nextHand: try nextHand()
         // Table management of an online game: the host's session handles these, the rules engine never does.
-        case .moreTime, .leaveTable, .imBack: throw GameError.wrongPhase
+        case .moreTime, .leaveTable, .imBack, .passClaim: throw GameError.wrongPhase
         }
     }
 
@@ -30,6 +30,7 @@ extension GameState {
         players[seat].turnsTaken += 1
         players[seat].frozenJokers = []
         discardFresh = false
+        asking = nil
         phase = .play
     }
 
@@ -80,6 +81,7 @@ extension GameState {
         }
         players[seat].claimsUsed += 1
         discardFresh = false
+        asking = nil
         note(seat, .claim, card: card)
         addLog("\(players[seat].name) ortadan aldı (\(card.label))")
     }

@@ -140,7 +140,7 @@ struct TutorialView: View {
         }
         .padding(.horizontal, Theme.M.gutter)
         .padding(.vertical, Theme.M.s)
-        .frame(maxWidth: 560)
+        .frame(maxWidth: pt(560))
         .frame(maxWidth: .infinity)
     }
 
@@ -186,7 +186,7 @@ struct TutorialView: View {
                     .font(Theme.label)
                     .foregroundStyle(Theme.onFelt)
                     .multilineTextAlignment(.center)
-                    .frame(width: 150)
+                    .frame(width: pt(150))
             }
             .frame(minHeight: Theme.M.minTap)
         }
@@ -202,7 +202,7 @@ struct TutorialView: View {
                 ForEach(opening.indices, id: \.self) { i in
                     let cards = opening[i].compactMap { byID[$0] }
                     VStack(spacing: Theme.M.xs) {
-                        HStack(spacing: 4) { ForEach(cards) { CardView($0, width: 48, inTray: true) } }
+                        HStack(spacing: pt(4)) { ForEach(cards) { CardView($0, width: pt(48), inTray: true) } }
                         if let m = Meld.make(from: cards, allowJokers: true, config: g.config) {
                             Text(L("tray.ok", L10n.groupName(kind: m.kind, size: cards.count)))
                                 .font(Theme.label).foregroundStyle(Theme.success)
@@ -359,7 +359,7 @@ struct TutorialView: View {
         let ids = Set(g.players[0].hand.map { $0.id })
         order = order.filter { ids.contains($0) }
         for c in g.players[0].hand where !order.contains(c.id) { order.append(c.id); newCardID = c.id }
-        Feedback.deal()
+        Sound.slide.play()
         stepDone = true
     }
 
@@ -393,7 +393,7 @@ struct TutorialView: View {
         withAnimation(Theme.anim()) { order = opening.flatMap { $0 } + rest.map { $0.id } }
         newCardID = nil
         arranged = true
-        Feedback.deal()
+        Sound.slide.play()
         stepDone = true
     }
 
@@ -405,7 +405,7 @@ struct TutorialView: View {
         order = order.filter { ids.contains($0) }
         opened = true
         showTray = false
-        Feedback.success()
+        Sound.opened.play()
         stepDone = true
     }
 
@@ -413,7 +413,7 @@ struct TutorialView: View {
         guard step == 7, let id = selectedID, var g = game else { return }
         guard (try? g.apply(.discard(card: id), by: 0)) != nil else { return }
         game = g
-        Feedback.discard()
+        Sound.place.play()
         settings.hasSeenTutorial = true
         withAnimation(Theme.anim()) { finished = true }
     }
@@ -455,12 +455,12 @@ struct TutorialView: View {
                     if !hole.isNull {
                         Path { p in
                             p.addRect(CGRect(origin: .zero, size: geo.size))
-                            p.addRoundedRect(in: padded, cornerSize: CGSize(width: 22, height: 22))
+                            p.addRoundedRect(in: padded, cornerSize: CGSize(width: pt(22), height: pt(22)))
                         }
                         .fill(Color.black.opacity(0.66), style: FillStyle(eoFill: true))
                         .allowsHitTesting(false)
 
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        RoundedRectangle(cornerRadius: pt(22), style: .continuous)
                             .stroke(Theme.accent, lineWidth: 4)
                             .frame(width: padded.width, height: padded.height)
                             .position(x: padded.midX, y: padded.midY)
@@ -476,7 +476,7 @@ struct TutorialView: View {
                         }
                     }
                     .padding(.horizontal, Theme.M.gutter)
-                    .frame(maxWidth: 560 + 2 * Theme.M.gutter)
+                    .frame(maxWidth: pt(560) + 2 * Theme.M.gutter)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -524,7 +524,7 @@ struct TutorialView: View {
             Theme.canvas.ignoresSafeArea()
             VStack(spacing: Theme.M.xl) {
                 Spacer(minLength: 0)
-                LogoView(size: 120)
+                LogoView(size: pt(120))
                 Text(L("tutorial.done"))
                     .font(Theme.display(40))
                     .foregroundStyle(Theme.primary)
@@ -540,7 +540,7 @@ struct TutorialView: View {
             }
             .padding(.horizontal, Theme.M.gutter)
             .padding(.vertical, Theme.M.xl)
-            .frame(maxWidth: 520)
+            .frame(maxWidth: pt(520))
         }
     }
 }

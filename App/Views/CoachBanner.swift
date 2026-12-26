@@ -26,6 +26,8 @@ struct CoachBanner: View {
     let tone: CoachMessage.Tone
     /// 0 = Çek, 1 = Aç / İşle, 2 = At; nil = not her turn.
     let step: Int?
+    /// What a tap on the banner does, when that is not obvious. Takes the place of the three steps.
+    var hint: String? = nil
     let actionable: Bool
     var onTap: (() -> Void)? = nil
 
@@ -34,10 +36,10 @@ struct CoachBanner: View {
     private var textColor: Color { filled ? Theme.onAccent : Theme.ink }
 
     var body: some View {
-        let content = VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
+        let content = VStack(alignment: .leading, spacing: pt(6)) {
+            HStack(spacing: pt(8)) {
                 if myTurn {
-                    Image(systemName: "star.fill").font(.system(size: 22)).foregroundStyle(textColor)
+                    Image(systemName: "star.fill").font(.system(size: pt(22))).foregroundStyle(textColor)
                         .accessibilityHidden(true)
                 }
                 Text(text)
@@ -48,14 +50,19 @@ struct CoachBanner: View {
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if actionable {
-                    Image(systemName: "chevron.right").font(.system(size: 24, weight: .bold)).foregroundStyle(textColor)
+                    Image(systemName: "chevron.right").font(.system(size: pt(24), weight: .bold)).foregroundStyle(textColor)
                         .accessibilityHidden(true)
                 }
             }
-            if let step { progress(step) }
+            if let step {
+                progress(step)
+            } else if let hint {
+                Text(hint).font(Theme.label).foregroundStyle(filled ? textColor : Theme.primary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
         .padding(.horizontal, Theme.M.m)
-        .padding(.vertical, 10)
+        .padding(.vertical, pt(10))
         .frame(maxWidth: .infinity, minHeight: Theme.M.coachBanner, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(fill))
         .overlay {
@@ -71,7 +78,7 @@ struct CoachBanner: View {
         if actionable, let onTap {
             Button(action: onTap) { content }
                 .buttonStyle(.plain)
-                .accessibilityLabel(text)
+                .accessibilityLabel(hint.map { text + " " + $0 } ?? text)
                 .accessibilityAddTraits(.updatesFrequently)
         } else {
             content
@@ -83,19 +90,19 @@ struct CoachBanner: View {
 
     private func progress(_ current: Int) -> some View {
         let names = [L("game.step.draw"), L("game.step.meld"), L("game.step.discard")]
-        return HStack(spacing: 6) {
+        return HStack(spacing: pt(6)) {
             ForEach(0..<3, id: \.self) { i in
-                HStack(spacing: 4) {
-                    if i < current { Image(systemName: "checkmark").font(.system(size: 16, weight: .heavy)) }
+                HStack(spacing: pt(4)) {
+                    if i < current { Image(systemName: "checkmark").font(.system(size: pt(16), weight: .heavy)) }
                     Text(names[i])
                         .font(Theme.label)
                         .lineLimit(1).minimumScaleFactor(0.85)
                 }
                 .foregroundStyle(i == current ? Theme.onPrimary : textColor)
-                .padding(.horizontal, 10).padding(.vertical, 3)
+                .padding(.horizontal, pt(10)).padding(.vertical, 3)
                 .background(Capsule().fill(i == current ? Theme.ink : Color.clear))
                 .overlay(Capsule().strokeBorder(textColor, lineWidth: i == current ? 0 : 1.5))
-                if i < 2 { Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(textColor) }
+                if i < 2 { Image(systemName: "chevron.right").font(.system(size: pt(14), weight: .bold)).foregroundStyle(textColor) }
             }
             Spacer(minLength: 0)
         }

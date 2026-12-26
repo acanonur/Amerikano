@@ -5,7 +5,7 @@ The app localises itself in code. A key that is missing from one language shows 
 ("online.title") on screen in release builds, so this runs in CI. It fails when
 
   * a key exists in Turkish but not in English (or the other way round),
-  * the code uses L("some.key") that is in neither table,
+  * the code uses "some.key" that is in neither table,
   * the Turkish and English text of a key use different format placeholders (%@, %d, %1$@ ...).
 
 Usage: python3 Tools/check_l10n.py
@@ -31,18 +31,22 @@ for k in sorted(set(tr) - set(en)):
 for k in sorted(set(en) - set(tr)):
     problems.append(f"key only in English: {k}")
 
+prefixes = {k.split(".")[0] for k in tr}
 used = {}
 for path in glob.glob(os.path.join(ROOT, "App/**/*.swift"), recursive=True):
     text = open(path, encoding="utf8").read()
     rel = os.path.relpath(path, ROOT)
-    for pat in (r'\bL\(\s*"([A-Za-z0-9_.\-]+)"', r'BannerMessage\(key:\s*"([A-Za-z0-9_.\-]+)"'):
-        for k in re.findall(pat, text):
+    if rel.endswith("L10n.swift"):
+        continue
+    # Keys are also passed on as plain strings ("coach.otherTurn"), so every literal that looks like a key counts.
+    for k in re.findall(r'"([a-z0-9]+\.[A-Za-z0-9_.\-]*)(?:"|\\\()', text):
+        if k.split(".")[0] in prefixes and not re.search(r"\.(v\d+|swift|json|plist)$", k):
             used.setdefault(k, rel)
 for k, where in sorted(used.items()):
-    if k.endswith("."):          # prefix of a key built at run time, e.g. L("ruleset." + id)
+    if k not in tr and any(t.startswith(k) for t in tr):   # beginning of a key built at run time: "ruleset." + id
         continue
     if k not in tr or k not in en:
-        problems.append(f"{where} uses L(\"{k}\") but the key is missing from a table")
+        problems.append(f"{where} uses \"{k}\" but the key is missing from a table")
 
 
 def specs(s):
@@ -54,6 +58,12 @@ for k in sorted(set(tr) & set(en)):
         problems.append(f"placeholders differ for {k}: tr={specs(tr[k])} en={specs(en[k])}")
 
 print(f"{len(tr)} Turkish keys, {len(en)} English keys, {len(used)} keys used in code")
+code = "\n".join(open(f, encoding="utf8").read() for f in glob.glob(os.path.join(ROOT, "App/**/*.swift"), recursive=True) if not f.endswith("L10n.swift"))
+helpers = src[:i_tr]
+unused = [k for k in tr if k not in used and f'"{k}"' not in helpers and k not in code
+          and f'"{k.split(".")[0]}." +' not in helpers and not any(k.startswith(p) for p in used if p not in tr)]
+if unused:
+    print("Not used anywhere: " + ", ".join(sorted(unused)))
 if problems:
     print("PROBLEMS:")
     for p in problems:

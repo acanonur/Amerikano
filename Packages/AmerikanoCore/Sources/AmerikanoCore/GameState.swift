@@ -73,6 +73,7 @@ public enum Action: Codable, Sendable, Equatable {
     case moreTime                                // online: ask the host for 60 more seconds (handled by the session, not the engine)
     case leaveTable                              // online: this person leaves; the computer takes the seat (session, not engine)
     case imBack                                  // online: this person was away and wants to play again (session, not engine)
+    case passClaim                               // online: "no, I do not want the thrown card" (session, not engine)
 }
 
 /// One public move, for "what did the others just do?". Never contains anything a player at the table could not see:
@@ -116,6 +117,9 @@ public struct GameState: Codable, Sendable {
     public var seed: UInt64? = nil
     /// Online only: when the current player's time runs out. Set by the host session, shown to everyone.
     public var turnDeadline: Date? = nil
+    /// Online only: the seats that are being asked right now whether they want the thrown card. Set by the host session;
+    /// everybody sees only whether they are asked themselves (see `redacted`).
+    public var asking: [Int]? = nil
     /// The latest public moves of this hand, oldest first (at most `movesKept`). Optional so older saves still load.
     public var moves: [Move]? = nil
     public static let movesKept = 24
@@ -213,6 +217,7 @@ public struct GameState: Codable, Sendable {
         current = (dealer + 1) % players.count
         phase = .draw
         turnDeadline = nil
+        asking = nil
         moves = []
         addLog("El \(handIndex + 1): \(contract.name)")
     }
@@ -254,6 +259,8 @@ public struct GameState: Codable, Sendable {
             s.players[i].hand = Array(repeating: .hidden, count: players[i].hand.count)
         }
         s.deck = Array(repeating: .hidden, count: deck.count)
+        s.asking = asking?.contains(seat) == true ? [seat] : nil
+        s.seed = nil                       // with the seed the whole deal could be worked out
         return s
     }
 

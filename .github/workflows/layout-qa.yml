@@ -11,10 +11,8 @@ on:
     branches: ["claude/**"]
     paths:
       - ".github/workflows/layout-qa.yml"
-      - "App/Views/GameView.swift"
-      - "App/Views/HandView.swift"
-      - "App/Views/OnlineViews.swift"
-      - "App/Debug/ScreenshotMode.swift"
+      - "App/Views/**"
+      - "App/Debug/**"
 
 concurrency:
   group: layout-qa-${{ github.ref }}
@@ -31,8 +29,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # iphone-6.3 = 402x874 (iPhone 16/17 Pro), iphone-16e = 390x844 (like iPhone 12 to 15), iphone-air = 420x912
-        device: [iphone-6.3, iphone-16e, iphone-air]
+        # iphone-6.3 = 402x874 (iPhone 16/17 Pro), iphone-16e = 390x844 (like iPhone 12 to 15), iphone-air = 420x912, ipad-13 = 1032x1376
+        device: [iphone-6.3, iphone-16e, iphone-air, ipad-13]
     steps:
       - uses: actions/checkout@v4
 
@@ -59,7 +57,7 @@ jobs:
         env:
           SHOT_DEVICES: ${{ matrix.device }}
           SHOT_LANGS: "tr en"
-          SHOT_SCREENS: "game game-mid game-play game-mid-play lobby-quick lobby-quick-host lobby-friends lobby-friends-host online-menu"
+          SHOT_SCREENS: "first-turn first-play question opening new-group table result game-over home-continue newgame lobby-quick lobby-quick-host lobby-friends-host online-menu"
         run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
 
       - name: Upload pictures

@@ -15,6 +15,18 @@ private extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
 
+/// "Do you want this card?": somebody threw a card that the local player may take out of turn.
+struct ClaimOffer: Equatable {
+    var card: Card
+    /// The seat that threw it.
+    var from: Int
+    /// Which throw this is about (`ClaimDesk.throwID`).
+    var id: Int
+    var started = Date()
+    /// Online the others are waiting, so there is a clock. Nil offline: the game waits for her answer.
+    var seconds: Double?
+}
+
 /// Something is wrong with an online table that the player should be told about.
 enum TableProblem: Equatable {
     /// The table's host has not been heard from for a while (phone locked, app closed, no network).
@@ -56,12 +68,33 @@ class GameSession: ObservableObject, Identifiable {
     func submit(_ action: Action) {}
     func undo() {}
     func close() {}
-    /// Ends the "take it from the middle" wait early when the player has decided not to take it.
-    func skipClaimWait() {}
-    /// True while the out-of-turn wait is running, it is the local player's turn to draw, and skipping cannot
-    /// take a claim away from anyone else.
-    @Published var claimWaitActive = false
-    var canSkipClaimWait: Bool { false }
+
+    /// The question about the thrown card, or nil when there is nothing to ask.
+    @Published var claimOffer: ClaimOffer?
+    /// Online: the local player said yes, and the player in turn (who has the first right) has not decided yet.
+    @Published var claimPending: Int?
+    /// Her answer to `claimOffer`.
+    func answerClaim(take: Bool) {}
+    /// She tapped the thrown card although nobody asked her: the card does not obviously help, but it is her decision.
+    /// Online the others do not wait for her answer, so the question simply disappears when the game goes on.
+    var canAskAboutThrownCard: Bool {
+        guard claimOffer == nil, claimPending == nil, let s = state else { return false }
+        return s.claimEligibleSeats().contains(mySeat)
+    }
+    func askAboutThrownCard() {
+        guard canAskAboutThrownCard, let s = state, let id = ClaimDesk.throwID(s), let card = s.discard.last else { return }
+        claimOffer = ClaimOffer(card: card, from: s.lastDiscardBy ?? 0, id: id, seconds: nil)
+    }
+
+    /// Offline: the computers finish their moves at once and it is her turn (or a question for her) again.
+    func hurry() {}
+    var canHurry: Bool { false }
+    @Published var hurrying = false
+
+    /// Offline, after the last hand: the same players go on for one more, with the scores as they are.
+    func playExtraHand() {}
+    var canPlayExtraHand: Bool { false }
+
     /// Online: asks for 60 more seconds.
     func requestMoreTime() {}
     /// Online: the local player can report the people at the table (App Store guideline 1.2).
@@ -93,6 +126,7 @@ class GameSession: ObservableObject, Identifiable {
     private func stateDidChange() {
         warningTask?.cancel()
         warningTask = nil
+        if claimPending != nil, claimPending != state.flatMap(ClaimDesk.throwID) { claimPending = nil }
         guard isOnline, let s = state, s.current == mySeat, s.phase == .draw || s.phase == .play,
               let deadline = s.turnDeadline else {
             if banner?.key == "online.timeLeft" { banner = nil }
@@ -120,8 +154,12 @@ final class HostSession: GameSession {
     private let code: String?
     private let hostUid: String?
     private var loop: Task<Void, Never>?
-    private var claimDeadline: Date = .distantPast
-    private var claimSkipped = false
+    /// Who may have the thrown card, who is asked and in which order.
+    private var desk = ClaimDesk()
+    /// Online: until when the people who were asked about this card can answer.
+    private var claimWindow: (id: Int, ends: Date)?
+    /// The person in turn wants to draw from the deck, but somebody else may still want the thrown card first.
+    private var heldDraw: Int?
     private var history: [Snapshot] = []
     private var turnKey: String?
     private var extensionsUsed = 0
@@ -140,8 +178,6 @@ final class HostSession: GameSession {
         let name = p.name
         Task { await service.report(code: code, reporterUid: me, reportedUid: reported, reportedName: name) }
     }
-
-    private var claimWindow: TimeInterval { AppSettings.shared.gameSpeed.claimWindow }
 
     init(state: GameState, mySeat: Int, service: RoomService? = nil, code: String? = nil, hostUid: String? = nil,
          handOrder: [Int] = [], quick: Bool = false) {
@@ -190,15 +226,40 @@ final class HostSession: GameSession {
         case .moreTime: grantMoreTime(seat); return
         case .leaveTable: seatLeft(seat); return
         case .imBack: cameBack(seat); return
+        case .passClaim:
+            desk.sync(before)
+            desk.decline(seat)
+            drive()
+            return
+        case .claim where !auto:
+            // A person wants the thrown card. When they get it is up to the desk: the player in turn comes first.
+            guard before.claimEligibleSeats().contains(seat) else { return }
+            desk.sync(before)
+            desk.want(seat)
+            if seat == mySeat { claimOffer = nil; claimPending = ClaimDesk.throwID(before) }
+            drive()
+            return
+        case .drawDeck where !auto && seat == before.current && before.phase == .draw:
+            // Choosing the deck sets the thrown card free. If somebody else takes it, that happens first.
+            desk.sync(before)
+            if desk.step(before, timeIsUp: windowIsOver(before), inTurnPassed: true) != .nothing {
+                heldDraw = seat
+                drive()
+                return
+            }
         default: break
         }
-        // Ortadan alma penceresi boyunca sıradaki oyuncunun çekişi bekler.
-        if case .drawDeck = action, waitForClaimWindow(action, seat, auto) { return }
-        if case .drawDiscard = action, waitForClaimWindow(action, seat, auto) { return }
+        commit(action, seat: seat, auto: auto)
+    }
+
+    /// Plays a move for good.
+    private func commit(_ action: Action, seat: Int, auto: Bool) {
+        guard let before = state else { return }
         do {
             try state!.apply(action, by: seat)
             pushHistory(before, seat: seat)
             lastError = nil
+            heldDraw = seat == before.current ? nil : heldDraw
             if !auto { personActed(seat) }
             changed()
         } catch let e as GameError {
@@ -206,15 +267,65 @@ final class HostSession: GameSession {
         } catch {}
     }
 
-    private func waitForClaimWindow(_ action: Action, _ seat: Int, _ auto: Bool) -> Bool {
-        guard !claimSkipped else { return false }
-        let remaining = claimDeadline.timeIntervalSinceNow
-        guard remaining > 0 else { return false }
-        Task {
-            try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000) + 50_000_000)
-            handle(action, seat: seat, auto: auto)
-        }
-        return true
+    // MARK: The thrown card
+
+    private func windowIsOver(_ s: GameState) -> Bool {
+        guard isOnline, let w = claimWindow, w.id == ClaimDesk.throwID(s) else { return false }
+        return w.ends <= Date()
+    }
+
+    /// Opens the answering time for this card (once) and returns when it ends.
+    private func openWindow(_ id: Int) -> Date {
+        if let w = claimWindow, w.id == id { return w.ends }
+        let ends = Date().addingTimeInterval(LobbyPolicy.claimWindow)
+        claimWindow = (id, ends)
+        return ends
+    }
+
+    /// Tells the asked people's phones that they are being asked (the others only learn that they are not).
+    private func publishAsking(_ seats: [Int]?) {
+        guard isOnline, state?.asking != seats else { return }
+        state!.asking = seats
+        publish()
+    }
+
+    override func answerClaim(take: Bool) {
+        guard claimOffer != nil else { return }
+        claimOffer = nil
+        handle(take ? .claim : .passClaim, seat: mySeat)
+    }
+
+    override func askAboutThrownCard() {
+        guard canAskAboutThrownCard, let s = state else { return }
+        guard !isOnline else { return super.askAboutThrownCard() }
+        desk.sync(s)
+        desk.ask(mySeat)
+        drive()
+    }
+
+    // MARK: Pace
+
+    override var canHurry: Bool {
+        guard !isOnline, !hurrying, claimOffer == nil, let s = state else { return false }
+        return s.current != mySeat && (s.phase == .draw || s.phase == .play)
+    }
+
+    override func hurry() {
+        guard canHurry else { return }
+        hurrying = true
+        drive()
+    }
+
+    private func pause(before action: Action) -> Double {
+        hurrying ? 0.04 : AppSettings.shared.gameSpeed.pause(before: action)
+    }
+
+    override var canPlayExtraHand: Bool { !isOnline && state?.phase == .gameOver }
+
+    override func playExtraHand() {
+        guard canPlayExtraHand, state!.addExtraHand() else { return }
+        history = []
+        changed()
     }
 
     // MARK: People leaving, going away and coming back (online)
@@ -253,21 +364,6 @@ final class HostSession: GameSession {
         changed()
     }
 
-    /// Nobody but the local player's own turn may end the window early: online, another human who is still
-    /// eligible to claim keeps the whole window.
-    override var canSkipClaimWait: Bool {
-        guard claimWaitActive, let s = state, s.current == mySeat, s.phase == .draw else { return false }
-        return s.claimEligibleSeats().allSatisfy { s.players[$0].isBot || $0 == mySeat }
-    }
-
-    override func skipClaimWait() {
-        guard canSkipClaimWait else { return }
-        claimWaitActive = false
-        claimSkipped = true
-        claimDeadline = .distantPast
-        drive()
-    }
-
     // MARK: Undo
 
     private func pushHistory(_ before: GameState, seat: Int) {
@@ -291,6 +387,8 @@ final class HostSession: GameSession {
         }
         state = history[i].state
         history.removeSubrange(i...)
+        desk = ClaimDesk()
+        heldDraw = nil
         banner = BannerMessage(key: "coach.undoneTurn", tone: .info)
         changed()
     }
@@ -346,7 +444,6 @@ final class HostSession: GameSession {
 
     private func drive() {
         loop?.cancel()
-        claimWaitActive = false
         loop = Task { await step() }
     }
 
@@ -355,50 +452,102 @@ final class HostSession: GameSession {
         catch { return false }
     }
 
+    /// Works out what happens next and waits for it. Every change of the game starts this again from the top.
     private func step() async {
         guard let s = state else { return }
         switch s.phase {
-        case .gameOver: return
+        case .gameOver:
+            quiet()
         case .handOver:
+            quiet()
             guard isOnline else { return }
-            if await sleep(15) { handle(.nextHand, seat: mySeat) }
+            if await sleep(20) { handle(.nextHand, seat: mySeat) }
         case .draw, .play:
-            if s.phase == .draw && s.discardFresh {
-                let humansWhoCanClaim = s.claimEligibleSeats().filter { !s.players[$0].isBot && !s.players[$0].isAway }
-                if !humansWhoCanClaim.isEmpty && !claimSkipped {
-                    claimDeadline = Date().addingTimeInterval(claimWindow)
-                    claimWaitActive = true
-                    guard await sleep(claimWindow) else { return }
-                    claimWaitActive = false
-                }
-                if let seat = botClaimant(state!) {
-                    handle(.claim, seat: seat, auto: true)
-                    return
-                }
-            }
-            let seat = state!.current
-            // A computer, or a person who is away: the computer plays the seat.
-            if state!.players[seat].isBot || state!.players[seat].isAway {
-                claimSkipped = false
-                guard await sleep(Double.random(in: AppSettings.shared.gameSpeed.botDelay)) else { return }
-                handle(Bot.nextAction(state: state!, seat: seat), seat: seat, auto: true)
-            } else if isOnline {
-                let deadline = ensureDeadline(for: seat)
-                guard await sleep(deadline.timeIntervalSinceNow) else { return }
-                turnTimedOut(seat)
-            }
+            guard await thrownCardIsSettled(s) else { return }
+            await turn(s)
         }
     }
 
-    private func botClaimant(_ s: GameState) -> Int? {
-        guard let from = s.lastDiscardBy else { return nil }
-        let n = s.players.count
-        let eligible = Set(s.claimEligibleSeats())
-        for k in 1..<n {
-            let seat = (from + k) % n
-            if eligible.contains(seat), s.players[seat].isBot, Bot.wantsClaim(state: s, seat: seat) { return seat }
+    /// Nothing is being asked and nobody is in a hurry.
+    private func quiet() {
+        if claimOffer != nil { claimOffer = nil }
+        if hurrying { hurrying = false }
+    }
+
+    /// Goes through everybody who may have the thrown card (see `ClaimDesk`). True when the player in turn can go on.
+    private func thrownCardIsSettled(_ s: GameState) async -> Bool {
+        let seat = s.current
+        let computer = s.players[seat].isBot || s.players[seat].isAway
+        if desk.sync(s), !isOnline, AppSettings.shared.askEveryCard { desk.ask(mySeat) }
+        guard let id = ClaimDesk.throwID(s), let card = s.discard.last else {
+            if claimOffer != nil { claimOffer = nil }
+            return true
         }
-        return nil
+        switch desk.step(s, timeIsUp: windowIsOver(s), inTurnPassed: heldDraw == seat) {
+        case .give(let taker):
+            claimOffer = nil
+            let person = !s.players[taker].isBot
+            // A computer's move needs a moment to be seen; a person gets the card at once.
+            guard await sleep(person ? 0 : (heldDraw == nil ? pause(before: .claim) : 0.15)) else { return false }
+            commit(.claim, seat: taker, auto: !person)
+            return false
+        case .ask(let people):
+            hurrying = false
+            if isOnline {
+                let ends = openWindow(id)
+                if !computer { _ = ensureDeadline(for: seat) }        // the clock of the person in turn runs on
+                publishAsking(people)
+                if people.contains(mySeat) { offer(card, id: id, from: s.lastDiscardBy, seconds: LobbyPolicy.claimWindow) } else { claimOffer = nil }
+                guard await sleep(ends.timeIntervalSinceNow + 0.1) else { return false }
+                claimOffer = nil
+                publishAsking(nil)
+                drive()
+            } else {
+                // Offline there is no clock. The card lands on the pile first, then the game waits for her answer.
+                if claimOffer?.id != id {
+                    guard await sleep(0.45 * AppSettings.shared.gameSpeed.animation) else { return false }
+                    offer(card, id: id, from: s.lastDiscardBy, seconds: nil)
+                }
+            }
+            return false
+        case .nothing:
+            if claimOffer != nil { claimOffer = nil }
+            // Somebody said yes while the person in turn is still deciding: they get the card when the time is over.
+            if isOnline, !computer, !desk.wanting.isEmpty, !windowIsOver(s) {
+                let ends = openWindow(id)
+                _ = ensureDeadline(for: seat)
+                guard await sleep(ends.timeIntervalSinceNow + 0.1) else { return false }
+                drive()
+                return false
+            }
+            return true
+        }
+    }
+
+    private func offer(_ card: Card, id: Int, from: Int?, seconds: Double?) {
+        guard claimOffer?.id != id else { return }
+        claimOffer = ClaimOffer(card: card, from: from ?? 0, id: id, seconds: seconds)
+    }
+
+    /// The player in turn: a computer plays (after a pause, so its move can be followed); online a person has a clock.
+    private func turn(_ s: GameState) async {
+        let seat = s.current
+        if s.players[seat].isBot || s.players[seat].isAway {
+            let action = Bot.nextAction(state: s, seat: seat)
+            guard await sleep(pause(before: action)) else { return }
+            commit(action, seat: seat, auto: true)
+            return
+        }
+        if seat == mySeat, hurrying { hurrying = false }
+        if heldDraw == seat {
+            heldDraw = nil
+            commit(.drawDeck, seat: seat, auto: false)
+            return
+        }
+        guard isOnline else { return }
+        let deadline = ensureDeadline(for: seat)
+        guard await sleep(deadline.timeIntervalSinceNow) else { return }
+        turnTimedOut(seat)
     }
 
     override func close() {
@@ -441,6 +590,7 @@ final class ClientSession: GameSession {
                 guard let self else { return }
                 self.state = st
                 if let seat = st.players.first(where: { $0.uid == uid })?.id { self.mySeat = seat }
+                self.refreshOffer(st)
             }
         }
         service.listenRoom(code: code) { [weak self] room in
@@ -456,6 +606,37 @@ final class ClientSession: GameSession {
     }
 
     private var gameIsOver: Bool { state?.phase == .gameOver }
+
+    // MARK: The thrown card
+
+    private var answeredThrow: Int?
+    private var offerTimer: Task<Void, Never>?
+
+    /// The host says whom it is asking (`GameState.asking`); the question disappears when the time is over.
+    private func refreshOffer(_ s: GameState) {
+        guard let id = ClaimDesk.throwID(s), id != answeredThrow, s.asking?.contains(mySeat) == true, let card = s.discard.last else {
+            offerTimer?.cancel()
+            if claimOffer != nil { claimOffer = nil }
+            return
+        }
+        guard claimOffer?.id != id else { return }
+        claimOffer = ClaimOffer(card: card, from: s.lastDiscardBy ?? 0, id: id, seconds: LobbyPolicy.claimWindow)
+        offerTimer?.cancel()
+        offerTimer = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(LobbyPolicy.claimWindow * 1_000_000_000)) } catch { return }
+            guard let self, self.claimOffer?.id == id else { return }
+            self.claimOffer = nil
+        }
+    }
+
+    override func answerClaim(take: Bool) {
+        guard let offer = claimOffer else { return }
+        answeredThrow = offer.id
+        offerTimer?.cancel()
+        claimOffer = nil
+        if take { claimPending = offer.id }
+        submit(take ? .claim : .passClaim)
+    }
 
     private func roomChanged(_ room: Room?) {
         guard tableProblem != .hostLeft, !gameIsOver else { return }
@@ -488,6 +669,7 @@ final class ClientSession: GameSession {
 
     override func close() {
         watchdog?.cancel()
+        offerTimer?.cancel()
         // Leaving a running game: the computer takes the seat so the others can finish.
         if tableProblem != .hostLeft, !gameIsOver { service.send(code: code, uid: uid, action: .leaveTable) }
         service.stopListening()
