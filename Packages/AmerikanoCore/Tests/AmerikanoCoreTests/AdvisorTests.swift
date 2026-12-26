@@ -56,7 +56,8 @@ final class AdvisorTests: XCTestCase {
 
     func testHintsAlwaysLegalOverFullGames() throws {
         for (n, ruleSet) in RuleSets.all.enumerated() {
-            var config = RuleConfig(); config.ruleSetId = ruleSet.id
+            // Seven hands spread over each list keep every kind of contract in the test without playing them all.
+            var config = RuleConfig(); config.ruleSetId = ruleSet.id; config.handsToPlay = 7
             let players = (0..<4).map { PlayerState(id: $0, name: "B\($0)", isBot: true, botLevel: [.normal, .hard, .normal, .easy][$0]) }
             var s = GameState(players: players, config: config, seed: UInt64(100 + n))
             var steps = 0

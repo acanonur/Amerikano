@@ -4,7 +4,7 @@ import Foundation
 // the app maps `HintKind`, `MissingPiece` and `ContractItem` to localized copy.
 
 public enum HintKind: String, Codable, Sendable {
-    case drawDeck, drawDiscard, claim, openNow, layOff, discard, wait, cannotOpenYet, needCards, none
+    case drawDeck, drawDiscard, claim, openNow, newGroup, layOff, discard, wait, cannotOpenYet, needCards, none
 }
 
 public struct MissingPiece: Codable, Hashable, Sendable {
@@ -17,7 +17,7 @@ public struct MissingPiece: Codable, Hashable, Sendable {
 public struct Hint: Codable, Sendable {
     public var kind: HintKind
     public var cardIDs: [Int] = []            // cards involved in the advice
-    public var groups: [[Int]] = []           // suggested opening groups (kind == .openNow)
+    public var groups: [[Int]] = []           // suggested groups (kind == .openNow or .newGroup)
     public var meldID: Int? = nil             // lay-off target
     public var option: LayOffOption? = nil
     public var discardID: Int? = nil          // suggested discard (also set for .cannotOpenYet / .needCards)
@@ -94,6 +94,14 @@ public enum Advisor {
             h.discardID = safeDiscard(state, seat)
             return h
         }
+        let extra = newGroupsNow(state: state, seat: seat)
+        if let first = extra.first {
+            var h = Hint(kind: .newGroup)
+            h.groups = extra
+            h.cardIDs = extra.flatMap { $0 }
+            h.action = .newGroup(cards: first)
+            return h
+        }
         if state.canLayOff(seat: seat), let move = Bot.bestLayOff(pr, seat), legal(move, state, seat),
            case .layOff(let card, let meld, let option) = move {
             var h = Hint(kind: .layOff)
@@ -111,10 +119,10 @@ public enum Advisor {
         return legal(.discard(card: id), state, seat) ? id : state.players[seat].hand.first?.id
     }
 
-    /// A copy where the seat plays at the deterministic `.normal` level (no random choices).
+    /// A copy where the seat plays at the `.hard` level: good advice has no slips in it.
     private static func probe(_ state: GameState, _ seat: Int) -> GameState {
         var s = state
-        s.players[seat].botLevel = .normal
+        s.players[seat].botLevel = .hard
         return s
     }
 
@@ -134,6 +142,33 @@ public enum Advisor {
         guard let open = Bot.opening(state.players[seat].hand, pr), legal(open, state, seat),
               case .open(let groups, _) = open else { return nil }
         return groups
+    }
+
+    /// After opening: the further sets and runs this seat could lay down right now, best use of the cards first. Groups
+    /// without a joker are preferred; a joker is suggested only when nothing goes without one. Empty when there is none.
+    public static func newGroupsNow(state: GameState, seat: Int) -> [[Int]] {
+        guard state.players.indices.contains(seat), state.phase == .play, state.current == seat,
+              state.canLayNewGroup(seat: seat) else { return [] }
+        let p = state.players[seat]
+        let naturals = p.hand.filter { !$0.isJoker }
+        var groups = Solver.bestGroups(naturals: naturals, jokers: [], config: state.config)
+        if groups.isEmpty {
+            let jokers = p.hand.filter { $0.isJoker && !p.frozenJokers.contains($0.id) }
+            if !jokers.isEmpty {
+                groups = Solver.bestGroups(naturals: naturals, jokers: Array(jokers.prefix(1)), config: state.config)
+                    .filter { g in g.contains { $0.isJoker } }
+            }
+        }
+        return groups.map { $0.map { $0.id } }.filter { legal(.newGroup(cards: $0), state, seat) }
+    }
+
+    /// Whether the card that was just thrown is worth offering to this seat out of turn: it may be taken, and it would
+    /// bring the seat closer to opening (or complete a new group after opening). Offering every single card would stop
+    /// the game two times a round for a card nobody wants.
+    public static func claimWouldHelp(state: GameState, seat: Int) -> Bool {
+        guard state.players.indices.contains(seat), state.claimEligibleSeats().contains(seat), let top = state.discard.last else { return false }
+        let p = state.players[seat]
+        return Planner.helps(top, hand: p.hand, opened: p.opened, contract: state.contract, config: state.config)
     }
 
     public static func legalTargets(state: GameState, seat: Int, card: Int) -> [(meld: Int, options: [LayOffOption])] {

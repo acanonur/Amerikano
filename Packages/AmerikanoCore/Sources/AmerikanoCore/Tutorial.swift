@@ -3,7 +3,7 @@ import Foundation
 public enum Tutorial {
     /// Deterministic 4-player deal for the first-hand tutorial. The contract is "1 üçlü küt + 1 üçlü seri".
     ///
-    /// Seat 0 holds 7♠ 7♥ 7♣ + 5♦ 6♦ and a useless rest. With `.normal` bots (no random choices) the scripted
+    /// Seat 0 holds 7♠ 7♥ 7♣ + 5♦ 6♦ and a useless rest. With `.hard` bots (they never slip) the scripted
     /// path is: she draws from the deck and discards K♥ (turn 1), each bot draws from the deck and discards its
     /// junk card (Q♠, K♦, 4♦), and seat 3 discards 4♦. On her second turn 4♦ is the discard top, so the path is
     /// draw 4♦ → Otomatik Diz → open 7♠ 7♥ 7♣ + 4♦ 5♦ 6♦ → discard.
@@ -37,7 +37,7 @@ public enum Tutorial {
         deck.append(contentsOf: draws)
 
         var players = [PlayerState(id: 0, name: playerName, isBot: false)]
-        for i in 0..<3 { players.append(PlayerState(id: i + 1, name: names[i], isBot: true, botLevel: .normal)) }
+        for i in 0..<3 { players.append(PlayerState(id: i + 1, name: names[i], isBot: true, botLevel: .hard)) }
         var config = RuleConfig()
         config.ruleSetId = "kolay-set-16"
         return GameState.scripted(players: players, config: config,

@@ -74,8 +74,42 @@ public struct RuleConfig: Codable, Sendable, Equatable {
     public var doubleIfNobodyOpened = true
     public var doubleIfJokerFinish = true
     public var doubleIfGoOutFromHand = true
+    /// After opening the contract a player may lay down further sets and runs on later turns, jokers included
+    /// (the usual Amerikano rule: only the FIRST opening is limited to the contract).
+    public var newGroupsAfterOpening = true
+    /// How many hands a game has. Nil = every hand of the list; a smaller number picks hands spread evenly over
+    /// the list, always with the first and the last one (see `RuleSets.schedule`).
+    public var handsToPlay: Int? = nil
 
     public init() {}
+
+    /// Tolerant on purpose: a saved game or a room written by another version of the app may lack newer options
+    /// (or carry unknown ones). Whatever is missing gets its default.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = RuleConfig()
+        ruleSetId = try c.decodeIfPresent(String.self, forKey: .ruleSetId) ?? d.ruleSetId
+        handOrder = try c.decodeIfPresent(HandOrder.self, forKey: .handOrder) ?? d.handOrder
+        decks = try c.decodeIfPresent(Int.self, forKey: .decks) ?? d.decks
+        jokers = try c.decodeIfPresent(Int.self, forKey: .jokers) ?? d.jokers
+        cardsPerPlayer = try c.decodeIfPresent(Int.self, forKey: .cardsPerPlayer) ?? d.cardsPerPlayer
+        noOpenOnFirstRound = try c.decodeIfPresent(Bool.self, forKey: .noOpenOnFirstRound) ?? d.noOpenOnFirstRound
+        jokerInFirstMeld = try c.decodeIfPresent(Bool.self, forKey: .jokerInFirstMeld) ?? d.jokerInFirstMeld
+        jokerInGoOut = try c.decodeIfPresent(Bool.self, forKey: .jokerInGoOut) ?? d.jokerInGoOut
+        jokerInPairs = try c.decodeIfPresent(Bool.self, forKey: .jokerInPairs) ?? d.jokerInPairs
+        jokerSwap = try c.decodeIfPresent(Bool.self, forKey: .jokerSwap) ?? d.jokerSwap
+        jokerSwapWaitTurns = try c.decodeIfPresent(Int.self, forKey: .jokerSwapWaitTurns) ?? d.jokerSwapWaitTurns
+        layOffDelayTurns = try c.decodeIfPresent(Int.self, forKey: .layOffDelayTurns) ?? d.layOffDelayTurns
+        setAllowDuplicateSuit = try c.decodeIfPresent(Bool.self, forKey: .setAllowDuplicateSuit) ?? d.setAllowDuplicateSuit
+        outOfTurnPickLimit = try c.decodeIfPresent(Int.self, forKey: .outOfTurnPickLimit) ?? d.outOfTurnPickLimit
+        outOfTurnPickExtraCard = try c.decodeIfPresent(Bool.self, forKey: .outOfTurnPickExtraCard) ?? d.outOfTurnPickExtraCard
+        notOpenedPenalty = try c.decodeIfPresent(Int.self, forKey: .notOpenedPenalty) ?? d.notOpenedPenalty
+        doubleIfNobodyOpened = try c.decodeIfPresent(Bool.self, forKey: .doubleIfNobodyOpened) ?? d.doubleIfNobodyOpened
+        doubleIfJokerFinish = try c.decodeIfPresent(Bool.self, forKey: .doubleIfJokerFinish) ?? d.doubleIfJokerFinish
+        doubleIfGoOutFromHand = try c.decodeIfPresent(Bool.self, forKey: .doubleIfGoOutFromHand) ?? d.doubleIfGoOutFromHand
+        newGroupsAfterOpening = try c.decodeIfPresent(Bool.self, forKey: .newGroupsAfterOpening) ?? d.newGroupsAfterOpening
+        handsToPlay = try c.decodeIfPresent(Int.self, forKey: .handsToPlay)
+    }
 }
 
 public enum RuleSets {
@@ -131,4 +165,14 @@ public enum RuleSets {
 
     public static let all: [RuleSet] = [kolay16, klasik13, zor1, zor2]
     public static func find(_ id: String) -> RuleSet { all.first { $0.id == id } ?? kolay16 }
+
+    /// The hands of one game, in list order. A short game takes hands spread evenly over the whole list, so it still
+    /// starts easy, gets harder and ends with the final hand of the list.
+    public static func schedule(_ config: RuleConfig) -> [Contract] {
+        let hands = find(config.ruleSetId).hands
+        guard let wanted = config.handsToPlay, wanted >= 1, wanted < hands.count else { return hands }
+        guard wanted > 1 else { return [hands[0]] }
+        let last = hands.count - 1, gaps = wanted - 1
+        return (0..<wanted).map { hands[(2 * $0 * last + gaps) / (2 * gaps)] }   // rounds to the nearest hand
+    }
 }
