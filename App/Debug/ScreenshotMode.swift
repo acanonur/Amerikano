@@ -19,12 +19,13 @@ enum ScreenshotMode {
         case tutorial
         case lesson2 = "lesson-2", lesson3 = "lesson-3", lesson4Done = "lesson-4-done", lesson5 = "lesson-5"
         case lesson6 = "lesson-6", lesson6Done = "lesson-6-done", lesson7 = "lesson-7"
-        // The table (see DemoScenes): her first turn, in full swing, a question about a thrown card, the opening tray,
+        // The table (see DemoScenes): her first turn, in full swing, late in a hand, a question about a thrown card, the opening tray,
         // the tray while she fills it herself, the tray for a new group, the question before leaving, the end of a hand and
         // the end of a game.
         case firstTurn = "first-turn"
         case firstPlay = "first-play"
         case table
+        case late
         case question
         case opening
         case arrange
@@ -130,6 +131,7 @@ enum ScreenshotMode {
             try? s.apply(.drawDeck, by: 0)          // she has drawn: the "meld / discard" part of her turn
             return game(s)
         case .table, .newGroup, .leave, .help, .groups, .layOff: return game(scenes.table())
+        case .late: return game(scenes.late())
         case .question: return game(scenes.question())
         case .opening, .arrange, .flightOpen, .goal: return game(scenes.opening())
         case .scores:

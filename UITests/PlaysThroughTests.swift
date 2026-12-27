@@ -223,8 +223,8 @@ final class PlaysThroughTests: XCTestCase {
                     played.added += 1
                     return
                 }
-            } else if let line = seen.first(where: { $0.isButton && matches($0.words, "coach.pickTarget") && $0.frame.height < 120 }) {
-                tap(line)                                       // a small table shows one line; the groups open in a sheet
+            } else if let line = seen.first(where: { $0.isButton && matches($0.words, "coach.pickTarget") }) {
+                tap(line)                                       // a small table shows the groups in short; a tap opens the whole cards
                 pause(1)
             }
             pause(0.4)

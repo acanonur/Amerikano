@@ -12,6 +12,7 @@ struct DemoScenes {
     static let tableSeed: UInt64 = 11
     static let openingSeed: UInt64 = 10
     static let questionSeed: UInt64 = 6
+    static let lateSeed: UInt64 = 24
     static let handSeed: UInt64 = 3
     static let gameSeed: UInt64 = 2
 
@@ -74,6 +75,11 @@ struct DemoScenes {
             desk.sync(s)
             return desk.step(s) == .ask([0])
         }
+    }
+
+    /// Late in the first hand: everybody has opened and she is to draw. So many groups the table has to show in short.
+    func late(seed: UInt64 = lateSeed) -> GameState? {
+        play(seed) { s in s.current == 0 && s.phase == .draw && s.handIndex == 0 && s.players.allSatisfy(\.opened) && s.melds.count >= 9 }
     }
 
     /// A hand that has just ended.

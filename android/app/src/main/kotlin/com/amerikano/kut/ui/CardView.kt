@@ -175,7 +175,7 @@ private fun Badge(text: String, width: Dp, modifier: Modifier) {
 
 /** An empty place with a dashed line: here a card can come, or one is missing. */
 @Composable
-fun CardSlot(width: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = { Glyph(Glyph.HAND, width * 0.34f, Theme.onFelt) }) {
+fun CardSlot(width: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = { Glyph(Glyph.PLUS, width * 0.34f, Theme.onFelt) }) {
     Box(
         modifier.size(width, cardHeight(width)).drawWithCache {
             val stroke = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 6.dp.toPx())))

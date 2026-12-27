@@ -416,11 +416,11 @@ ELİNİZ (13 kart)
 ```
 
 **Everything fits, nothing scrolls away, nothing jumps.**
-1. The table is laid out for the worst case: 15 cards in her hand at 85 %, low plates, one line for the groups. If that does not
+1. The table is laid out for the worst case: 15 cards in her hand at 85 %, low plates, two lines of short groups. If that does not
    fit, the whole table is drawn smaller in steps of 4 %, down to 56 % (Pro Max 0.96, iPhone Air 0.92, iPhone 16e 0.84, SE 0.72).
 2. Buttons do not get smaller with it: `button = max(56, 48 / scale)`.
 3. Her cards and the plates keep one size during her whole turn; they are worked out for the draw, the moment that needs the most
-   room (hand 100 / 95 / 90 / 85 %, then low plates, then the groups in one line). Only the groups in between grow and shrink.
+   room (hand 100 / 95 / 90 / 85 %, then low plates, then the groups in short). Only the groups in between grow and shrink.
 4. All heights with text in them are multiplied with the size of the letters. Below 420 pt × letters the tools take two rows.
 5. The table is at most 720 pt wide.
 
@@ -430,8 +430,23 @@ move — never an emoji.
 
 **Groups on the table.** Sorted by owner (“Sizin gruplarınız” / “Ayşe’nin grupları”), each on a plate with its name in plain Turkish.
 While nobody has opened, the empty table shows what this hand asks for as pictures. What somebody else puts down is scrolled into
-sight; while she plays, nothing scrolls. When a card of hers is selected, every group that takes it gets a green border and a “+”.
-As one line: “Masada 4 grup var — görmek için dokunun”; it keeps the height of the table, so nothing below it moves.
+sight; while she plays, nothing scrolls. When a card of hers is selected, every group that takes it gets a gold border and a “+”.
+
+On a phone there is no room for whole cards while somebody draws (less than 170). Then **all groups are shown in short**
+(`MiniGroups`), because they are what she decides by: is this thrown card of any use to me?
+
+```
+┌──────────────────────────────────────────┐
+│ [3♥♠♦] [567♠] [K♠♦♣♥] [+ 3…9♦]         › │   a set names its number once, a run its suit
+│ [10JQ♥] [8★♣]  2 grup daha               │   the group with the “+” takes the card she has picked
+└──────────────────────────────────────────┘
+```
+
+White labels with the letters of the cards in their colours, 17 pt or as much larger as there is room (up to 30). They stand in the
+same order as the whole cards. A run of five or more says where it begins and where it ends. What does not fit is counted (“2 grup
+daha”), but never a group that takes her card. The whole strip is one button that opens all groups with whole cards. It keeps the
+height of the table, so nothing below it moves. Played by the computers, the first hand has up to nine groups in most rounds; eight
+fit on a phone of 360 × 800.
 
 **Coach banner.** The most important element. Gold when it is her turn, white when it is not. One sentence, at most two lines, and
 the three steps `Çek › Aç / İşle › At`. It says how far she is (“Açmak için 2 kart eksik”), what she could do, and what is not

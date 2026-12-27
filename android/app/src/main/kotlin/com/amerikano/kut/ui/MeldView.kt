@@ -50,6 +50,6 @@ fun MeldView(
         if (highlighted) Box(
             Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(36.dp).background(Theme.accent, CircleShape).border(2.dp, Theme.onAccent, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Glyph(Glyph.HAND, 22.dp, Theme.onAccent) }
+        ) { Glyph(Glyph.PLUS, 22.dp, Theme.onAccent) }
     }
 }

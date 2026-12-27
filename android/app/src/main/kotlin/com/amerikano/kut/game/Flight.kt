@@ -153,6 +153,7 @@ private fun FlyingCard(flight: Flight, board: FlightBoard, origin: () -> Offset)
     val progress = remember { Animatable(0f) }
     val width = 76.dp
     val widthPx = with(LocalDensity.current) { width.toPx() }
+    val shortGroup = with(LocalDensity.current) { 45.dp.toPx() }
     LaunchedEffect(Unit) {
         withFrameNanos { }                                   // after this the new places are known
         if (board.places[flight.from] != null && board.target(flight) != null) progress.animateTo(1f, tween(FlightBoard.duration, easing = FastOutSlowInEasing))
@@ -162,7 +163,7 @@ private fun FlyingCard(flight: Flight, board: FlightBoard, origin: () -> Offset)
     fun scale(spot: Spot, r: Rect) = when (spot) {
         is Spot.Seat -> 0.45f
         is Spot.OneCard, Spot.Deck, Spot.Discard -> (r.width / widthPx).coerceIn(0.5f, 1.8f)
-        else -> 0.85f
+        else -> if (r.height < shortGroup) 0.4f else 0.85f
     }
     Box(
         Modifier.size(width, cardHeight(width)).graphicsLayer {

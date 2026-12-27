@@ -23,7 +23,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The few signs the app needs, drawn by hand so they look the same on every phone. All in a square of 24. */
-enum class Glyph { LEFT, RIGHT, UP, DOWN, CHECK, CLOSE, MORE, PENCIL, TROPHY, STAR, HAND }
+enum class Glyph { LEFT, RIGHT, UP, DOWN, CHECK, CLOSE, MORE, PENCIL, TROPHY, STAR, PLUS }
 
 @Composable
 fun Glyph(glyph: Glyph, size: Dp, color: Color, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { draw(glyph, color) }
@@ -45,7 +45,7 @@ fun DrawScope.draw(glyph: Glyph, color: Color) {
         Glyph.CLOSE -> { line(5f, 5f, 19f, 19f); line(19f, 5f, 5f, 19f) }
         Glyph.MORE -> for (x in listOf(5f, 12f, 19f)) drawCircle(color, 2.3f * k, p(x, 12f))
         Glyph.PENCIL -> { line(4.5f, 19.5f, 5.6f, 14.9f, 15.6f, 4.9f, 19.1f, 8.4f, 9.1f, 18.4f, 4.5f, 19.5f); line(12.9f, 7.6f, 16.4f, 11.1f) }
-        Glyph.HAND -> { line(12f, 3f, 12f, 21f); line(3f, 12f, 21f, 12f) }
+        Glyph.PLUS -> { line(12f, 3f, 12f, 21f); line(3f, 12f, 21f, 12f) }
         Glyph.STAR -> drawPath(star(p(12f, 12.6f), 11.4f * k, 4.9f * k), color)
         Glyph.TROPHY -> {
             drawPath(Path().apply {

@@ -139,8 +139,8 @@ struct AppDialog<Buttons: View>: View {
             .frame(maxWidth: pt(480))
             .padding(Theme.M.gutter)
         }
-        .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, onDismiss)
+        .readFirst()
     }
 }
 
@@ -180,8 +180,8 @@ struct SheetPanel<Content: View, Footer: View>: View {
             .frame(maxWidth: pt(620))
             .padding(Theme.M.m)
         }
-        .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, onClose)
+        .readFirst()
     }
 }
 
@@ -193,12 +193,17 @@ extension SheetPanel where Footer == EmptyView {
 
 extension View {
     /// Lays a panel or a question over this view. VoiceOver then reads that, and not what lies behind it.
+    /// (The trait `isModal` is not the way: every part of the panel gets it, and its scrolling part then silences the title and the
+    /// buttons beside it.)
     func covered<Panel: View>(_ shown: Bool, @ViewBuilder by panel: () -> Panel) -> some View {
         accessibilityHidden(shown).overlay {
             ZStack { if shown { panel().transition(.opacity) } }
                 .animation(Theme.anim(0.2), value: shown)
         }
     }
+
+    /// VoiceOver goes on here as soon as this has come up over the rest of the screen.
+    func readFirst() -> some View { onAppear { UIAccessibility.post(notification: .screenChanged, argument: nil) } }
 
     /// Shows a question over this view while `isPresented` is true. Every button says itself what happens, closing included.
     func question<Buttons: View>(_ title: String, _ text: String? = nil, isPresented: Binding<Bool>,

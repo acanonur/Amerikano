@@ -323,7 +323,8 @@ class Scenes {
             val card = s.players[0].hand.first { c -> s.melds.any { it.options(c, s.config).size > 1 } }
             table("37-where", { touch(card); press(L10n.cardName(s.melds.first { it.options(card, s.config).size > 1 }.cards[0])) }) { s }
         },
-        // On a small phone there is only one line for the table while she draws. A tap on it shows all groups.
+        table("37-late") { demo.late() },
+        // On a small phone the table shows the groups in short while she draws. A tap on it shows the whole cards.
         table("37-groups", { L("table.summary", demo.table().melds.size).let { if (offers(it)) press(it) } }) { demo.table().copy(phase = Phase.draw) },
         table("37-sort", { press(L("hand.sort")) }) { demo.firstTurn() },
         table("38-exit", { press(L("game.exit")) }) { demo.firstTurn() },

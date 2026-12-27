@@ -172,7 +172,7 @@ private struct FlyingCard: View {
         switch spot {
         case .seat: return 0.45
         case .card, .deck, .discard: return min(1.8, max(0.5, r.width / width))
-        case .meld, .table, .hand: return 0.85
+        case .meld, .table, .hand: return r.height < pt(45) ? 0.4 : 0.85          // 0.4: to a group in short
         }
     }
 

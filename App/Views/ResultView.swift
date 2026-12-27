@@ -24,6 +24,7 @@ struct ResultView: View {
             panel
                 // On a small phone with large letters her own row could be out of sight.
                 .onAppear { DispatchQueue.main.async { page.scrollTo(rowID(mySeat)) } }
+                .readFirst()
         }
     }
 
@@ -40,7 +41,6 @@ struct ResultView: View {
             .padding(Theme.M.m)
             if iWon { Celebration() }
         }
-        .accessibilityAddTraits(.isModal)
     }
 
     private var content: some View {

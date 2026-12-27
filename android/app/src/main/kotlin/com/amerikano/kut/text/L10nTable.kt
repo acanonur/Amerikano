@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(724).apply {
+    val tr: Map<String, String> = HashMap<String, String>(726).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -296,6 +296,7 @@ internal object L10nTable {
         put("table.mine", "Sizin gruplarınız")
         put("table.ofPlayer", "%s grupları")
         put("table.summary", "Masada %d grup var — görmek için dokunun")
+        put("table.more", "%d grup daha")
         put("table.frontOrBack", "Nereye eklensin?")
         put("table.toFront", "Başa eklensin")
         put("table.toBack", "Sona eklensin")
@@ -369,7 +370,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(724).apply {
+    val en: Map<String, String> = HashMap<String, String>(726).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -661,6 +662,7 @@ internal object L10nTable {
         put("table.mine", "Your groups")
         put("table.ofPlayer", "%s’s groups")
         put("table.summary", "%d groups on the table — tap to see")
+        put("table.more", "%d more")
         put("table.frontOrBack", "Where should it go?")
         put("table.toFront", "At the front")
         put("table.toBack", "At the back")

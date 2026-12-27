@@ -44,8 +44,8 @@ private enum GameSheet {
 private struct TableMetrics {
     var handCardW: CGFloat
     var compactPlates: Bool
-    /// The table has no room for whole groups and becomes one line ("2 groups, tap to see").
-    var collapsedTable: Bool
+    /// The table has no room for whole groups and shows all of them in short (`MiniGroups`).
+    var smallTable: Bool
 }
 
 /// What can be done with this hand is worked out once per move, not on every redraw.
@@ -227,7 +227,7 @@ private struct GameScreen: View {
     // MARK: Fitting the table to the screen
 
     /// The stack of top bar, opponents, table, coach banner, piles, buttons and hand needs about 840 pt even after the
-    /// space cascade has squeezed everything (compact opponents, 85 % hand cards, a one-line table summary), and
+    /// space cascade has squeezed everything (compact opponents, 85 % hand cards, short groups on the table), and
     /// DESIGN.md §4.4 says the table must never scroll. Phones shorter than a Pro Max (most iPhones) do not have that
     /// much room, so the hand was cut off at the bottom.
     ///
@@ -244,13 +244,13 @@ private struct GameScreen: View {
         return 0.56
     }
 
-    /// The tallest stack the cascade can still squeeze: compact plates, 85 % hand cards, a collapsed table summary,
+    /// The tallest stack the cascade can still squeeze: compact plates, 85 % hand cards, two lines of short groups,
     /// the full-size piles stage and up to 15 cards in hand.
     private func worstCaseHeight(width w: CGFloat, button: CGFloat) -> CGFloat {
         let cw = max(240, min(w, maxTableWidth) - 2 * Theme.M.gutter)
         let hand = HandView.estimatedHeight(cards: 15, containerWidth: cw,
                                             cardW: (settings.cardScale.handWidth * 0.85).rounded())
-        let top = button + goalHeight + PlayerPlate.height(compact: true) + pt(64)      // … and the one-line table summary
+        let top = button + goalHeight + PlayerPlate.height(compact: true) + pt(64)      // … and two lines of short groups
         let toolbar = HandToolbar.height(twoRows: isNarrow(w), button: button)
         let gaps: CGFloat = 6 * Theme.M.s + Theme.M.s      // seven sections, plus the bottom padding
         return top + bannerHeight + pilesStageHeight + toolbar + hand + gaps
@@ -302,7 +302,7 @@ private struct GameScreen: View {
                     .frame(maxHeight: .infinity)
             } else {
                 plates(s, compact: m.compactPlates)
-                tableSection(s, collapsed: m.collapsedTable, targetIDs: targetIDs, hasTargets: !targets.isEmpty,
+                tableSection(s, small: m.smallTable, targetIDs: targetIDs, hasTargets: !targets.isEmpty,
                              width: handWidth, flying: toTable)
                     .spot(.table)
                 CoachBanner(text: coach.text, myTurn: myTurn, tone: coach.tone, step: stepIndex(s, myTurn: myTurn, targets: !targets.isEmpty),
@@ -416,12 +416,12 @@ private struct GameScreen: View {
             return size.height - Theme.M.s - 6 * Theme.M.s - fixed
         }
         // With groups on the table the panel needs room for one whole row of cards (header, owner line, 64 pt cards,
-        // caption). Below that the one-line summary ("4 groups on the table, tap to see") is better than half-cut cards.
+        // caption). Below that all groups in short are better than half-cut cards.
         let need: CGFloat = pt(s.melds.isEmpty ? 90 : 170)
         let factor = [1, 0.95, 0.9].first { remaining($0, compact: false, stage: pilesStageHeight) >= need } ?? 0.85
         let compact = remaining(factor, compact: false, stage: pilesStageHeight) < need
         return TableMetrics(handCardW: (base * factor).rounded(), compactPlates: compact,
-                            collapsedTable: remaining(factor, compact: compact, stage: stageH) < need)
+                            smallTable: remaining(factor, compact: compact, stage: stageH) < need)
     }
 
     // MARK: Top bar
@@ -474,34 +474,31 @@ private struct GameScreen: View {
     // MARK: Table
 
     @ViewBuilder
-    private func tableSection(_ s: GameState, collapsed: Bool, targetIDs: Set<Int>, hasTargets: Bool,
+    private func tableSection(_ s: GameState, small: Bool, targetIDs: Set<Int>, hasTargets: Bool,
                               width: CGFloat, flying: Set<Int>) -> some View {
-        if collapsed {
-            if s.melds.isEmpty {
-                Text(L("table.empty")).font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
-                    .lineLimit(2).minimumScaleFactor(0.75)
-                    .padding(.horizontal, Theme.M.m)
-                    .frame(maxWidth: .infinity, minHeight: pt(44), maxHeight: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
-            } else {
-                // One line, but it keeps all of the free height: nothing below may move when the table opens up again.
-                Button { sheet = .table } label: {
-                    HStack {
-                        Text(hasTargets ? L("coach.pickTarget") : L("table.summary", s.melds.count))
-                            .font(Theme.bodyStrong).lineLimit(2).multilineTextAlignment(.leading)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: pt(22), weight: .bold))
-                    }
-                    .foregroundStyle(Theme.onFelt)
-                    .padding(.horizontal, Theme.M.m)
-                    .frame(maxWidth: .infinity, minHeight: pt(56), maxHeight: .infinity)
-                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous)
-                        .strokeBorder(hasTargets ? Theme.accent : Color.clear, lineWidth: 5))
-                    .contentShape(Rectangle())
+        if small && s.melds.isEmpty {
+            Text(L("table.empty")).font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
+                .lineLimit(2).minimumScaleFactor(0.75)
+                .padding(.horizontal, Theme.M.m)
+                .frame(maxWidth: .infinity, minHeight: pt(44), maxHeight: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
+        } else if small {
+            // Every group is always in sight; a tap shows them large. It takes all of the free height: nothing below may move
+            // when there is room for whole groups again.
+            Button { sheet = .table } label: {
+                HStack(spacing: pt(4)) {
+                    MiniGroups(melds: s.players.flatMap { p in s.melds.filter { $0.owner == p.id } }, targetIDs: targetIDs, flyingIDs: flying)
+                    Image(systemName: "chevron.right").font(.system(size: pt(20), weight: .bold)).foregroundStyle(Theme.onFelt)
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, pt(8)).padding(.vertical, pt(4))
+                .frame(maxWidth: .infinity, minHeight: pt(56), maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
+                .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous)
+                    .strokeBorder(hasTargets ? Theme.accent : Color.clear, lineWidth: pt(3)))
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(hasTargets ? L("coach.pickTarget") : L("table.summary", s.melds.count))
         } else {
             Group {
                 if s.melds.isEmpty {
@@ -780,7 +777,7 @@ private struct GameScreen: View {
         }
     }
 
-    /// All groups, for the moments in which the table has only room for one line about them.
+    /// All groups with whole cards, for the moments in which the table only has room for them in short.
     private func tablePanel(_ s: GameState) -> some View {
         let card = s.players[mySeat].hand.first { $0.id == selectedID }
         let playing = s.current == mySeat && s.phase == .play
