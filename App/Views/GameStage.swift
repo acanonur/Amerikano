@@ -93,6 +93,42 @@ struct PileTile: View {
     }
 }
 
+/// While she plays, the piles are small: they stay in sight, and the groups on the table get the room. The slot is as high as
+/// the buttons that replace it when she picks a card, so nothing moves.
+struct PileStrip: View {
+    let deckCount: Int
+    let top: Card?
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: Theme.M.s) {
+            half(deckCount > 0 ? .hidden : nil, title: L("game.deck"), detail: L("game.drawDeckCount", deckCount), spot: .deck)
+            half(top, title: top == nil ? L("game.pileEmpty") : L("game.pile"), detail: detail, spot: .discard)
+        }
+    }
+
+    private func half(_ card: Card?, title: String, detail: String, spot: TableSpot) -> some View {
+        HStack(spacing: pt(10)) {
+            Group {
+                if let card { CardView(card, width: pt(42), faceDown: card.isHidden) } else { CardSlotView(width: pt(42), caption: nil) }
+            }
+            .spot(spot)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Theme.label)
+                Text(detail).font(Theme.small)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Theme.onFelt)
+        .padding(.horizontal, pt(10))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.feltDeep))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([card.flatMap { $0.isHidden ? nil : L10n.cardName($0) }, title, detail].compactMap { $0 }.joined(separator: ". "))
+    }
+}
+
 /// "Do you want this card?": two buttons of the same size in the place of the deck. No clock when she plays against
 /// the computer.
 struct ClaimQuestion: View {

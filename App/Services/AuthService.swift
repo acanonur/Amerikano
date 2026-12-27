@@ -15,7 +15,7 @@ struct AppUser: Codable, Equatable, Identifiable {
     var provider: AuthProvider
     var id: String { uid }
     var isGuest: Bool { provider == .guest }
-    var initial: String { String(name.prefix(1)).uppercased() }
+    var initial: String { String(name.prefix(1)).uppercased(with: L10n.locale) }
 }
 
 @MainActor
@@ -97,7 +97,7 @@ final class AuthService: ObservableObject {
         guard Backend.isConfigured else { errorMessage = Self.notConfigured; return }
         switch result {
         case .failure(let error):
-            if (error as? ASAuthorizationError)?.code != .canceled { errorMessage = error.localizedDescription }
+            if (error as? ASAuthorizationError)?.code != .canceled { errorMessage = L("error.signIn") }
         case .success(let auth):
             guard let cred = auth.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = cred.identityToken, let token = String(data: tokenData, encoding: .utf8),
@@ -115,7 +115,7 @@ final class AuthService: ObservableObject {
                         try? await change.commitChanges()
                         apply(Auth.auth().currentUser)
                     }
-                } catch { errorMessage = error.localizedDescription }
+                } catch { errorMessage = L("error.signIn") }
             }
         }
     }
@@ -137,7 +137,7 @@ final class AuthService: ObservableObject {
                 let cred = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: result.user.accessToken.tokenString)
                 _ = try await Auth.auth().signIn(with: cred)
             } catch {
-                if (error as NSError).code != GIDSignInError.canceled.rawValue { errorMessage = error.localizedDescription }
+                if (error as NSError).code != GIDSignInError.canceled.rawValue { errorMessage = L("error.signIn") }
             }
         }
     }
@@ -161,7 +161,7 @@ final class AuthService: ObservableObject {
         guard Backend.isConfigured else { deletionError = Self.notConfigured; return }
         switch result {
         case .failure(let error):
-            if (error as? ASAuthorizationError)?.code != .canceled { deletionError = error.localizedDescription }
+            if (error as? ASAuthorizationError)?.code != .canceled { deletionError = L("error.delete") }
         case .success(let authorization):
             guard let cred = authorization.credential as? ASAuthorizationAppleIDCredential,
                   let tokenData = cred.identityToken, let token = String(data: tokenData, encoding: .utf8),
@@ -190,7 +190,7 @@ final class AuthService: ObservableObject {
                 await runDeletion(reauthenticateWith: credential, appleAuthorizationCode: nil, disconnectGoogle: true)
             } catch {
                 deleting = false
-                if (error as NSError).code != GIDSignInError.canceled.rawValue { deletionError = error.localizedDescription }
+                if (error as NSError).code != GIDSignInError.canceled.rawValue { deletionError = L("error.delete") }
             }
         }
     }
@@ -215,7 +215,7 @@ final class AuthService: ObservableObject {
             eraseLocalData(uid: uid)
             user = nil
         } catch {
-            deletionError = error.localizedDescription
+            deletionError = L("error.delete")
         }
     }
 

@@ -22,24 +22,17 @@ struct ResultView: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
-            ViewThatFits(in: .vertical) {
-                panel { content }
-                panel { ScrollView { content } }
+            VStack(spacing: Theme.M.l) {
+                HuggingScroll { content }
+                buttons
             }
-            .frame(maxWidth: pt(560))
             .padding(Theme.M.l)
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.surface))
+            .frame(maxWidth: pt(560))
+            .padding(Theme.M.m)
             if iWon { Celebration() }
         }
         .accessibilityAddTraits(.isModal)
-    }
-
-    private func panel<C: View>(@ViewBuilder _ inner: () -> C) -> some View {
-        VStack(spacing: Theme.M.l) {
-            inner()
-            buttons
-        }
-        .padding(Theme.M.l)
-        .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.surface))
     }
 
     private var content: some View {
@@ -62,12 +55,13 @@ struct ResultView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: pt(6)) {
-                columns(L("result.thisHand"), L("score.total"))
+                columns([L("result.thisHand"), L("score.total")])
                 ForEach(state.standings) { p in
-                    row(p, first: L("result.plus", points(p, r)), second: "\(p.totalScore)",
-                        note: p.id != r.winnerSeat && !p.opened && state.config.notOpenedPenalty > 0
-                            ? L("result.notOpened", state.config.notOpenedPenalty) : nil,
-                        leader: p.id == state.standings.first?.id)
+                    let leads = p.id == state.standings.first?.id
+                    let penalty = p.id != r.winnerSeat && !p.opened && state.config.notOpenedPenalty > 0
+                    row(p, numbers: [L("result.plus", points(p, r)), "\(p.totalScore)"],
+                        note: penalty ? L("result.notOpened", state.config.notOpenedPenalty) : (leads ? L("result.leads") : nil),
+                        warning: penalty, leader: leads)
                 }
             }
             if let next = nextContract {
@@ -118,9 +112,9 @@ struct ResultView: View {
         }
         Text(L("result.lowestWins")).font(Theme.body).foregroundStyle(Theme.inkSoft)
         VStack(spacing: pt(6)) {
-            columns(L("result.handsWon"), L("score.total"))
+            columns([L("score.total")])
             ForEach(Array(ranking.enumerated()), id: \.element.id) { i, p in
-                row(p, first: "\(p.handsWon)", second: "\(p.totalScore)", note: nil, leader: i == 0, place: i + 1)
+                row(p, numbers: ["\(p.totalScore)"], note: L("result.handsWon", p.handsWon), leader: i == 0, place: i + 1)
             }
         }
     }
@@ -144,42 +138,47 @@ struct ResultView: View {
         }
     }
 
-    private static let numberWidth: CGFloat = 76
+    private var numberWidth: CGFloat { pt(64) }
 
-    private func columns(_ first: String, _ second: String) -> some View {
+    private func columns(_ titles: [String]) -> some View {
         HStack(spacing: Theme.M.s) {
             Spacer(minLength: 0)
-            Text(first).frame(width: pt(Self.numberWidth), alignment: .trailing)
-            Text(second).frame(width: pt(Self.numberWidth), alignment: .trailing)
+            ForEach(titles, id: \.self) { t in
+                Text(t).multilineTextAlignment(.trailing).frame(width: numberWidth, alignment: .trailing)
+            }
         }
         .font(Theme.label).foregroundStyle(Theme.inkSoft)
-        .lineLimit(1).minimumScaleFactor(0.7)
-        .padding(.horizontal, Theme.M.m)
+        .lineLimit(2).minimumScaleFactor(0.8)
+        .padding(.horizontal, Theme.M.s)
         .accessibilityHidden(true)
     }
 
-    private func row(_ p: PlayerState, first: String, second: String, note: String?, leader: Bool, place: Int? = nil) -> some View {
+    /// One player: place, badge, name with a short note, and the points. The last number is the one that counts.
+    private func row(_ p: PlayerState, numbers: [String], note: String?, warning: Bool = false, leader: Bool, place: Int? = nil) -> some View {
         HStack(spacing: Theme.M.s) {
-            if let place { Text("\(place).").font(Theme.number).frame(width: pt(30), alignment: .leading) }
+            if let place { Text("\(place).").font(Theme.number).frame(width: pt(26), alignment: .leading) }
             Avatar(player: p, size: pt(34))
             VStack(alignment: .leading, spacing: 0) {
-                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).lineLimit(1).minimumScaleFactor(0.75)
-                if let note { Text(note).font(Theme.small).foregroundStyle(leader ? Theme.onAccent : Theme.warning).lineLimit(1).minimumScaleFactor(0.75) }
-                else if leader && !over { Text(L("result.leads")).font(Theme.small).lineLimit(1) }
+                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong)
+                if let note { Text(note).font(Theme.small).foregroundStyle(leader ? Theme.onAccent : (warning ? Theme.warning : Theme.inkSoft)) }
             }
+            .lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 0)
-            Text(first).font(Theme.number).frame(width: pt(Self.numberWidth), alignment: .trailing)
-            Text(second).font(Theme.number.weight(.bold)).frame(width: pt(Self.numberWidth), alignment: .trailing)
+            ForEach(Array(numbers.enumerated()), id: \.offset) { i, n in
+                Text(n).font(i == numbers.count - 1 ? Theme.number.weight(.bold) : Theme.number)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(width: numberWidth, alignment: .trailing)
+            }
         }
         .foregroundStyle(leader ? Theme.onAccent : Theme.ink)
-        .padding(.horizontal, Theme.M.m)
+        .padding(.horizontal, Theme.M.s)
         .frame(minHeight: pt(56))
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
             .fill(leader ? Theme.accent : Theme.canvas))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([place.map { "\($0)." }, ScoreText.name(p, mySeat: mySeat), note,
-                             (over ? L("result.handsWon") : L("result.thisHand")) + " " + first,
-                             L("score.total") + " " + second].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel(([place.map { "\($0)." }, ScoreText.name(p, mySeat: mySeat), note].compactMap { $0 }
+                             + (over ? [L("score.total") + " " + numbers[0]]
+                                     : [L("result.thisHand") + " " + numbers[0], L("score.total") + " " + numbers[1]])).joined(separator: ", "))
     }
 
     // MARK: Buttons (no auto-advance, ever)
@@ -208,6 +207,31 @@ struct ResultView: View {
                 Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle())
             }
         }
+    }
+}
+
+/// As high as its content; it scrolls only when the screen is too low for that.
+struct HuggingScroll<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var height: CGFloat?
+
+    var body: some View {
+        ScrollView {
+            content().background(GeometryReader { g in
+                Color.clear
+                    .onAppear { height = g.size.height }
+                    .onChange(of: g.size.height) { height = $0 }
+            })
+        }
+        .stillWhenItFits()
+        .frame(maxHeight: height)
+    }
+}
+
+private extension View {
+    /// Nothing to scroll, nothing to drag.
+    @ViewBuilder func stillWhenItFits() -> some View {
+        if #available(iOS 16.4, *) { scrollBounceBehavior(.basedOnSize) } else { self }
     }
 }
 

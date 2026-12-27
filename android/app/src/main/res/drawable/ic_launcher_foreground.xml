@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three cards and a tulip: the same drawing as the iPhone icon (docs/DESIGN.md 2.2). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.082" android:scaleY="0.082" android:translateX="12.016" android:translateY="9.310">
+            <group android:pivotX="512" android:pivotY="820" android:rotation="-20">
+                <path android:fillColor="#8E2436" android:pathData="M398,306H626A40,40 0 0 1 666,346V714A40,40 0 0 1 626,754H398A40,40 0 0 1 358,714V346A40,40 0 0 1 398,306Z" android:strokeWidth="12" android:strokeColor="#FFF6E7" />
+            </group>
+            <group android:pivotX="512" android:pivotY="820" android:rotation="20">
+                <path android:fillColor="#8E2436" android:pathData="M398,306H626A40,40 0 0 1 666,346V714A40,40 0 0 1 626,754H398A40,40 0 0 1 358,714V346A40,40 0 0 1 398,306Z" android:strokeWidth="12" android:strokeColor="#FFF6E7" />
+            </group>
+            <path android:fillColor="#FFF6E7" android:pathData="M398,306H626A40,40 0 0 1 666,346V714A40,40 0 0 1 626,754H398A40,40 0 0 1 358,714V346A40,40 0 0 1 398,306Z" android:strokeWidth="12" android:strokeColor="#8E2436" />
+            <path android:pathData="M512,628V700" android:strokeWidth="16" android:strokeColor="#2E6B4B" android:strokeLineCap="round" />
+            <path android:fillColor="#2E6B4B" android:pathData="M508,698Q428,660 508,654Q470,674 508,698Z" />
+            <path android:fillColor="#2E6B4B" android:pathData="M516,698Q596,660 516,654Q554,674 516,698Z" />
+            <path android:fillColor="#B31E32" android:pathData="M512,628C444,600 410,510 424,428Q420,402 436,376Q456,428 474,450Q486,380 512,352Q538,380 550,450Q568,428 588,376Q604,402 600,428C614,510 580,600 512,628Z" />
+    </group>
+</vector>

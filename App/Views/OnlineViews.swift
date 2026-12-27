@@ -117,7 +117,7 @@ struct OnlineMenuView: View {
         busy = true
         Task {
             defer { busy = false }
-            do { try await work() } catch { self.error = error.localizedDescription }
+            do { try await work() } catch { self.error = Backend.explain(error) }
         }
     }
 
@@ -315,7 +315,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
                 retryStartAfter = Date().addingTimeInterval(5)
                 // The automatic start of a random table retries quietly, but not for ever: after a few failures the
                 // host is told (otherwise everybody would stare at "starting…" without knowing why).
-                if manual || startFailures >= 3 { errorText = error.localizedDescription }
+                if manual || startFailures >= 3 { errorText = Backend.explain(error) }
             }
         }
     }

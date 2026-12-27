@@ -39,7 +39,12 @@ extension GameState {
         guard deck.isEmpty, discard.count > 1, reshuffles < 2 else { return }
         reshuffles += 1
         let top = discard.removeLast()
-        deck = discard.shuffled()
+        if let seed {      // a game with a seed stays reproducible to the end
+            var rng = SeededRNG(seed: seed ^ (UInt64(handIndex) &* 0xD1B5_4A32_D192_ED03) ^ UInt64(reshuffles))
+            deck = discard.shuffled(using: &rng)
+        } else {
+            deck = discard.shuffled()
+        }
         discard = [top]
     }
 

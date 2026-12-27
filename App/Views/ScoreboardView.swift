@@ -27,7 +27,7 @@ struct ScoreboardView: View {
     @State private var detail: Int?
 
     private var handsPlayed: Int { state.players.first?.handScores.count ?? 0 }
-    private let firstColumn: CGFloat = 76
+    private var firstColumn: CGFloat { pt(76) }
 
     var body: some View {
         ZStack {

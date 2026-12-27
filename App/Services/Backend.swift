@@ -21,4 +21,9 @@ enum Backend {
         let types = Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
         return types.contains { ($0["CFBundleURLSchemes"] as? [String])?.contains(scheme) == true }
     }
+
+    /// What went wrong at an online table, in words that help. Technical messages are never shown.
+    static func explain(_ error: Error) -> String {
+        (error as? RoomError)?.errorDescription ?? L("error.network")
+    }
 }

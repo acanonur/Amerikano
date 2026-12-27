@@ -22,3 +22,14 @@ build/
 *.xcarchive
 *.ipa
 node_modules/
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/local.properties
+android/app/google-services.json
+android/keystore.properties
+*.jks
+*.keystore

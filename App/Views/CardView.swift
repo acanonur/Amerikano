@@ -1,7 +1,7 @@
 import SwiftUI
 import AmerikanoCore
 
-/// Kart yüzü. Büyük sol-üst köşe göstergesi, dört renkli deste, "tepside" şeridi, "yeni" rozeti,
+/// Kart yüzü. Büyük sol-üst köşe göstergesi, dört renkli deste, tepsi işareti, "yeni" rozeti,
 /// yasal hedef çerçevesi. Kartlar hiçbir zaman soluklaştırılmaz (DESIGN.md §3.5, §6.5).
 struct CardView: View {
     let card: Card
@@ -84,7 +84,7 @@ struct CardView: View {
         .animation(Theme.anim(0.15), value: selected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hidden ? L("a11y.faceDown") : L10n.cardName(card))
-        .accessibilityValue(selected ? L("a11y.selected") : "")
+        .accessibilityValue(selected ? L("a11y.selected") : (inTray ? L("hand.inTray") : ""))
         .accessibilityHint(hidden ? "" : L("a11y.cardHint"))
     }
 
@@ -152,13 +152,13 @@ struct CardView: View {
         }
     }
 
+    /// On the tray: a gold band with a tick at the left edge, where the next card does not cover it.
     private var ribbon: some View {
-        Text(L("hand.inTray"))
-            .font(.system(size: max(pt(16), width * 0.17), weight: .heavy, design: .rounded))
+        Image(systemName: "checkmark")
+            .font(.system(size: width * 0.17, weight: .heavy))
             .foregroundStyle(Theme.onAccent)
-            .lineLimit(1).minimumScaleFactor(0.8)
-            .padding(.horizontal, width * 0.06)
-            .frame(width: width, height: max(pt(24), width * 0.26), alignment: .leading)
+            .padding(.leading, width * 0.09)
+            .frame(width: width, height: width * 0.27, alignment: .leading)
             .background(Theme.accent)
             .offset(y: height * 0.42)
     }

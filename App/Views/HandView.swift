@@ -26,11 +26,12 @@ struct HandLayout {
     static var liftRoom: CGFloat { pt(24) }
     static var captionBand: CGFloat { pt(30) }
 
-    /// One free-standing hand: balanced rows, top row first.
-    static func plain(ids: [Int], width W: CGFloat, cardW: CGFloat) -> HandLayout {
+    /// One free-standing hand: balanced rows, top row first. `room`: the most cards she holds during this turn. The rows are
+    /// made for that many, so the drawn card takes a free place and no other card moves.
+    static func plain(ids: [Int], room: Int = 0, width W: CGFloat, cardW: CGFloat) -> HandLayout {
         let cardH = CardView.height(forWidth: cardW)
         var out = HandLayout(cardW: cardW, cardH: cardH)
-        let n = ids.count
+        let n = max(ids.count, room)
         guard n > 0 else { out.size = CGSize(width: W, height: cardH + liftRoom); return out }
         let minStep = max(pt(34), 0.36 * cardW)
         let maxPerRow = max(1, Int(floor((W - cardW) / minStep)) + 1)
@@ -278,6 +279,8 @@ final class HandArrangeState: ObservableObject {
 struct HandView: View {
     let hand: [Card]
     @ObservedObject var arrange: HandArrangeState
+    /// The most cards she holds during this turn (see `HandLayout.plain`).
+    let room: Int
     let containerWidth: CGFloat
     let cardW: CGFloat
     var selectedID: Int?
@@ -299,7 +302,7 @@ struct HandView: View {
 
     // MARK: Metrics shared with GameView
 
-    static func layout(hand: [Card], arrange: HandArrangeState, containerWidth: CGFloat, cardW: CGFloat) -> HandLayout {
+    static func layout(hand: [Card], room: Int, arrange: HandArrangeState, containerWidth: CGFloat, cardW: CGFloat) -> HandLayout {
         let inner = containerWidth - 2 * railPad
         let cards = arrange.ordered(hand)
         if let groups = arrange.displayGroups(hand) {
@@ -309,11 +312,13 @@ struct HandView: View {
             }
             return HandLayout.grouped(groups: specs, width: inner, cardW: cardW)
         }
-        return HandLayout.plain(ids: cards.map { $0.id }, width: inner, cardW: cardW)
+        return HandLayout.plain(ids: cards.map { $0.id }, room: room, width: inner, cardW: cardW)
     }
 
-    static func totalHeight(hand: [Card], arrange: HandArrangeState, containerWidth: CGFloat, cardW: CGFloat) -> CGFloat {
-        layout(hand: hand, arrange: arrange, containerWidth: containerWidth, cardW: cardW).size.height
+    /// Height of the hand once it holds `room` cards, whether they are arranged in groups or not.
+    static func totalHeight(hand: [Card], room: Int, arrange: HandArrangeState, containerWidth: CGFloat, cardW: CGFloat) -> CGFloat {
+        let later = (0..<max(0, room - hand.count)).map { Card(id: -10 - $0, suit: .spades, rank: 2) }
+        return layout(hand: hand + later, room: room, arrange: arrange, containerWidth: containerWidth, cardW: cardW).size.height
             + headerHeight + 2 * railPad
     }
 
@@ -338,7 +343,7 @@ struct HandView: View {
     var body: some View {
         let cards = arrange.ordered(hand)
         let ids = cards.map { $0.id }
-        let base = Self.layout(hand: hand, arrange: arrange, containerWidth: containerWidth, cardW: cardW)
+        let base = Self.layout(hand: hand, room: room, arrange: arrange, containerWidth: containerWidth, cardW: cardW)
         let display = displayLayout(ids: ids, base: base)
         VStack(alignment: .leading, spacing: pt(4)) {
             Text(L("hand.title", hand.count))
@@ -390,7 +395,7 @@ struct HandView: View {
         guard let d = dragID, let h = hover, !arrange.isArranged, ids.contains(d) else { return base }
         var order = ids.filter { $0 != d }
         order.insert(d, at: max(0, min(h, order.count)))
-        return HandLayout.plain(ids: order, width: containerWidth - 2 * Self.railPad, cardW: cardW)
+        return HandLayout.plain(ids: order, room: room, width: containerWidth - 2 * Self.railPad, cardW: cardW)
     }
 
     private func insertionBar(at f: CGRect) -> some View {
@@ -446,7 +451,7 @@ struct HandView: View {
                 if dragID == nil {
                     guard dist >= 12 else { return }
                     let ids = arrange.ordered(hand).map { $0.id }
-                    let base = Self.layout(hand: hand, arrange: arrange, containerWidth: containerWidth, cardW: cardW)
+                    let base = Self.layout(hand: hand, room: room, arrange: arrange, containerWidth: containerWidth, cardW: cardW)
                     guard let f = base.frames[id], ids.contains(id) else { return }
                     dragID = id
                     dragStart = v.startLocation
@@ -475,7 +480,7 @@ struct HandView: View {
     /// Nearest gap wins, so there is no "missed" drop; far outside the rail the card springs home.
     private func nearestSlot(to p: CGPoint, dragged: Int) -> Int? {
         let ids = arrange.ordered(hand).map { $0.id }
-        let base = Self.layout(hand: hand, arrange: arrange, containerWidth: containerWidth, cardW: cardW)
+        let base = Self.layout(hand: hand, room: room, arrange: arrange, containerWidth: containerWidth, cardW: cardW)
         let area = CGRect(x: 0, y: 0, width: containerWidth - 2 * Self.railPad, height: base.size.height)
         guard area.insetBy(dx: -60, dy: -60).contains(p) else { return nil }
         var best: (Int, CGFloat)?
@@ -544,19 +549,23 @@ struct HandToolbar: View {
     }
 
     @ViewBuilder private var first: some View {
-        if hasSelection { item("arrow.left", L("hand.moveLeft"), onLeft) }
-        else { item("arrow.up.arrow.down", L("hand.sort") + " ⌄", onSort) }
+        if hasSelection { item(L("hand.moveLeft"), onLeft) } else { item(L("hand.sort"), menu: true, onSort) }
     }
     @ViewBuilder private var second: some View {
-        if hasSelection { item("arrow.right", L("hand.moveRight"), onRight) }
-        else { item("square.grid.3x1.below.line.grid.1x2", L("hand.autoArrange"), onAuto) }
+        if hasSelection { item(L("hand.moveRight"), onRight) } else { item(L("hand.autoArrange"), onAuto) }
     }
-    private var third: some View { item("arrow.uturn.backward", L("common.undo"), onUndo) }
-    private var fourth: some View { item("lightbulb", L("hand.hint"), onHint) }
+    private var third: some View { item(L("common.undo"), onUndo) }
+    private var fourth: some View { item(L("hand.hint"), onHint) }
 
-    private func item(_ icon: String, _ text: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(text) }
-            .buttonStyle(ToolbarButtonStyle(wide: wide))
-            .accessibilityLabel(text)
+    /// `menu`: opens a choice, shown by a small arrow.
+    private func item(_ text: String, menu: Bool = false, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: pt(5)) {
+                Text(text)
+                if menu { Image(systemName: "chevron.down").font(.system(size: pt(14), weight: .bold)) }
+            }
+        }
+        .buttonStyle(ToolbarButtonStyle(wide: wide))
+        .accessibilityLabel(text)
     }
 }

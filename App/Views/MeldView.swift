@@ -56,17 +56,17 @@ struct MeldView: View {
         .background(RoundedRectangle(cornerRadius: pt(16), style: .continuous).fill(Theme.feltDeep))
         .overlay {
             if highlighted {
-                RoundedRectangle(cornerRadius: pt(16), style: .continuous).strokeBorder(Theme.success, lineWidth: 4)
+                RoundedRectangle(cornerRadius: pt(16), style: .continuous).strokeBorder(Theme.accent, lineWidth: 5)
             }
         }
         .overlay(alignment: .topTrailing) {
             if highlighted {
                 Text("+")
                     .font(.system(size: pt(28), weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
                     .frame(width: pt(36), height: pt(36))
-                    .background(Circle().fill(Theme.success))
-                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                    .background(Circle().fill(Theme.accent))
+                    .overlay(Circle().strokeBorder(Theme.onAccent, lineWidth: 2))
                     .offset(x: 6, y: -6)
             }
         }

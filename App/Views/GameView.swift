@@ -54,6 +54,7 @@ private enum GameSheet: Identifiable {
 private struct TableMetrics {
     var handCardW: CGFloat
     var compactPlates: Bool
+    /// The table has no room for whole groups and becomes one line ("2 groups, tap to see").
     var collapsedTable: Bool
 }
 
@@ -66,24 +67,28 @@ private final class Insight {
     private(set) var newGroups: [[Int]] = []
     /// Cards still missing to open (or to finish, in a hand that is played out in one go).
     private(set) var missing = 0
-    /// Some card fits a group on the table.
-    private(set) var fits = false
+    /// A card that fits a group on the table; a joker only when nothing else does.
+    private(set) var fitting: Int?
 
     func update(_ s: GameState, seat: Int, playing: Bool) {
         let me = s.players[seat]
         let now = [s.handIndex, s.eventSeq, s.current, playing ? 1 : 0] + me.hand.map { $0.id }
         guard now != key else { return }
         key = now
-        opening = nil; newGroups = []; missing = 0; fits = false
+        opening = nil; newGroups = []; missing = 0; fitting = nil
         guard playing else { return }
         if me.opened {
             newGroups = Advisor.newGroupsNow(state: s, seat: seat)
-            fits = me.hand.contains { !Advisor.legalTargets(state: s, seat: seat, card: $0.id).isEmpty }
+            let fits = me.hand.filter { !Advisor.legalTargets(state: s, seat: seat, card: $0.id).isEmpty }
+            fitting = (fits.first { !$0.isJoker } ?? fits.first)?.id
         } else {
             opening = Advisor.canOpenNow(state: s, seat: seat)
             if opening == nil { missing = Planner.missing(me.hand, contract: s.contract, config: s.config) }
         }
     }
+
+    /// Something can go to the table right now.
+    var canMeld: Bool { opening != nil || !newGroups.isEmpty || fitting != nil }
 }
 
 // MARK: - Screen
@@ -97,8 +102,8 @@ private struct GameScreen: View {
     let onReplay: (() -> Void)?
 
     @State private var selectedID: Int?
-    @State private var tray: TrayState?
-    @State private var trayHistory: [TrayState] = []
+    @State private var tray: Tray?
+    @State private var trayHistory: [Tray] = []
     @State private var local: CoachMessage?
     @State private var hintIDs: Set<Int> = []
     @State private var dismissedBanner: BannerMessage?
@@ -173,7 +178,12 @@ private struct GameScreen: View {
                 board.begin(hand: s.handIndex, seq: s.moves?.last?.seq ?? 0)
                 showResult = s.phase == .handOver || s.phase == .gameOver
                 #if DEBUG
-                if ScreenshotMode.opensTray { openTray(prefill: insight.opening ?? insight.newGroups) }
+                if ScreenshotMode.fillsTray {
+                    openTray(prefill: nil)
+                    for id in (insight.opening ?? []).flatMap({ $0 }).prefix(4) { tapCard(id, s) }
+                } else if ScreenshotMode.opensTray {
+                    openTray(prefill: insight.opening ?? insight.newGroups)
+                }
                 #endif
             }
         }
@@ -256,12 +266,11 @@ private struct GameScreen: View {
         let selectedCard = me.hand.first { $0.id == selectedID }
         let targets = targetsFor(s, card: selectedCard, allowed: playing && s.canLayOff(seat: mySeat))
         let targetIDs = Set(targets.map { $0.meld })
-        let hasStageAction = playing && tray == nil
-            && (selectedCard != nil || insight.opening != nil || !insight.newGroups.isEmpty)
-        let stageH: CGFloat = playing ? (hasStageAction ? actionStageHeight : 0) : pilesStageHeight
+        let stageH: CGFloat = playing ? actionStageHeight : pilesStageHeight
         let trayOpen = tray != nil
         let narrow = isNarrow(size.width)
-        let m = metrics(s, me: me, size: size, stageH: stageH, trayOpen: trayOpen, narrow: narrow)
+        let room = me.hand.count + (playing ? 0 : 1)          // during a turn she holds one card more
+        let m = metrics(s, me: me, room: room, size: size, stageH: stageH, narrow: narrow)
         let wide = size.width >= pt(600)
         // Clamped: a zero width from the first layout pass must never produce a negative frame.
         let handWidth = max(240, min(size.width, maxTableWidth) - 2 * Theme.M.gutter)
@@ -275,9 +284,8 @@ private struct GameScreen: View {
         VStack(spacing: Theme.M.s) {
             topBar(s)
             if trayOpen {
-                OpeningTrayView(state: s, seat: mySeat, tray: trayBinding,
-                                mode: me.opened ? .newGroups : .opening,
-                                cardW: settings.cardScale.trayWidth,
+                OpeningTrayView(hand: me.hand, rules: TrayRules(state: s, opened: me.opened), tray: trayBinding,
+                                width: handWidth, cardW: settings.cardScale.trayWidth,
                                 notice: trayNotice,
                                 onHelp: { helpFillTray(me) },
                                 onOpen: { groups, discard in commitTray(groups, discard, me: me) },
@@ -289,14 +297,12 @@ private struct GameScreen: View {
                 tableSection(s, collapsed: m.collapsedTable, targetIDs: targetIDs, hasTargets: !targets.isEmpty,
                              width: handWidth, flying: toTable)
                     .spot(.table)
-                CoachBanner(text: coach.text, myTurn: myTurn, tone: coach.tone, step: stepIndex(s, myTurn: myTurn),
+                CoachBanner(text: coach.text, myTurn: myTurn, tone: coach.tone, step: stepIndex(s, myTurn: myTurn, targets: !targets.isEmpty),
                             hint: coach.hint, actionable: coach.action != nil, onTap: coach.action)
                     .frame(height: bannerHeight)
-                if stageH > 0 {
-                    stage(s, me: me, myTurn: myTurn, playing: playing, selected: selectedCard,
-                          discardInFlight: moving.contains { $0.kind == .discard })
-                        .frame(height: stageH)
-                }
+                stage(s, me: me, myTurn: myTurn, playing: playing, selected: selectedCard,
+                      discardInFlight: moving.contains { $0.kind == .discard })
+                    .frame(height: stageH)
             }
             HandToolbar(hasSelection: selectedID != nil && !trayOpen, wide: wide, twoRows: narrow,
                         onSort: { showSort = true },
@@ -305,9 +311,9 @@ private struct GameScreen: View {
                         onRight: { nudge(1, me: me) },
                         onUndo: { undo(s) },
                         onHint: { showHint() })
-            HandView(hand: me.hand, arrange: arrange, containerWidth: handWidth, cardW: m.handCardW,
+            HandView(hand: me.hand, arrange: arrange, room: room, containerWidth: handWidth, cardW: m.handCardW,
                      selectedID: trayOpen ? nil : selectedID,
-                     trayIDs: tray?.allIDs ?? [],
+                     trayIDs: tray?.cards ?? [],
                      hintIDs: hintIDs,
                      flyingIDs: toHand,
                      onTap: { tapCard($0, s) })
@@ -328,22 +334,21 @@ private struct GameScreen: View {
         .onChange(of: me.hand.map { $0.id }) { ids in
             arrange.sync(hand: s.players[mySeat].hand)
             if let sel = selectedID, !ids.contains(sel) { selectedID = nil }
-            tray?.pruneMissing(from: s.players[mySeat].hand)
+            tray?.keepOnly(s.players[mySeat].hand)
         }
         .onChange(of: myTurn) { now in
             guard now else { return }
             turnDone = false
             if s.phase == .draw { after(cardTime) { Feedback.yourTurn() } }
         }
-        .onChange(of: s.eventSeq) { _ in
-            local = nil; hintIDs = []
-            if s.current != mySeat || s.phase == .handOver || s.phase == .gameOver {
-                selectedID = nil; tray = nil; trayHistory = []
-            }
+        // Her turn is over (she played, or the clock did it for her online): nothing stays selected or on the tray.
+        .onChange(of: s.current) { now in
+            if now != mySeat { selectedID = nil; tray = nil; trayHistory = [] }
         }
         .onChange(of: s.moves?.last?.seq ?? 0) { _ in movesChanged(s) }
         .onChange(of: s.phase) { phase in
             guard phase == .handOver || phase == .gameOver else { showResult = false; return }
+            selectedID = nil; tray = nil; trayHistory = []
             after(session.hurrying ? 0.4 : cardTime + 0.8) {
                 guard let now = session.state, now.phase == .handOver || now.phase == .gameOver else { return }
                 withAnimation(Theme.anim(0.25)) { showResult = true }
@@ -366,6 +371,9 @@ private struct GameScreen: View {
     private func movesChanged(_ s: GameState) {
         let moves = s.moves ?? []
         let last = moves.last?.seq ?? 0
+        // What was said about the position before this move is no longer true.
+        local = nil
+        hintIDs = []
         guard board.hand == s.handIndex, let landed = board.landed, last > landed else {
             board.begin(hand: s.handIndex, seq: last)          // undo, or a new hand
             return
@@ -383,43 +391,27 @@ private struct GameScreen: View {
 
     // MARK: Vertical space cascade (DESIGN.md §4.4)
 
-    private func metrics(_ s: GameState, me: PlayerState, size: CGSize, stageH: CGFloat, trayOpen: Bool, narrow: Bool) -> TableMetrics {
+    /// Her cards and the players' plates keep one size while she draws, plays and opens: they are worked out for the
+    /// draw, the moment that needs the most room. Only the table in between grows and shrinks, so nothing she looks at or
+    /// touches moves during a turn.
+    private func metrics(_ s: GameState, me: PlayerState, room: Int, size: CGSize, stageH: CGFloat, narrow: Bool) -> TableMetrics {
         let cw = max(240, min(size.width, maxTableWidth) - 2 * Theme.M.gutter)
         let base = settings.cardScale.handWidth
         let top: CGFloat = topBarHeight + (session.roomCode != nil ? pt(22) : 0)
         let toolbar: CGFloat = HandToolbar.height(twoRows: narrow)
-        let banner: CGFloat = bannerHeight
-        func handH(_ f: CGFloat) -> CGFloat {
-            HandView.totalHeight(hand: me.hand, arrange: arrange, containerWidth: cw, cardW: (base * f).rounded())
-        }
-        func remaining(_ f: CGFloat, _ opp: CGFloat) -> CGFloat {
-            let sections: CGFloat = trayOpen ? 4 : 7
-            let gaps = (sections - 1) * Theme.M.s
-            let fixed = top + toolbar + handH(f) + gaps + (trayOpen ? 0 : opp + banner + stageH)
-            return size.height - Theme.M.s - fixed
+        /// What is left for the table.
+        func remaining(_ factor: CGFloat, compact: Bool, stage: CGFloat) -> CGFloat {
+            let hand = HandView.totalHeight(hand: me.hand, room: room, arrange: arrange, containerWidth: cw, cardW: (base * factor).rounded())
+            let fixed: CGFloat = top + PlayerPlate.height(compact: compact) + bannerHeight + stage + toolbar + hand
+            return size.height - Theme.M.s - 6 * Theme.M.s - fixed
         }
         // With groups on the table the panel needs room for one whole row of cards (header, owner line, 64 pt cards,
-        // caption). Below that the one-line summary ("4 groups on the table, tap to see") is better than half-cut
-        // cards (DESIGN.md §4.4 draws "flex ≥ 160").
-        let need: CGFloat = pt(trayOpen ? 230 : (s.melds.isEmpty ? 90 : 170))
-        var factor: CGFloat = 1
-        var opp = PlayerPlate.height(compact: false)
-        var rem = remaining(factor, opp)
-        if rem < need {
-            for f in [0.95, 0.9, 0.85] as [CGFloat] {
-                factor = f
-                rem = remaining(f, opp)
-                if rem >= need { break }
-            }
-        }
-        var compact = false
-        if rem < need && !trayOpen {
-            compact = true
-            opp = PlayerPlate.height(compact: true)
-            rem = remaining(factor, opp)
-        }
+        // caption). Below that the one-line summary ("4 groups on the table, tap to see") is better than half-cut cards.
+        let need: CGFloat = pt(s.melds.isEmpty ? 90 : 170)
+        let factor = [1, 0.95, 0.9].first { remaining($0, compact: false, stage: pilesStageHeight) >= need } ?? 0.85
+        let compact = remaining(factor, compact: false, stage: pilesStageHeight) < need
         return TableMetrics(handCardW: (base * factor).rounded(), compactPlates: compact,
-                            collapsedTable: !trayOpen && rem < need)
+                            collapsedTable: remaining(factor, compact: compact, stage: stageH) < need)
     }
 
     // MARK: Top bar
@@ -428,8 +420,7 @@ private struct GameScreen: View {
         VStack(spacing: 0) {
             HStack(spacing: Theme.M.s) {
                 Button(L("game.exit")) { confirmExit = true }
-                    .buttonStyle(DestructiveTextButtonStyle())
-                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Color.white))
+                    .buttonStyle(QuietButtonStyle())
                     .frame(width: pt(96))
                 Spacer(minLength: 0)
                 Text(L("game.handOf", s.handIndex + 1, s.handCount))
@@ -491,7 +482,7 @@ private struct GameScreen: View {
                     .frame(maxWidth: .infinity, minHeight: pt(56))
                     .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.feltDeep))
                     .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
-                        .strokeBorder(hasTargets ? Theme.success : Color.clear, lineWidth: 4))
+                        .strokeBorder(hasTargets ? Theme.accent : Color.clear, lineWidth: 5))
                 }
                 .buttonStyle(.plain)
             }
@@ -572,10 +563,11 @@ private struct GameScreen: View {
         }
     }
 
-    private func stepIndex(_ s: GameState, myTurn: Bool) -> Int? {
+    /// Which of the three steps comes next. "Open" only when there is something to open or to add.
+    private func stepIndex(_ s: GameState, myTurn: Bool, targets: Bool) -> Int? {
         guard myTurn else { return nil }
         if s.phase == .draw { return 0 }
-        return (selectedID != nil && tray == nil) ? 2 : 1
+        return (selectedID == nil ? insight.canMeld : targets) ? 1 : 2
     }
 
     private func coachState(_ s: GameState, me: PlayerState, myTurn: Bool, playing: Bool,
@@ -635,7 +627,9 @@ private struct GameScreen: View {
             let groups = insight.newGroups
             return CoachState(CoachMessage(key: "coach.newGroupReady", tone: .ready), action: { openTray(prefill: groups) })
         }
-        if insight.fits { return CoachState(CoachMessage(key: "coach.layOffAvailable", tone: .ready), action: nil) }
+        if let card = insight.fitting {
+            return CoachState(CoachMessage(key: "coach.layOffAvailable", tone: .ready), action: { clearMessages(); Feedback.tap(); selectedID = card })
+        }
         return CoachState(CoachMessage(key: "coach.discardPrompt"), action: nil)
     }
 
@@ -656,14 +650,14 @@ private struct GameScreen: View {
     private func stage(_ s: GameState, me: PlayerState, myTurn: Bool, playing: Bool, selected: Card?,
                        discardInFlight: Bool) -> some View {
         if playing {
-            actionStage(me: me, selected: selected)
+            actionStage(s, me: me, selected: selected)
         } else {
             pilesStage(s, canDraw: s.phase == .draw && myTurn, me: me, discardInFlight: discardInFlight)
         }
     }
 
     @ViewBuilder
-    private func actionStage(me: PlayerState, selected: Card?) -> some View {
+    private func actionStage(_ s: GameState, me: PlayerState, selected: Card?) -> some View {
         if let c = selected {
             HStack(spacing: Theme.M.s) {
                 Button(L("game.discardCard", c.label)) { discard(c) }
@@ -678,6 +672,8 @@ private struct GameScreen: View {
                 Button(L("game.arrangeMyself")) { openTray(prefill: nil) }
                     .buttonStyle(QuietButtonStyle()).frame(width: pt(138))
             }
+        } else {
+            PileStrip(deckCount: s.deck.count, top: s.discard.last, detail: pileDetail(s))
         }
     }
 
@@ -848,8 +844,8 @@ private struct GameScreen: View {
 
     // MARK: Actions
 
-    private var trayBinding: Binding<TrayState> {
-        Binding(get: { tray ?? TrayState() },
+    private var trayBinding: Binding<Tray> {
+        Binding(get: { tray ?? Tray() },
                 set: { new in
                     if let old = tray, old.plates != new.plates { trayHistory.append(old) }
                     trayNotice = nil
@@ -867,11 +863,10 @@ private struct GameScreen: View {
     private func tapCard(_ id: Int, _ s: GameState) {
         clearMessages()
         Feedback.tap()
-        if tray != nil {
-            var t = tray ?? TrayState()
+        if var t = tray {
             trayNotice = nil
             trayHistory.append(t)
-            t.toggle(id)
+            t.tap(id, hand: s.players[mySeat].hand, rules: TrayRules(state: s, opened: s.players[mySeat].opened))
             withAnimation(Theme.anim(0.2)) { tray = t }
             return
         }
@@ -987,9 +982,8 @@ private struct GameScreen: View {
         trayNotice = nil
         selectedID = nil
         trayHistory = []
-        var t = TrayState()
-        if let prefill { t.fill(prefill) }
-        withAnimation(Theme.anim(0.3)) { tray = t }
+        guard let s = session.state, s.players.indices.contains(mySeat) else { return }
+        withAnimation(Theme.anim(0.3)) { tray = prefill.map { Tray(groups: $0) } ?? TrayRules(state: s, opened: s.players[mySeat].opened).emptyTray }
     }
 
     private func closeTray() {
@@ -1002,10 +996,8 @@ private struct GameScreen: View {
         clearMessages()
         guard let s = session.state else { return }
         if let g = insight.opening ?? (insight.newGroups.isEmpty ? nil : insight.newGroups) {
-            trayHistory.append(tray ?? TrayState())
-            var t = TrayState()
-            t.fill(g)
-            withAnimation(Theme.anim(0.3)) { tray = t }
+            if let tray { trayHistory.append(tray) }
+            withAnimation(Theme.anim(0.3)) { tray = Tray(groups: g) }
         } else if me.opened {
             trayNotice = L("tray.noNewGroup")
         } else {

@@ -1,12 +1,13 @@
 name: CI
 
 # Verifies that the engine tests pass, the security rules behave, and the iOS app compiles (Debug for the
-# simulator and an unsigned Release archive). Runs on every push and pull request.
+# simulator and an unsigned Release archive). Runs for every pull request and for the main branch. (Not for other
+# branches: with an open pull request every job would run twice.) The Android app has its own workflow, android.yml.
 # The repository is public, so macOS runner minutes are free.
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -26,6 +27,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Turkish and English texts are complete and consistent
         run: python3 Tools/check_l10n.py
+      - name: The Android app has the same texts
+        run: python3 Tools/make_android_strings.py --check
       - name: Sounds match the script that makes them
         run: python3 Tools/make_sounds.py --check
       - name: App Store listing fits the character limits
@@ -75,7 +78,10 @@ jobs:
       - name: Run AmerikanoCore tests
         shell: bash
         working-directory: Packages/AmerikanoCore
-        run: swift test 2>&1 | tail -n 150
+        # Optimised, because whole games are played in the tests.
+        run: |
+          set -o pipefail
+          swift test -c release -Xswiftc -enable-testing 2>&1 | tail -n 150
 
   app-build:
     name: App build (iOS Simulator, Debug)

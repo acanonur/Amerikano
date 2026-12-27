@@ -16,12 +16,13 @@ enum ScreenshotMode {
         case newGame = "newgame"
         case rules, settings, tutorial
         // The table (see DemoScenes): her first turn, in full swing, a question about a thrown card, the opening tray,
-        // the tray for a new group, the end of a hand and the end of a game.
+        // the tray while she fills it herself, the tray for a new group, the end of a hand and the end of a game.
         case firstTurn = "first-turn"
         case firstPlay = "first-play"
         case table
         case question
         case opening
+        case arrange
         case newGroup = "new-group"
         case result
         case gameOver = "game-over"
@@ -109,7 +110,7 @@ enum ScreenshotMode {
             return game(s)
         case .table, .newGroup: return game(scenes.table())
         case .question: return game(scenes.question())
-        case .opening: return game(scenes.opening())
+        case .opening, .arrange: return game(scenes.opening())
         case .result: return game(scenes.finishedHand())
         case .gameOver: return game(scenes.finishedGame())
         }
@@ -121,8 +122,10 @@ enum ScreenshotMode {
         AnyView(GameView(session: HostSession(state: state ?? scenes.firstTurn(), mySeat: 0), onExit: {}))
     }
 
-    /// The two tray screens open the tray by themselves.
-    static var opensTray: Bool { screen == .opening || screen == .newGroup }
+    /// The tray screens open the tray by themselves.
+    static var opensTray: Bool { screen == .opening || screen == .newGroup || fillsTray }
+    /// … and in this one three of her cards are on it: a finished group and the start of the next one.
+    static var fillsTray: Bool { screen == .arrange }
 
     // MARK: Lobbies
 
