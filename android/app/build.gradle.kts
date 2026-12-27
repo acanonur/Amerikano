@@ -121,8 +121,7 @@ tasks.register<Jar>("otherPhone") {
         componentFilter { (it as? ModuleComponentIdentifier)?.group !in heavy }
     }.files
     from(listOf("compileDebugKotlin", "compileDebugUnitTestKotlin").map { name -> tasks.named<KotlinJvmCompile>(name).flatMap { it.destinationDirectory } })
-    dependsOn(libraries)
-    from({ (libraries + files(androidComponents.sdkComponents.bootClasspath)).map { zipTree(it) } })
+    from((libraries + files(androidComponents.sdkComponents.bootClasspath)).elements.map { jars -> jars.map { zipTree(it) } })
     exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/versions/**")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     isZip64 = true
