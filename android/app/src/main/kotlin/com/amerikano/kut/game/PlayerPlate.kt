@@ -52,10 +52,11 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
     Column(
         modifier.height(plateHeight(compact, LocalDensity.current.fontScale).dp).then(if (compact) seat else Modifier).clearAndSetSemantics { contentDescription = spoken }
             .background(Theme.feltDeep, shape).then(if (active) Modifier.border(4.dp, Theme.accent, shape) else Modifier).padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp, Alignment.CenterVertically),
+        // The frame of the active player needs air inside.
+        verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 1.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!compact) Avatar(player, 30.dp, seat)
+            if (!compact) Avatar(player, 28.dp, seat)
             FitText(player.name, Theme.label, Theme.onFelt, Modifier.weight(1f), TextAlign.Start, least = 0.7f)
             if (compact) CardCount(player.hand.size)
         }

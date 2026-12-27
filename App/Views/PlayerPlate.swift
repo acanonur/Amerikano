@@ -15,10 +15,11 @@ struct PlayerPlate: View {
     static func height(compact: Bool) -> CGFloat { compact ? pt(8 + 52 * Theme.letters) : pt(12 + 78 * Theme.letters) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 0 : pt(2)) {
+        // The frame of the active player needs air inside.
+        VStack(alignment: .leading, spacing: compact ? 0 : pt(1)) {
             HStack(spacing: pt(6)) {
                 if !compact {
-                    Avatar(player: player, size: pt(30)).spot(.seat(player.id))
+                    Avatar(player: player, size: pt(28)).spot(.seat(player.id))
                 }
                 Text(player.name)
                     .font(Theme.label).lineLimit(1).minimumScaleFactor(0.7)

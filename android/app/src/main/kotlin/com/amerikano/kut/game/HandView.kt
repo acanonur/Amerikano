@@ -210,7 +210,8 @@ private fun HandCard(
         position.animateTo(target, if (still) snap() else if (delay >= 0) tween((300 * pace).toInt(), delay) else tween((200 * pace).toInt()))
     }
     Box(
-        Modifier.zIndex(if (dragged) 1_000f else if (selected) 500f else index.toFloat())
+        // The card she holds or has picked lies on top of everything, also of the names of the groups (2,000).
+        Modifier.zIndex(if (dragged) 2_600f else if (selected) 2_500f else index.toFloat())
             .offset { (position.value * density).round() }
             .offset(y = if (selected && !dragged) -HandLayout.LIFT.dp else 0.dp)
             .spot(Spot.OneCard(card.id))

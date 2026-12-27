@@ -686,7 +686,8 @@ One tap re-orders the hand into groups with **visible gaps** between them and a 
 ```
 * A group that is one card short of what the contract needs ends with a **dashed empty slot**, and its caption says
   `bir kart eksik` instead of the name of the group — she instantly knows what to look for in the discard pile.
-* Gap between groups = `max(14, 0.24 × cardW)`; the caption is `label 18` on the rail.
+* Gap between groups = `max(14, 0.24 × cardW)`; the caption is `label 18` on the rail. A group that goes on in the next row
+  has its caption there too: the one above it belongs to other cards.
 * It never changes which cards she holds, and it is always undoable.
 * The room for one more card is kept while she waits, so the cards do not shrink when she draws.
 

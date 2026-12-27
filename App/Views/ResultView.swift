@@ -267,6 +267,7 @@ struct Avatar: View {
 /// Suit signs fall over the panel for three seconds when she has won. Not with Reduce Motion.
 struct Celebration: View {
     @State private var start = Date()
+    @State private var over = false
     private static let pieces: [(x: Double, delay: Double, speed: Double, turn: Double, size: Double, suit: Int)] = (0..<36).map { i in
         // A fixed scatter (golden-ratio steps), so it looks random and is always the same.
         let r = { (k: Double) in (Double(i) * 0.618_034 * k).truncatingRemainder(dividingBy: 1) }
@@ -274,7 +275,7 @@ struct Celebration: View {
     }
 
     var body: some View {
-        if !reduceMotion {
+        if !reduceMotion, !over {
             TimelineView(.animation) { ctx in
                 Canvas { g, size in
                     let t = ctx.date.timeIntervalSince(start)
@@ -297,6 +298,11 @@ struct Celebration: View {
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            // Otherwise it would go on drawing nothing, sixty times a second, for as long as the result is open.
+            .task {
+                try? await Task.sleep(nanoseconds: 3_700_000_000)
+                over = true
+            }
         }
     }
 }

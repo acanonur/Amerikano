@@ -120,11 +120,9 @@ class HandLayout private constructor(val cardW: Float) {
                 if (x > 0 && (x + whole > width + 0.5f && whole <= width + 0.5f || x + cardW > width + 0.5f)) { row += 1; x = 0f }
                 var start = x
                 var inRow = 0
-                var named = false
+                // A bunch that goes on in the next row has its name there too: the name above it belongs to other cards.
                 fun nameIt() {
-                    if (inRow == 0 || named || b.caption == null) return
-                    out.captions.add(Caption(b.caption, Offset(start, rowTop(row) + 0.62f * out.cardH + 1), (inRow - 1) * step + cardW))
-                    named = true
+                    if (inRow > 0 && b.caption != null) out.captions.add(Caption(b.caption, Offset(start, rowTop(row) + 0.62f * out.cardH + 1), (inRow - 1) * step + cardW))
                 }
                 for (i in 0 until count) {
                     if (x > 0 && x + cardW > width + 0.5f && inRow > 0) { nameIt(); row += 1; x = 0f; start = 0f; inRow = 0 }

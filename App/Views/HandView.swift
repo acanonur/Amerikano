@@ -94,13 +94,12 @@ struct HandLayout {
             if x > 0 && (x + gw > W + 0.5 && gw <= W + 0.5 || x + cardW > W + 0.5) { row += 1; x = 0 }
             var segStartX = x
             var segCount = 0
-            var captionPlaced = false
+            // A group that goes on in the next row has its name there too: the name above it belongs to other cards.
             func closeSegment() {
-                guard segCount > 0, !captionPlaced, let cap = g.caption else { segCount = 0; return }
+                guard segCount > 0, let cap = g.caption else { return }
                 let w = CGFloat(segCount - 1) * step + cardW
                 out.captions.append(Caption(text: cap, frame: CGRect(
                     x: segStartX, y: liftRoom + CGFloat(row) * rowStepY + 0.62 * cardH + 1, width: w, height: captionBand - 4)))
-                captionPlaced = true
             }
             for i in 0..<k {
                 if x > 0 && x + cardW > W + 0.5 && segCount > 0 {
@@ -449,7 +448,8 @@ struct HandView: View {
             .gesture(dragGesture(for: c.id, layout: layout))
             .position(x: center.x, y: center.y)
             .animation(anim, value: center)
-            .zIndex(dragging ? 1000 : (selectedID == c.id ? 500 : Double(i)))
+            // The card she holds or has picked lies on top of everything, also of the names of the groups (2000).
+            .zIndex(dragging ? 2600 : (selectedID == c.id ? 2500 : Double(i)))
     }
 
     // MARK: Drag (no long press: a 12 pt move starts the reorder, less is a tap)

@@ -197,7 +197,7 @@ fun CardChip(card: Card, modifier: Modifier = Modifier) {
     val color = Theme.suitColor(card.suit, AppSettings.fourColorDeck)
     val name = L10n.cardName(card)
     Row(
-        modifier.clearAndSetSemantics { contentDescription = name }.height(chipHeight()).background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
+        modifier.clearAndSetSemantics { contentDescription = name }.height(chipHeight() - 2.dp).background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         val suit = card.suit
