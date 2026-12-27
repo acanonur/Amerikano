@@ -62,10 +62,10 @@ if os.path.exists(services):
             ok("the web client id for Google sign-in is there")
         else:
             strict("no web client id: switch on Google under Firebase > Authentication, then download google-services.json again")
-        if len(hashes) >= 2:
+        if len(hashes) >= 4:
             ok(f"{len(hashes)} SHA-1 fingerprints are registered in Firebase: {', '.join(hashes)}")
         elif hashes:
-            warn(f"only one SHA-1 fingerprint in Firebase ({hashes[0]}). The app from the store is signed by Google with another key: add that one after the first upload (docs/RELEASE.md section 4.6)")
+            warn(f"SHA-1 fingerprints in Firebase: {', '.join(hashes)}. The store signs the app again with Google's own keys, a new app with three: after the first upload all of them have to be here too (docs/RELEASE.md section 4.6)")
         else:
             strict("no SHA-1 fingerprint in Firebase: Google sign-in will fail (docs/RELEASE.md section 4.6)")
 elif OFFLINE:

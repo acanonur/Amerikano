@@ -90,6 +90,8 @@ The pages contain three placeholders. Search for `{{` in `docs/*.html` and `docs
 | `{{CONTACT_EMAIL}}` | A support address players can write to. It is public: use a dedicated address. People also use it to ask for the deletion of their account, so read it. |
 | `{{FIRESTORE_REGION}}` | Where you create the database (section 4.4), e.g. `Europe (eur3)`. |
 
+(A fourth one, `{{TEST_LINK}}` in `docs/store/PLAY_TEST.md`, is for later: the link of your closed test, section 9.3.)
+
 On a Mac (this edits the files in place; check the result with `git diff`):
 
 ```bash
@@ -151,20 +153,34 @@ one such as `eur3` or `europe-west`) → **Production mode**.
 ### 4.6 Fingerprints, or Google sign-in fails on Android
 
 Google only signs people in when it knows who signed the app. Firebase → *Project settings* → *Your apps* → the Android app → **Add
-fingerprint**. You need the SHA-1 of **two** keys:
+fingerprint**. You need the SHA-1 of:
 
 1. **Your upload key** (section 6.1), for builds you install yourself. `python3 Tools/preflight_android.py app-release.aab` prints it.
-2. **Google's own key**, with which the store signs the app again. It exists after your first upload: Play Console → *Protected with
-   Play* → *Play Store distribution* → *Go to Play app signing* → *App signing key* → SHA-1. **This is the one everybody forgets:** the
-   app works on your desk and "Continue with Google" fails in the app from the store.
+2. **Google's own keys**, with which the store signs the app again. They exist after your first upload: Play Console → *Protected with
+   Play* → *Play Store distribution* → *Go to Play app signing* → *App signing key*. **Add every SHA-1 you find there. A new app has
+   three**: one for phones up to Android 16 and two for Android 17 and newer
+   ([Google's page](https://support.google.com/googleplay/android-developer/answer/9842756), "Register with API providers"). **This is the
+   step everybody forgets:** the app works on your desk, and "Continue with Google" fails in the app from the store, or only on the newest
+   phones.
 
 After every change here, and after enabling Google in 4.5, **download both files again**: only the new `GoogleService-Info.plist` contains
 `CLIENT_ID` and `REVERSED_CLIENT_ID`, and only the new `google-services.json` contains the ids for Android. (You do not need a new upload
-for the second fingerprint: Google checks it on its side.)
+for Google's fingerprints: Google checks them on its side.)
 
 ### 4.7 Security rules and automatic clean-up
 
-Install the Firebase tools once (needs Node.js), sign in, pick your project and publish:
+**First switch the project to the Blaze plan and set a budget alert (4.8).** The automatic clean-up only works with billing switched on
+([Google's list](https://firebase.google.com/docs/firestore/quotas)).
+
+**In the browser:**
+
+1. Firebase console → *Firestore Database* → **Rules** → replace everything there with the text of `firestore.rules` → **Publish**
+   ([Firebase's page](https://firebase.google.com/docs/rules/manage-deploy)).
+2. [Google Cloud console → Databases](https://console.cloud.google.com/firestore/databases) → your project → `(default)` →
+   **Time-to-live** → **Create Policy**: collection group `rooms`, timestamp field `expireAt`. The same again for `views`, `actions` and
+   `reports` ([Firebase's page](https://firebase.google.com/docs/firestore/ttl)).
+
+**Or with the Firebase tools** (needs Node.js), which do both at once:
 
 ```bash
 npm install -g firebase-tools
@@ -173,9 +189,8 @@ firebase use --add            # choose your project
 firebase deploy --only firestore
 ```
 
-This publishes `firestore.rules` and the clean-up policies from `firestore.indexes.json`: tables, views, moves and reports are deleted
-automatically once their `expireAt` has passed; the privacy policy promises this. Check it in the console under **Firestore →
-Time-to-live**: `expireAt` must be listed for `rooms`, `views`, `actions` and `reports`. If it is not, add the four by hand.
+From then on tables, views, moves and reports are deleted automatically, usually within a day after their `expireAt` has passed. The
+privacy policy promises this, so look at the page **Time-to-live** once more: all four must be listed there.
 
 **Publish the rules before you submit, and again whenever `firestore.rules` changes.** The reviewers test online play; with the default
 locked rules they would see errors and the app would be rejected. No composite index is needed. If you ever see "The query requires an
@@ -183,11 +198,11 @@ index", open the link in that message once.
 
 ### 4.8 Cost
 
-The free daily quota is small (at the time of writing 20,000 writes per day). Every move is written for each *human* player (computers need
-no copy), so a game over all 16 hands uses roughly 2,500 writes per person, and a short game of 4 hands about a quarter of that. The free
-plan is enough for testing, not for many players. Before you open the game to the public, switch the project to the pay-as-you-go
-**Blaze** plan and set a **budget alert** (Google Cloud → Billing → Budgets); a long game then costs about a cent. Playing against the
-computer never touches Firebase.
+Playing against the computer never touches Firebase. Online, every move is written for each *human* player (computers need no copy), so a
+game over all 16 hands uses roughly 2,500 writes per person, and a short game of 4 hands about a quarter of that. 20,000 writes a day are
+free ([Google's list](https://firebase.google.com/docs/firestore/quotas)): enough for testing, not for many players. So switch the project
+to the pay-as-you-go **Blaze** plan (Firebase console → *Upgrade*) and set a **budget alert** (Google Cloud → *Billing* → *Budgets &
+alerts*). The daily free amount stays free there too; a long game above it costs about a cent.
 
 ---
 
@@ -265,7 +280,8 @@ Works on Windows, macOS and Linux with **Android Studio** (<https://developer.an
 ### 6.1 Your upload key (once)
 
 The upload key proves to Google that an update comes from you. Make it once and **keep the file and its passwords in a safe place, never
-in the repository** (git ignores `*.jks`). If it is ever lost, Google can replace it on request.
+in the repository** (git ignores `*.jks`). If it is ever lost, Google can replace it on request. If you already have an `upload.jks` with its
+password, go on with `keystore.properties` below.
 
 * In Android Studio: open the folder `android/` → **Build → Generate Signed App Bundle or APK** → *Android App Bundle* → *Create new…*, or
 * with Java on the command line:
@@ -303,7 +319,7 @@ people see changes.
 
 `.github/workflows/release-android.yml` builds and signs the same file on GitHub. It needs five secrets (see the top of the file). Merge to
 `main` first, then Actions → **App bundle for Google Play** → *Run workflow*, and download the file at the bottom of the run's page. It
-counts the numbers by itself. It has **not** been run with real keys.
+counts the numbers by itself (101, 102, …). It has **not** been run with real keys.
 
 ---
 
@@ -375,9 +391,14 @@ Then **Add for Review → Submit to App Review**.
 ### 9.2 Internal test (minutes after the upload)
 
 *Test and release* → *Testing* → **Internal testing** → *Create new release* → upload `app-release.aab` → testers: your own Gmail address →
-open the invitation link on your Android phone and install. **Now add Google's fingerprint to Firebase (4.6, number 2)**, then do section 7.
+open the invitation link on your Android phone and install. **Now add Google's three fingerprints to Firebase (4.6, number 2)**, then do
+section 7. The store page and the forms do not have to be finished for this test. Put only yourself and one or two helpers here: whoever
+joins the internal test cannot take part in the closed one
+([Google's rule](https://support.google.com/googleplay/android-developer/answer/9845334)).
 
 ### 9.3 Closed test (new personal accounts: 12 people, 14 days)
+
+The message for the testers, what to ask them, and the answers for Google's form are in `docs/store/PLAY_TEST.md`.
 
 1. *Testing* → **Closed testing** → the track *Alpha* → *Create new release* → use the same file → testers: a list of Gmail addresses →
    *Send for review*.
@@ -462,6 +483,7 @@ button yourself, for example to open both stores on the same day.
 | `docs/RELEASE.md` | This guide |
 | `docs/store/LISTING.md`, `PLAY_LISTING.md` | Every store text (TR/EN), length-checked |
 | `docs/store/CONNECT_ANSWERS.md`, `PLAY_ANSWERS.md` | Answers to the questionnaires of both stores |
+| `docs/store/PLAY_TEST.md` | Google's test with 12 people: message for them, questions, answers for the form |
 | `docs/store/REVIEW_NOTES.md` | Text for Apple's reviewer |
 | `docs/store/SCREENSHOTS.md` | Which pictures, which sizes, where they are |
 | `docs/privacy.html`, `terms.html`, `support.html`, `index.html` | The web pages (GitHub Pages) |

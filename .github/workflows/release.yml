@@ -92,10 +92,11 @@ jobs:
           VERSION=""
           if [ -n "$INPUT_VERSION" ]; then VERSION="$INPUT_VERSION"; fi
           if [ -z "$VERSION" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; fi
-          # The build number must grow with every upload: the run number does.
-          echo "BUILD_NUMBER=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          # The build number must grow with every upload: the run number does. It begins at 101, so that it never meets the number of
+          # a build that was uploaded from Xcode before (1, 2, 3...).
+          echo "BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           if [ -n "$VERSION" ]; then echo "VERSION_ARG=MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"; else echo "VERSION_ARG=" >> "$GITHUB_ENV"; fi
-          echo "version: ${VERSION:-<from project.yml>}  build: ${GITHUB_RUN_NUMBER}"
+          echo "version: ${VERSION:-<from project.yml>}  build: $((100 + GITHUB_RUN_NUMBER))"
 
       - name: Generate Xcode project
         run: xcodegen generate

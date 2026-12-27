@@ -72,4 +72,4 @@ acts on reports (you: `docs/RELEASE.md` §12).
 * [ ] Every form on *App content* is done
 * [ ] Texts, icon, feature graphic and screenshots in Turkish and English
 * [ ] The privacy, terms and support pages open in a browser and contain no `{{PLACEHOLDER}}`
-* [ ] The fingerprint of Google’s own signing key is in Firebase (`docs/RELEASE.md` §4.6); otherwise signing in fails in the app from the store
+* [ ] The fingerprints of all of Google’s own signing keys (a new app has three) are in Firebase (`docs/RELEASE.md` §4.6); otherwise signing in fails in the app from the store

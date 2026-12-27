@@ -54,9 +54,9 @@ Ayrıntılı adımlar `docs/RELEASE.md` §4 içinde. Özet:
 
 1. Firebase projesi açın; içine bir iOS (bundle id) ve bir Android uygulaması (`com.amerikano.kut` ve imza parmak izleri) ekleyin.
 2. Authentication → Apple ve Google sağlayıcılarını etkinleştirin. Firestore'u açın.
-3. `firebase deploy --only firestore` ile `firestore.rules` ve otomatik temizlik (TTL) ayarlarını yayınlayın (kurallar değiştikçe tekrar).
-4. `GoogleService-Info.plist` dosyasını `App/`, `google-services.json` dosyasını `android/app/` altına koyun ve uygulamaları yeniden derleyin: ana ekranda **Online Oyna** düğmesi belirir. İki dosya da git'e girmez.
-5. Herkese açmadan önce projeyi **Blaze** (kullandıkça öde) planına alın ve bütçe uyarısı kurun (`docs/RELEASE.md` §4.8).
+3. Projeyi **Blaze** (kullandıkça öde) planına alın ve bütçe uyarısı kurun: otomatik temizlik (TTL) bunu ister (`docs/RELEASE.md` §4.7–4.8).
+4. `firebase deploy --only firestore` ile `firestore.rules` ve otomatik temizlik ayarlarını yayınlayın (kurallar değiştikçe tekrar). Komut satırı olmadan: §4.7.
+5. `GoogleService-Info.plist` dosyasını `App/`, `google-services.json` dosyasını `android/app/` altına koyun ve uygulamaları yeniden derleyin: ana ekranda **Online Oyna** düğmesi belirir. İki dosya da git'e girmez.
 6. İki gerçek telefonla deneyin, en iyisi bir iPhone ve bir Android (`docs/RELEASE.md` §7).
 
 **Bu dosyalar yoksa geliştirme sırasında uygulamalar yine çalışır:** yalnızca bilgisayara karşı oynanır; giriş düğmeleri ve "Online Oyna" hiç gösterilmez. Ama **mağazaya gidecek yapıda bulunmalıdırlar**: `Tools/preflight.sh --release`, `Tools/preflight_android.py --release` ve yayın iş akışları dosyasız yapıyı reddeder (bilerek çevrimdışı yayın için `ALLOW_OFFLINE_RELEASE=1`).

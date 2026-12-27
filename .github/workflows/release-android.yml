@@ -74,17 +74,19 @@ jobs:
 
       - name: Build
         working-directory: android
-        # Google Play accepts every number only once; the number of this run always grows.
+        # Google Play accepts every number only once; the number of this run always grows. It begins at 101, so that it never meets
+        # the number of a file that was built by hand before (1, 2, 3...).
         run: |
+          echo "CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           ./gradlew :app:lintRelease :app:bundleRelease --no-configuration-cache --console=plain \
-            -PversionCode="$GITHUB_RUN_NUMBER" ${INPUT_VERSION:+-PversionName="$INPUT_VERSION"}
+            -PversionCode="$((100 + GITHUB_RUN_NUMBER))" ${INPUT_VERSION:+-PversionName="$INPUT_VERSION"}
 
       - name: Final check (strict)
         run: python3 Tools/preflight_android.py android/app/build/outputs/bundle/release/app-release.aab --release
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bir-el-daha-${{ github.run_number }}
+          name: bir-el-daha-${{ env.CODE }}
           path: android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 7
 
