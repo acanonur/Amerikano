@@ -220,10 +220,10 @@ private struct HandDetail: View {
                     Text(L("result.notOpened", penalty)).font(Theme.label).foregroundStyle(Theme.warning)
                 }
             }
-            if let r = result, r.remainingHands.indices.contains(p.id), !r.remainingHands[p.id].isEmpty {
+            if let left = leftCards(p), !left.isEmpty {
                 Text(L("score.remaining")).font(Theme.label).foregroundStyle(Theme.inkSoft)
                 FlowLayout(spacing: pt(4)) {
-                    ForEach(r.remainingHands[p.id]) { c in CardView(c, width: pt(52)) }
+                    ForEach(left) { c in CardView(c, width: pt(52)) }
                 }
             }
         }
@@ -234,4 +234,11 @@ private struct HandDetail: View {
     }
 
     private func didOpen(_ p: PlayerState) -> Bool { p.opened }
+
+    /// What was left in this hand, sorted by number.
+    private func leftCards(_ p: PlayerState) -> [Card]? {
+        guard let r = result, r.remainingHands.indices.contains(p.id) else { return nil }
+        let hand = r.remainingHands[p.id]
+        return Solver.sortedByRank(hand).compactMap { id in hand.first { $0.id == id } }
+    }
 }

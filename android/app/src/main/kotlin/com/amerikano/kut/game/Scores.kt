@@ -49,6 +49,7 @@ import com.amerikano.core.GameState
 import com.amerikano.core.HandResult
 import com.amerikano.core.Phase
 import com.amerikano.core.PlayerState
+import com.amerikano.core.Solver
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import com.amerikano.kut.ui.AppButton
@@ -336,7 +337,8 @@ private fun ColumnScope.HandDetail(s: GameState, index: Int, mySeat: Int) {
                 Txt(L("common.points", p.handScores.getOrElse(index) { 0 } - penalty), Theme.number, Theme.ink, maxLines = 1)
             }
             if (penalty > 0) Txt(L("result.notOpened", penalty), Theme.label, Theme.warning, Modifier.fillMaxWidth(), TextAlign.End)
-            val left = r?.remainingHands?.getOrNull(p.id).orEmpty()
+            val hand = r?.remainingHands?.getOrNull(p.id).orEmpty()
+            val left = Solver.sortedByRank(hand).mapNotNull { id -> hand.find { it.id == id } }
             if (left.isNotEmpty()) {
                 Txt(L("score.remaining"), Theme.label, Theme.inkSoft)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (c in left) CardView(c, 52.dp) }
