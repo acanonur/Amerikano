@@ -1,0 +1,103 @@
+name: Mac commands (temporary)
+
+# Plays the owner of a Mac: the commands that are given for Xcode, on a fresh clone of main, in the Mac's own shell.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/mac-commands.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  owner:
+    name: The owner's Mac (${{ matrix.os }}, ${{ matrix.xcode }} Xcode)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, xcode: usual }
+          - { os: macos-26, xcode: newest }
+          - { os: macos-27, xcode: newest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: zsh -e {0}
+    steps:
+      - name: What is on this Mac
+        run: |
+          sw_vers; ls -d /Applications/Xcode*.app
+          if [[ "${{ matrix.xcode }}" == newest ]]; then
+            newest=$(for x in /Applications/Xcode*.app; do echo "$(defaults read "$x/Contents/Info" CFBundleShortVersionString) $x"; done | sort -V | tail -1 | cut -d' ' -f2-)
+            echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"; export DEVELOPER_DIR="$newest/Contents/Developer"
+          fi
+          xcodebuild -version; xcodebuild -showsdks | grep -i ios; mkdir -p ~/shots
+
+      - name: Part 1, run it in Xcode
+        run: |
+          set -x
+          brew install xcodegen
+          git clone https://github.com/acanonur/Amerikano.git ~/Amerikano
+          cd ~/Amerikano
+          xcodegen generate && open Amerikano.xcodeproj
+          sleep 100; screencapture -x ~/shots/1-xcode.png || true
+          osascript -e 'quit app "Xcode"' || true
+
+      - name: The Run button, without a team
+        run: |
+          cd ~/Amerikano
+          phone=$(xcrun simctl list devices available | grep -E "^    iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/'); xcrun simctl list devices available | grep "$phone"
+          xcodebuild build -project Amerikano.xcodeproj -scheme Amerikano -destination "id=$phone" -derivedDataPath build/DerivedData -quiet 2>&1 | grep -E "error|warning: .*sign|BUILD" | sort -u | head -20 || true
+          app=build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app; ls -d $app
+          xcrun simctl bootstatus "$phone" -b | tail -1; xcrun simctl install "$phone" $app; xcrun simctl launch "$phone" com.amerikano.kut; sleep 25
+          xcrun simctl io "$phone" screenshot ~/shots/2-game.png; xcrun simctl shutdown "$phone"
+
+      - name: The Firebase file (made up)
+        run: |
+          cat > ~/Downloads/GoogleService-Info.plist <<'P'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CLIENT_ID</key><string>123456789012-abcdef.apps.googleusercontent.com</string>
+          <key>REVERSED_CLIENT_ID</key><string>com.googleusercontent.apps.123456789012-abcdef</string>
+          <key>API_KEY</key><string>AIzaMadeUpForTheTestOnly00000000000000</string>
+          <key>GCM_SENDER_ID</key><string>123456789012</string>
+          <key>PLIST_VERSION</key><string>1</string>
+          <key>BUNDLE_ID</key><string>com.amerikano.kut</string>
+          <key>PROJECT_ID</key><string>bir-el-daha</string>
+          <key>STORAGE_BUCKET</key><string>bir-el-daha.appspot.com</string>
+          <key>GOOGLE_APP_ID</key><string>1:123456789012:ios:0123456789abcdef</string>
+          </dict></plist>
+          P
+
+      - name: Part 2, for the App Store (everything but signing)
+        run: |
+          set -x
+          cd ~/Amerikano
+          echo "DEVELOPMENT_TEAM = ABCDE12345" > Config/Local.xcconfig
+          cp ~/Downloads/GoogleService-Info.plist App/
+          echo "GOOGLE_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
+          echo "GOOGLE_REVERSED_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
+          export NAME='Ayşe & Oğlu / Test' EMAIL='test@example.com' REGION='Europe (eur3)'
+          perl -pi -e 's/\{\{DEVELOPER_NAME\}\}/$ENV{NAME}/g; s/\{\{CONTACT_EMAIL\}\}/$ENV{EMAIL}/g; s/\{\{FIRESTORE_REGION\}\}/$ENV{REGION}/g' docs/*.html docs/store/*.md
+          xcodegen generate
+          xcodebuild -showBuildSettings -project Amerikano.xcodeproj -scheme Amerikano -configuration Release 2>/dev/null | grep -E " (DEVELOPMENT_TEAM|GOOGLE_CLIENT_ID|GOOGLE_REVERSED_CLIENT_ID|PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_STYLE) ="
+          git diff --stat; grep -h "Oğlu" docs/privacy.html docs/store/LISTING.md | head -3; grep -c "{{" docs/*.html || true
+          xcodebuild archive -project Amerikano.xcodeproj -scheme Amerikano -configuration Release -destination 'generic/platform=iOS' -archivePath build/Amerikano.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=1 > archive.log 2>&1 || { grep -E 'error:' archive.log | sort -u | head -40; exit 1; }
+          tail -4 archive.log
+          Tools/preflight.sh build/Amerikano.xcarchive/Products/Applications/Amerikano.app --release
+          open build/Amerikano.xcarchive
+          sleep 60; screencapture -x ~/shots/3-organizer.png || true
+
+      - name: What the signing step says without an account
+        run: |
+          cd ~/Amerikano; osascript -e 'quit app "Xcode"' || true
+          xcodebuild archive -project Amerikano.xcodeproj -scheme Amerikano -configuration Release -destination 'generic/platform=iOS' -archivePath build/Amerikano.xcarchive -allowProvisioningUpdates CURRENT_PROJECT_VERSION=1 -quiet 2>&1 | grep -E "error:" | sort -u | head -8 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-shots-${{ matrix.os }}-${{ matrix.xcode }}
+          path: ~/shots
+          retention-days: 3
