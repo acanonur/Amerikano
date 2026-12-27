@@ -1,6 +1,6 @@
 name: Mac commands (temporary)
 
-# Temporary: how does the game look on the folding iPhone Duo, closed and opened?
+# Temporary: what the Mac can do with the folding iPhone Duo, and what Xcode shows for a finished archive.
 on:
   push:
     branches: ["claude/**"]
@@ -14,43 +14,51 @@ jobs:
     name: What the Mac can do with an iPhone Duo
     runs-on: xcode-27
     timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: The tools
         run: |
-          mkdir -p ~/shots; D=$(xcode-select -p); echo "$D"; ls "$D/Applications" /Applications/Xcode_27.2.app/Contents/Developer/Applications
+          set +e; mkdir -p ~/shots; D=$(xcode-select -p); echo "$D"; find -L /Applications/Xcode_27.1.app /Applications/Xcode_27.2.app -maxdepth 5 -name "*.app" 2>/dev/null | grep -v "/Platforms/" | head -40
           xcrun simctl help | head -90; echo "=== io"; xcrun simctl help io 2>&1 | head -70; echo "=== ui"; xcrun simctl help ui 2>&1 | head -60
           echo "=== words in simctl"; strings "$(xcrun -f simctl)" | grep -i -E "postur|fold|hinge|pose" | sort -u | head -40
-          echo "=== UI tests"; find "$D/Platforms/iPhoneSimulator.platform" -path "*XCUI*" \( -name "*.h" -o -name "*.swiftinterface" \) | xargs grep -n -i -E "postur|fold|hinge|pose\b" | head -40
+          echo "=== words in devicectl"; xcrun devicectl help 2>&1 | head -40; strings "$(xcrun -f devicectl)" | grep -i -E "postur|unfold|hinge" | sort -u | head -20
+          echo "=== UI tests"; find "$D/Platforms/iPhoneSimulator.platform" -path "*XCUI*" \( -name "*.h" -o -name "*.swiftinterface" \) 2>/dev/null | xargs grep -n -i -E "postur|fold|hinge|pose\b" | head -40; true
       - name: Start the phone and look at its displays
         run: |
-          id=$(xcrun simctl list devices available | grep "iPhone Duo" | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "DUO=$id" >> "$GITHUB_ENV"; echo "$id"
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1; xcrun simctl io "$id" enumerate | tee ~/shots/enumerate.txt | head -120
-          xcrun simctl io "$id" screenshot ~/shots/1-default.png; for d in internal external 0 1 2 3; do xcrun simctl io "$id" screenshot --display="$d" ~/shots/1-display-$d.png 2>&1 | tail -1; done; sips -g pixelWidth -g pixelHeight ~/shots/*.png
+          set +e; id=$(xcrun simctl list devices available | grep "iPhone Duo" | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "DUO=$id" >> "$GITHUB_ENV"; echo "$id"
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1; xcrun simctl io "$id" enumerate > ~/shots/enumerate.txt 2>&1; head -150 ~/shots/enumerate.txt
+          xcrun simctl io "$id" screenshot ~/shots/1-default.png; for d in internal external 0 1 2 3; do xcrun simctl io "$id" screenshot --display="$d" ~/shots/1-display-$d.png 2>&1 | tail -1; done; sips -g pixelWidth -g pixelHeight ~/shots/*.png; true
       - name: The window of the phone and its menus
         run: |
-          hub=$(find "$(xcode-select -p)/Applications" -maxdepth 1 -name "*.app" | grep -i -E "hub|simulator" | head -1); echo "$hub"; name=$(basename "$hub" .app)
-          open "$hub"; sleep 30; screencapture -x ~/shots/2-hub.png
+          set +e; hub=$(find -L /Applications/Xcode_27.1.app -maxdepth 5 -name "*.app" 2>/dev/null | grep -i -E "hub|simulator" | grep -v "/Platforms/" | head -1); echo "hub: $hub"; name=$(basename "$hub" .app)
+          if [ -n "$hub" ]; then open "$hub"; else open -a "Device Hub" || open -a Simulator; fi
+          sleep 30; screencapture -x ~/shots/2-hub.png
           osascript -e 'tell application "System Events" to get name of every process whose background only is false'
           p=$(osascript -e 'tell application "System Events" to get name of first process whose frontmost is true'); echo "front: $p"
-          osascript <<A || true
-          tell application "System Events" to tell process "$name"
-            set out to ""
-            repeat with m in menu bar items of menu bar 1
-              set out to out & "MENU " & (name of m) & linefeed
-              try
-                repeat with i in menu items of menu 1 of m
-                  set out to out & "   " & (name of i as text) & linefeed
-                  try
-                    repeat with k in menu items of menu 1 of i
-                      set out to out & "        " & (name of k as text) & linefeed
-                    end repeat
-                  end try
-                end repeat
-              end try
-            end repeat
-            return out
-          end tell
+          cat > menus.scpt <<'A'
+          on run argv
+            tell application "System Events" to tell process (item 1 of argv)
+              set out to ""
+              repeat with m in menu bar items of menu bar 1
+                set out to out & "MENU " & (name of m) & linefeed
+                try
+                  repeat with i in menu items of menu 1 of m
+                    set out to out & "   " & (name of i as text) & linefeed
+                    try
+                      repeat with k in menu items of menu 1 of i
+                        set out to out & "        " & (name of k as text) & linefeed
+                      end repeat
+                    end try
+                  end repeat
+                end try
+              end repeat
+              return out
+            end tell
+          end run
           A
+          osascript menus.scpt "$p"; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -58,35 +66,37 @@ jobs:
           path: ~/shots
           retention-days: 3
 
-  build:
-    name: The game on an iPhone Duo
-    runs-on: xcode-27
-    timeout-minutes: 40
+  organizer:
+    name: What Xcode shows for a finished archive
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        shell: bash
+      - name: Get past the first window, then open an archive
         run: |
-          set -o pipefail; brew install xcodegen; xcodegen generate
-          xcodebuild build -project Amerikano.xcodeproj -scheme Amerikano -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee build.log || { grep -nE "error:" build.log | sort -u | head; exit 1; }
-          mkdir -p ~/app; ditto -c -k --keepParent build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app ~/app/Amerikano.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-27
-          path: ~/app
-          retention-days: 3
-      - name: Closed
-        shell: bash
-        run: |
-          mkdir -p ~/shots; app=build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app; b=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $app/Info.plist)
-          id=$(xcrun simctl list devices available | grep "iPhone Duo" | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1; xcrun simctl install "$id" $app; xcrun simctl launch "$id" "$b" -screenshot login -shotLang tr; sleep 15
-          for s in login home-continue newgame table question opening new-group result settings lobby-quick-host rules hand-5; do
-            xcrun simctl launch --terminate-running-process "$id" "$b" -screenshot $s -shotLang tr -AppleLanguages "(tr)" > /dev/null; sleep 7; xcrun simctl io "$id" screenshot ~/shots/closed-$s.png 2>&1 | tail -1
-          done; sips -g pixelWidth -g pixelHeight ~/shots/closed-table.png
+          set +e; mkdir -p ~/shots; shot() { screencapture -x ~/shots/$1.png; }
+          brew install xcodegen cliclick > /dev/null 2>&1; python3 -m venv ~/py; ~/py/bin/pip -q install pillow; git clone -q https://github.com/acanonur/Amerikano.git ~/BirElDaha; cd ~/BirElDaha; xcodegen generate
+          A=build/Amerikano.xcarchive; P=$A/Products/Applications/Amerikano.app; mkdir -p $P $A/dSYMs
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.amerikano.kut" -c "Add :CFBundleShortVersionString string 1.0" -c "Add :CFBundleVersion string 1" -c "Add :CFBundleExecutable string Amerikano" -c "Add :CFBundleName string Amerikano" -c "Add :CFBundlePackageType string APPL" $P/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ArchiveVersion integer 2" -c "Add :Name string Amerikano" -c "Add :SchemeName string Amerikano" -c "Add :CreationDate date $(date '+%a %b %d %T %Z %Y')" -c "Add :ApplicationProperties dict" -c "Add :ApplicationProperties:ApplicationPath string Applications/Amerikano.app" -c "Add :ApplicationProperties:CFBundleIdentifier string com.amerikano.kut" -c "Add :ApplicationProperties:CFBundleShortVersionString string 1.0" -c "Add :ApplicationProperties:CFBundleVersion string 1" -c "Add :ApplicationProperties:Architectures array" -c "Add :ApplicationProperties:Architectures:0 string arm64" $A/Info.plist
+          cat > ~/button.py <<'P'
+          import sys
+          from PIL import Image
+          im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size; s = w / 1024
+          blue = [(x, y) for y in range(h // 2, int(h * .9)) for x in range(int(w * .3), int(w * .75)) if im.getpixel((x, y))[2] > 230 and im.getpixel((x, y))[0] < 40]
+          rows = {}
+          for x, y in blue: rows.setdefault(y, []).append(x)
+          wide = [y for y, xs in rows.items() if max(xs) - min(xs) > 100 * s]
+          print(round((min(wide) + max(wide)) / 2 / s))
+          P
+          open -a Xcode; sleep 25; shot 1-first; y=$(~/py/bin/python ~/button.py ~/shots/1-first.png); echo "button at $y"
+          for up in 236 197 158 118 52; do cliclick c:350,$((y - up)); sleep 1; done; shot 2-nothing-ticked; cliclick c:512,$y; sleep 20; shot 3-after
+          open $A; sleep 25; shot 4-archive; open Amerikano.xcodeproj; sleep 60; shot 5-project; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: duo-closed
+          name: organizer
           path: ~/shots
           retention-days: 3
