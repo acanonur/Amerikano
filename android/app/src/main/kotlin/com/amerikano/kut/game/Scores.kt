@@ -202,12 +202,14 @@ fun ScoreSheet(s: GameState, mySeat: Int, onClose: () -> Unit) {
     var detail by remember { mutableStateOf<Int?>(null) }
     val shown = detail
     SheetPanel(if (shown == null) L("score.title") else L("score.detailTitle", shown + 1), { if (shown == null) onClose() else detail = null }, footer = {
-        if (shown == null) Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).background(Theme.accent, RoundedCornerShape(M.radiusChip)).padding(horizontal = M.s),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            FitText(L("score.total"), Theme.bodyStrong, Theme.onAccent, Modifier.width(FIRST), TextAlign.Start)
-            for (p in s.players) Number("${p.totalScore}", Theme.onAccent, bold = true)
+        if (shown == null) {
+            val spoken = spoken(s, mySeat, L("score.total")) { it.totalScore }
+            Column(
+                Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }.background(Theme.accent, RoundedCornerShape(M.radiusChip)).padding(M.s, 6.dp),
+            ) {
+                Txt(L("score.total"), Theme.label, Theme.onAccent)
+                Columns(s, "") { Number("${it.totalScore}", Theme.onAccent, bold = true) }
+            }
         }
     }) { if (shown == null) AllHands(s, mySeat) { detail = it } else HandDetail(s, shown, mySeat) }
 }
@@ -217,25 +219,29 @@ private fun ColumnScope.AllHands(s: GameState, mySeat: Int, onHand: (Int) -> Uni
     val played = s.players.first().handScores.size
     Txt(L("result.lowestWins"), Theme.body, Theme.inkSoft)
     if (played > 0) Txt(L("score.tapRow"), Theme.body, Theme.inkSoft)
-    Row(Modifier.fillMaxWidth().padding(horizontal = M.s), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Spacer(Modifier.width(FIRST))
-        for (p in s.players) FitText(nameOf(p, mySeat), Theme.label, Theme.ink, Modifier.weight(1f), least = 0.55f)
-    }
+    // Every row says the names, so TalkBack does not need this line.
+    Columns(s, L("score.hands"), Modifier.padding(horizontal = M.s).clearAndSetSemantics { }) { FitText(nameOf(it, mySeat), Theme.label, Theme.ink, Modifier.weight(1f), least = 0.55f) }
     for (i in 0 until played) {
         val shape = RoundedCornerShape(M.radiusChip)
-        val spoken = L("score.hand", i + 1) + ": " + s.players.joinToString(", ") { nameOf(it, mySeat) + " " + L("common.points", it.handScores.getOrElse(i) { 0 }) }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(Theme.surface).border(1.5.dp, Theme.line, shape).tappable { onHand(i) }
+        val spoken = spoken(s, mySeat, L("score.hand", i + 1)) { it.handScores.getOrElse(i) { 0 } }
+        Columns(
+            s, "${i + 1}.",
+            Modifier.heightIn(min = 60.dp).clip(shape).background(Theme.surface).border(1.5.dp, Theme.line, shape).tappable { onHand(i) }
                 .clearAndSetSemantics { contentDescription = spoken; onClick { onHand(i); true } }.padding(horizontal = M.s),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            FitText(L("score.hand", i + 1), Theme.label, Theme.ink, Modifier.width(FIRST), TextAlign.Start)
-            for (p in s.players) { val v = p.handScores.getOrElse(i) { 0 }; Number("$v", Theme.ink, gold = v == 0) }
-        }
+        ) { val v = it.handScores.getOrElse(i) { 0 }; Number("$v", Theme.ink, gold = v == 0) }
     }
 }
 
-private val FIRST = 76.dp
+private fun spoken(s: GameState, mySeat: Int, row: String, points: (PlayerState) -> Int): String =
+    row + ": " + s.players.joinToString(", ") { nameOf(it, mySeat) + " " + L("common.points", points(it)) }
+
+/** One line of the score table: a narrow column (the names need the room), then one for every player. */
+@Composable
+private fun Columns(s: GameState, first: String, modifier: Modifier = Modifier, cell: @Composable RowScope.(PlayerState) -> Unit) =
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FitText(first, Theme.label, Theme.ink, Modifier.width(46.dp), TextAlign.Start)
+        for (p in s.players) cell(p)
+    }
 
 @Composable
 private fun RowScope.Number(text: String, ink: androidx.compose.ui.graphics.Color, bold: Boolean = false, gold: Boolean = false) = Box(

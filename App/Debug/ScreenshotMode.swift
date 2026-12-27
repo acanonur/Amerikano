@@ -26,6 +26,8 @@ enum ScreenshotMode {
         case firstPlay = "first-play"
         case table
         case late
+        // Late in a hand with a picked card that groups on the table take, and the card she could throw, framed by "Hint".
+        case marked, hint
         case question
         case opening
         case arrange
@@ -126,12 +128,10 @@ enum ScreenshotMode {
             return game(scenes.firstTurn())
         case .flightDraw:
             return game(scenes.firstTurn())
-        case .firstPlay, .flightThrow:
-            var s = scenes.firstTurn()
-            try? s.apply(.drawDeck, by: 0)          // she has drawn: the "meld / discard" part of her turn
-            return game(s)
+        case .firstPlay, .flightThrow, .hint: return game(drawn(scenes.firstTurn()))
         case .table, .newGroup, .leave, .help, .groups, .layOff: return game(scenes.table())
         case .late: return game(scenes.late())
+        case .marked: return game(scenes.late().map(drawn))
         case .question: return game(scenes.question())
         case .opening, .arrange, .flightOpen, .goal: return game(scenes.opening())
         case .scores: return game(scenes.thirdHand())
@@ -141,6 +141,13 @@ enum ScreenshotMode {
     }
 
     private static var scenes: DemoScenes { DemoScenes(playerName: playerName) }
+
+    /// She has drawn: the "meld / discard" part of her turn.
+    private static func drawn(_ s: GameState) -> GameState {
+        var s = s
+        try? s.apply(.drawDeck, by: 0)
+        return s
+    }
 
     @MainActor private static func game(_ state: GameState?) -> AnyView {
         AnyView(GameView(session: HostSession(state: state ?? scenes.firstTurn(), mySeat: 0), onExit: {}))
@@ -159,6 +166,11 @@ enum ScreenshotMode {
         case .flightThrow: return .discard(card: me.hand[5].id)
         default: return nil
         }
+    }
+
+    /// The first card of hers that a group takes.
+    static func fitting(in s: GameState) -> Int? {
+        s.players[0].hand.first { !Advisor.legalTargets(state: s, seat: 0, card: $0.id).isEmpty }?.id
     }
 
     /// The first card of hers that a group takes in more than one way.

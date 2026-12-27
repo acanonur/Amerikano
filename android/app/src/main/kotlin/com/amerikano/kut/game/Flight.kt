@@ -81,7 +81,7 @@ class FlightBoard {
         return if (fresh.size > 3) emptyList() else fresh
     }
 
-    /** Groups can be scrolled out of sight; their cards then fly to the edge of the table. */
+    /** On a very full table some groups are only counted; their cards then fly to the table as such. */
     internal fun target(f: Flight): Rect? {
         val table = places[Spot.Table]
         if (f.to !is Spot.Group || table == null) return places[f.to]
@@ -153,7 +153,7 @@ private fun FlyingCard(flight: Flight, board: FlightBoard, origin: () -> Offset)
     val progress = remember { Animatable(0f) }
     val width = 76.dp
     val widthPx = with(LocalDensity.current) { width.toPx() }
-    val shortGroup = with(LocalDensity.current) { 45.dp.toPx() }
+    val heightPx = with(LocalDensity.current) { cardHeight(width).toPx() }
     LaunchedEffect(Unit) {
         withFrameNanos { }                                   // after this the new places are known
         if (board.places[flight.from] != null && board.target(flight) != null) progress.animateTo(1f, tween(FlightBoard.duration, easing = FastOutSlowInEasing))
@@ -163,7 +163,7 @@ private fun FlyingCard(flight: Flight, board: FlightBoard, origin: () -> Offset)
     fun scale(spot: Spot, r: Rect) = when (spot) {
         is Spot.Seat -> 0.45f
         is Spot.OneCard, Spot.Deck, Spot.Discard -> (r.width / widthPx).coerceIn(0.5f, 1.8f)
-        else -> if (r.height < shortGroup) 0.4f else 0.85f
+        else -> (r.height / heightPx).coerceIn(0.4f, 0.85f)             // as high as the small cards
     }
     Box(
         Modifier.size(width, cardHeight(width)).graphicsLayer {

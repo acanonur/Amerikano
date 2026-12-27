@@ -83,17 +83,20 @@ fun CardView(
     }
 }
 
+/** The only sign with two digits is drawn narrower, as on printed cards: otherwise the next card in the hand covers its 0. */
+fun CacheDrawScope.measureNumber(card: Card, pixels: Float, measurer: TextMeasurer): TextLayoutResult {
+    val ten = card.rank == 10
+    val style = Theme.text(pixels.toSp(), if (ten) FontWeight.ExtraBold else FontWeight.Bold, 1.0.em)
+    val narrow = style.copy(letterSpacing = (-0.12).em, textGeometricTransform = TextGeometricTransform(scaleX = 0.72f))
+    return measurer.measure(card.sign, if (ten) narrow else style, softWrap = false, maxLines = 1)
+}
+
 private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, selected: Boolean, onTray: Boolean, measurer: TextMeasurer): DrawResult {
     val w = size.width
     val h = size.height
     val corner = CornerRadius(w * 0.10f)
     val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
     val edge = (if (w >= 110.dp.toPx()) 2.5f else if (w < 40.dp.toPx()) 1f else 1.5f).dp.toPx()
-    fun measure(text: String, share: Float, weight: FontWeight, narrow: Boolean = false): TextLayoutResult = measurer.measure(
-        text,
-        Theme.text((w * share).toSp(), weight, 1.0.em).let { if (narrow) it.copy(letterSpacing = (-0.12).em, textGeometricTransform = TextGeometricTransform(scaleX = 0.72f)) else it },
-        softWrap = false, maxLines = 1,
-    )
 
     val parts = ArrayList<DrawScope.() -> Unit>()
     if (hidden) {
@@ -112,7 +115,7 @@ private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, sel
             drawPath(inner, Theme.cardLattice, style = Stroke(maxOf(1.6.dp.toPx(), w * 0.025f)))
         }
     } else if (card.isJoker) {
-        val word = measure("JOKER", 0.17f, FontWeight.ExtraBold)
+        val word = measurer.measure("JOKER", Theme.text((w * 0.17f).toSp(), FontWeight.ExtraBold, 1.0.em), softWrap = false, maxLines = 1)
         val crown = crown(Offset(w * 0.24f, h * 0.44f), Size(w * 0.52f, w * 0.36f))
         parts.add {
             withSquare(w * 0.10f, w * 0.09f, w * 0.30f) { draw(Glyph.STAR, ink) }
@@ -120,15 +123,13 @@ private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, sel
             drawText(word, ink, Offset((w - word.size.width) / 2, h * 0.88f - word.size.height))
         }
     } else {
-        // The only sign with two digits is drawn narrower, as on printed cards: otherwise the next card in the hand covers its 0.
-        val ten = card.rank == 10
-        val rank = measure(card.sign, 0.40f, if (ten) FontWeight.ExtraBold else FontWeight.Bold, narrow = ten)
+        val rank = measureNumber(card, w * 0.40f, measurer)
         val suit = card.suit ?: Suit.SPADES
         val base = w * 0.38f                                        // the line the number stands on
         val small = suitPath(suit, Offset(w * 0.085f, base + w * 0.055f), w * 0.25f)
         val big = suitPath(suit, Offset(w * 0.42f, h - w * 0.14f - w * 0.48f), w * 0.48f)
         parts.add {
-            drawText(rank, ink, Offset(w * if (ten) 0.05f else 0.08f, base - rank.firstBaseline))
+            drawText(rank, ink, Offset(w * if (card.rank == 10) 0.05f else 0.08f, base - rank.firstBaseline))
             drawPath(small, ink)
             drawPath(big, ink)
         }

@@ -196,7 +196,7 @@ extension View {
     /// (The trait `isModal` is not the way: every part of the panel gets it, and its scrolling part then silences the title and the
     /// buttons beside it.)
     func covered<Panel: View>(_ shown: Bool, @ViewBuilder by panel: () -> Panel) -> some View {
-        accessibilityHidden(shown).overlay {
+        notRead(when: shown).overlay {
             ZStack { if shown { panel().transition(.opacity) } }
                 .animation(Theme.anim(0.2), value: shown)
         }

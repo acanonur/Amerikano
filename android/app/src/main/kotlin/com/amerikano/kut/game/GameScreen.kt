@@ -6,14 +6,12 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,11 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -181,25 +178,25 @@ private fun worstCase(width: Float, h: Heights): Float {
     return h.button + h.goal + h.plates(true) + 64 + h.banner + PILES + h.tools(width) + handHeight(15, handWidth(width), cardW, h.font) + 7 * gap
 }
 
-private class Sizes(val cardW: Float, val compactPlates: Boolean, /** No room for whole groups: all of them in short (MiniGroups). */ val smallTable: Boolean)
+private class Sizes(val cardW: Float, val compactPlates: Boolean)
 
 /**
  * Her cards and the players' plates keep one size while she draws, plays and opens: they are worked out for the draw, the
  * moment that needs the most room. Only the table in between grows and shrinks, so nothing she looks at or touches moves.
  */
-private fun sizes(s: GameState, table: TableState, room: Int, width: Float, height: Float, stage: Float, h: Heights): Sizes {
+private fun sizes(s: GameState, table: TableState, room: Int, width: Float, height: Float, h: Heights): Sizes {
     val base = AppSettings.cardScale.hand.value
     val hand = s.players[table.seat].hand
-    fun left(factor: Float, compact: Boolean, stage: Float): Float {
+    /** What is left for the table while she draws, with plates of full height. */
+    fun left(factor: Float): Float {
         val cards = handHeight(hand, table.hand, room, handWidth(width), (base * factor).roundToInt().toFloat(), h.font)
         val top = h.button + h.goal + if (table.session.roomCode != null) h.code else 0f
-        return height - 7 * gap - top - h.plates(compact) - h.banner - stage - h.tools(width) - cards
+        return height - 7 * gap - top - h.plates(false) - h.banner - PILES - h.tools(width) - cards
     }
-    // With groups on the table there has to be room for one whole row of cards; half-cut cards would be worse than all groups in short.
+    // With groups on the table her cards and the plates give up some of their room for two rows of small cards.
     val need = if (s.melds.isEmpty()) 90f else 170f
-    val factor = listOf(1f, 0.95f, 0.9f).firstOrNull { left(it, false, PILES) >= need } ?: 0.85f
-    val compact = left(factor, false, PILES) < need
-    return Sizes((base * factor).roundToInt().toFloat(), compact, left(factor, compact, stage) < need)
+    val factor = listOf(1f, 0.95f, 0.9f).firstOrNull { left(it) >= need } ?: 0.85f
+    return Sizes((base * factor).roundToInt().toFloat(), left(factor) < need)
 }
 
 // MARK: The table
@@ -213,7 +210,7 @@ private fun Table(table: TableState, s: GameState, width: Float, height: Float) 
     val stage = if (playing) ACTIONS else PILES
     val room = me.hand.size + if (playing) 0 else 1                 // during a turn she holds one card more
     val h = Heights(LocalDensity.current.fontScale, quietHeight().value)
-    val size = sizes(s, table, room, width, height, stage, h)
+    val size = sizes(s, table, room, width, height, h)
     val own = handWidth(width).dp
     val tray = table.tray
     val moving = table.moving(s)
@@ -227,7 +224,7 @@ private fun Table(table: TableState, s: GameState, width: Float, height: Float) 
                 onChange = table::changeTray, onHelp = table::fillTray, onOpen = table::commitTray, onNotReady = table::trayIsNotReady, onClose = table::closeTray,
             ) else {
                 Plates(s, table.seat, size.compactPlates)
-                TableSection(table, s, size.smallTable, own, FlightBoard.hiddenOnTable(moving, s), Modifier.weight(1f).spot(Spot.Table))
+                TableSection(table, s, FlightBoard.hiddenOnTable(moving, s), Modifier.weight(1f).spot(Spot.Table))
                 CoachBanner(table.coach(s), myTurn, table.step(s), Modifier.height(h.banner.dp))
                 Box(Modifier.fillMaxWidth().height(stage.dp)) {
                     if (playing) Actions(table, s, me) else Piles(table, s, canDraw = myTurn, landing = moving.any { it.kind == Move.Kind.discard })
@@ -268,48 +265,45 @@ private fun Plates(s: GameState, seat: Int, compact: Boolean) = Row(horizontalAr
 
 // MARK: The groups on the table
 
+/**
+ * All groups are in sight at all times: with whole cards and their names as long as there is room for that, then as small cards,
+ * and where even these would be hard to read (a crowded table while the others play) in short.
+ */
 @Composable
-private fun TableSection(table: TableState, s: GameState, small: Boolean, width: Dp, flying: Set<Int>, modifier: Modifier) {
-    val targets = table.targets(s).mapTo(HashSet()) { it.meld }
+private fun TableSection(table: TableState, s: GameState, flying: Set<Int>, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val (width, height) = maxWidth to maxHeight
     val shape = RoundedCornerShape(M.radiusPanel)
-    if (small && s.melds.isEmpty()) Box(modifier.fillMaxWidth().clip(shape).background(Theme.feltDeep).padding(horizontal = M.m), contentAlignment = Alignment.CenterStart) {
-        FitText(L("table.empty"), Theme.bodyStrong, Theme.onFelt, align = TextAlign.Start, maxLines = 2, least = 0.75f)
-    } else if (small) {
-        val spoken = if (targets.isNotEmpty()) L("coach.pickTarget") else L("table.summary", s.melds.size)
-        // Every group is always in sight; a tap shows them large.
-        Row(
-            modifier.fillMaxWidth().clip(shape).background(Theme.feltDeep).then(if (targets.isNotEmpty()) Modifier.border(3.dp, Theme.accent, shape) else Modifier)
-                .tappable { table.sheet = Sheet.Table }.semantics { contentDescription = spoken }.padding(horizontal = M.s, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            MiniGroups(s.players.flatMap { p -> s.melds.filter { it.owner == p.id } }, targets, flying, Modifier.weight(1f).fillMaxHeight())
-            Glyph(Glyph.RIGHT, 18.dp, Theme.onFelt)
+    val light = Modifier.fillMaxSize().background(Theme.feltDeep.copy(alpha = 0.55f), shape)
+    val owners = s.players.map { p -> s.melds.filter { it.owner == p.id } }.filter { it.isNotEmpty() }
+    val targets = table.targets(s).mapTo(HashSet()) { it.meld }
+    val line = 25 * LocalDensity.current.fontScale
+    when {
+        owners.isEmpty() && height < 90.dp -> Box(Modifier.fillMaxSize().background(Theme.feltDeep, shape).padding(horizontal = M.m), contentAlignment = Alignment.CenterStart) {
+            FitText(L("table.empty"), Theme.bodyStrong, Theme.onFelt, align = TextAlign.Start, maxLines = 2, least = 0.75f)
         }
-    } else Box(modifier.fillMaxWidth().clip(shape).background(Theme.feltDeep.copy(alpha = 0.55f))) {
-        if (s.melds.isEmpty()) GoalPicture(s.contract) else {
-            val scroll = rememberScrollState()
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(M.s)) { Melds(s, table.seat, targets, width, table.selected, flying, marked = true, onTap = table::tapGroup) }
-            // What somebody else just put down must be in sight. While she is playing nothing moves by itself.
-            val newest = s.moves?.lastOrNull()
-            val speed = anim<Float>(250)
-            LaunchedEffect(newest?.seq) {
-                val group = newest?.let { groupOf(it, s) } ?: return@LaunchedEffect
-                if (s.current == table.seat) return@LaunchedEffect
-                withFrameNanos { }
-                val at = table.board.places[Spot.Group(group)] ?: return@LaunchedEffect
-                val panel = table.board.places[Spot.Table] ?: return@LaunchedEffect
-                if (at.top < panel.top || at.bottom > panel.bottom) scroll.animateScrollBy(at.center.y - panel.center.y, speed)
-            }
-        }
+        owners.isEmpty() -> Box(light) { GoalPicture(s.contract) }
+        SmallLayout.wholeHeight(owners, AppSettings.cardScale.meld.value, width.value, line) <= height.value ->
+            Box(light.padding(M.s)) { Melds(s, table.seat, targets, width, table.selected, flying, marked = true, onTap = table::tapGroup) }
+        else -> AllInSight(table, owners.flatten(), targets, flying, width, height)
     }
 }
 
-/** The group a move touched, if any. */
-private fun groupOf(m: Move, s: GameState): Int? = when (m.kind) {
-    Move.Kind.open -> s.melds.firstOrNull { it.owner == m.seat }?.id
-    Move.Kind.newGroup -> s.melds.lastOrNull { it.owner == m.seat }?.id
-    Move.Kind.layOff, Move.Kind.swapJoker -> m.card?.let { s.groupWith(it.id) }?.id
-    else -> null
+/** A tap shows the groups large, with the names of their owners. Only on a small card group that takes her card it adds the card. */
+@Composable
+private fun AllInSight(table: TableState, melds: List<Meld>, targets: Set<Int>, flying: Set<Int>, width: Dp, height: Dp) {
+    val air = if (height < 120.dp) 4 else 12
+    val cards = SmallLayout.arrange(melds, width.value - 42, height.value - 2 * air)
+    val marksTable = cards == null && targets.isNotEmpty()
+    val shape = RoundedCornerShape(M.radiusPanel)
+    val spoken = if (marksTable) L("coach.pickTarget") else L("table.summary", melds.size)
+    Box(
+        Modifier.fillMaxSize().clip(shape).background(Theme.feltDeep).then(if (marksTable) Modifier.border(3.dp, Theme.accent, shape) else Modifier)
+            .tappable { table.sheet = Sheet.Table }.semantics { contentDescription = spoken }.padding(end = M.s),
+        contentAlignment = Alignment.CenterEnd,
+    ) { Glyph(Glyph.RIGHT, 18.dp, Theme.onFelt) }
+    if (cards != null) Box(Modifier.fillMaxSize().padding(start = 10.dp - (SmallLayout.GAP / 2).dp), contentAlignment = Alignment.CenterStart) {
+        SmallCards(cards, targets, flying, Modifier.wrapContentSize(unbounded = true), onTap = table::tapGroup)
+    } else MiniGroups(melds, targets, flying, Modifier.fillMaxSize().padding(start = 8.dp, top = 4.dp, end = 30.dp, bottom = 4.dp))
 }
 
 /**
@@ -331,7 +325,9 @@ fun Melds(
             for (m in own) key(m.id) {
                 MeldView(
                     m, AppSettings.cardScale.meld,
-                    (if (marked) Modifier.spot(Spot.Group(m.id)) else Modifier).then(if (m.id == wanted) Modifier.bringIntoViewRequester(sight) else Modifier).tappable { onTap(m) },
+                    (if (marked) Modifier.spot(Spot.Group(m.id)) else Modifier).then(if (m.id == wanted) Modifier.bringIntoViewRequester(sight) else Modifier)
+                        // TalkBack calls only those a button that take the card. A tap on another group is answered in the banner.
+                        .then(if (m.id in targets) Modifier.tappable { onTap(m) } else Modifier.catchTouches { onTap(m) }),
                     highlighted = m.id in targets, maxWidth = width - 16.dp, flying = flying,
                 )
             }

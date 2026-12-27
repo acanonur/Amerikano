@@ -1,8 +1,8 @@
 import SwiftUI
 import AmerikanoCore
 
-/// All groups on the table in short, for the moments in which there is no room for whole cards: on a phone that is while the
-/// others play and while she draws. "7 ♠♥♦" is a set, "3 4 5 ♠" a run. The letters are as large as the room allows.
+/// All groups on the table in short, for the moments in which even small cards (`SmallCards`) would be hard to read: a crowded
+/// table while the others play. "7 ♠♥♦" is a set, "3 4 5 ♠" a run. The letters are as large as the room allows.
 struct MiniGroups: View {
     let melds: [Meld]
     /// The groups that take the card she has picked.

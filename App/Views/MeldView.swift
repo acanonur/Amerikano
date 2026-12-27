@@ -24,13 +24,22 @@ struct MeldView: View {
         L10n.groupName(kind: meld.kind, size: meld.cards.count)
     }
 
-    /// Kart aralığı: örtüşme en fazla %42; dar alanda daha da sıkışır.
-    private var step: CGFloat {
-        let ideal = width * 0.58
-        guard let maxWidth, meld.cards.count > 1 else { return ideal }
-        let inner = maxWidth - 2 * pad
-        return min(ideal, max(width * 0.36, (inner - width) / CGFloat(meld.cards.count - 1)))
+    /// What VoiceOver says.
+    static func spoken(_ meld: Meld) -> String {
+        L("a11y.meld", caption(for: meld), meld.cards.map { L10n.cardName($0) }.joined(separator: ", "))
     }
+
+    /// Kart aralığı: örtüşme en fazla %42; dar alanda daha da sıkışır.
+    private static func step(_ meld: Meld, card: CGFloat, pad: CGFloat, maxWidth: CGFloat?) -> CGFloat {
+        let ideal = card * 0.58
+        guard let maxWidth, meld.cards.count > 1 else { return ideal }
+        return min(ideal, max(card * 0.28, (maxWidth - 2 * pad - card) / CGFloat(meld.cards.count - 1)))
+    }
+    /// The whole group with the space around its cards.
+    static func width(_ meld: Meld, card: CGFloat, pad: CGFloat, maxWidth: CGFloat?) -> CGFloat {
+        card + step(meld, card: card, pad: pad, maxWidth: maxWidth) * CGFloat(max(0, meld.cards.count - 1)) + 2 * pad
+    }
+    private var step: CGFloat { Self.step(meld, card: width, pad: pad, maxWidth: maxWidth) }
     private var pad: CGFloat { pt(8) }
     private var cardH: CGFloat { CardView.height(forWidth: width) }
     private var innerWidth: CGFloat { width + step * CGFloat(max(0, meld.cards.count - 1)) }
@@ -71,7 +80,7 @@ struct MeldView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("a11y.meld", Self.caption(for: meld), meld.cards.map { L10n.cardName($0) }.joined(separator: ", ")))
+        .accessibilityLabel(Self.spoken(meld))
         .accessibilityHint(highlighted ? L("a11y.meldHint") : "")
         .accessibilityAddTraits(highlighted ? .isButton : [])
     }

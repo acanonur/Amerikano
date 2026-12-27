@@ -79,7 +79,7 @@ extension FlightBoard {
         return 0.36 * speed.animation
     }
 
-    /// Where a card goes. Groups can be scrolled out of sight; their cards then fly to the edge of the table.
+    /// Where a card goes. On a very full table some groups are only counted; their cards then fly to the table as such.
     fileprivate func target(_ f: Flight) -> CGRect? {
         guard case .meld = f.to, let table = places.all[.table] else { return places.all[f.to] }
         guard let meld = places.all[f.to] else { return table }
@@ -172,7 +172,7 @@ private struct FlyingCard: View {
         switch spot {
         case .seat: return 0.45
         case .card, .deck, .discard: return min(1.8, max(0.5, r.width / width))
-        case .meld, .table, .hand: return r.height < pt(45) ? 0.4 : 0.85          // 0.4: to a group in short
+        case .meld, .table, .hand: return min(0.85, max(0.4, r.height / CardView.height(forWidth: width)))      // as high as the small cards
         }
     }
 

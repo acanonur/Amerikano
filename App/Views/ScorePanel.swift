@@ -27,7 +27,7 @@ struct ScorePanel: View {
     @State private var detail: Int?
 
     private var handsPlayed: Int { state.players.first?.handScores.count ?? 0 }
-    private var firstColumn: CGFloat { pt(76) }
+    private var firstColumn: CGFloat { pt(46) }          // narrow: the names need the room
 
     var body: some View {
         if let hand = detail {
@@ -51,21 +51,25 @@ struct ScorePanel: View {
 
     private var header: some View {
         HStack(spacing: pt(4)) {
-            Color.clear.frame(width: firstColumn, height: 1)
+            Text(L("score.hands")).frame(width: firstColumn, alignment: .leading)
             ForEach(state.players) { p in
-                Text(ScoreText.name(p, mySeat: mySeat))
-                    .font(Theme.label).foregroundStyle(Theme.ink)
-                    .lineLimit(1).minimumScaleFactor(0.55)          // a smaller name rather than half of it
-                    .frame(maxWidth: .infinity)
+                Text(ScoreText.name(p, mySeat: mySeat)).frame(maxWidth: .infinity)
             }
         }
+        .font(Theme.label).foregroundStyle(Theme.ink)
+        .lineLimit(1).minimumScaleFactor(0.55)          // a smaller name rather than half of it
         .padding(.horizontal, Theme.M.s)
+        .accessibilityHidden(true)                      // every row says the names
+    }
+
+    private func spoken(_ row: String, points: (PlayerState) -> Int) -> String {
+        row + ": " + state.players.map { ScoreText.name($0, mySeat: mySeat) + " " + L("common.points", points($0)) }.joined(separator: ", ")
     }
 
     private func row(_ i: Int) -> some View {
         Button { detail = i } label: {
             HStack(spacing: pt(4)) {
-                Text(L("score.hand", i + 1)).font(Theme.label).foregroundStyle(Theme.ink)
+                Text("\(i + 1).").font(Theme.label).foregroundStyle(Theme.ink)
                     .frame(width: firstColumn, alignment: .leading)
                 ForEach(state.players) { p in
                     let v = p.handScores.indices.contains(i) ? p.handScores[i] : 0
@@ -82,24 +86,23 @@ struct ScorePanel: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("score.hand", i + 1) + ": " + state.players.map {
-            ScoreText.name($0, mySeat: mySeat) + " " + L("common.points", $0.handScores.indices.contains(i) ? $0.handScores[i] : 0)
-        }.joined(separator: ", "))
+        .accessibilityLabel(spoken(L("score.hand", i + 1)) { $0.handScores.indices.contains(i) ? $0.handScores[i] : 0 })
         .accessibilityAddTraits(.isButton)
     }
 
     private var totalRow: some View {
-        HStack(spacing: pt(4)) {
-            Text(L("score.total")).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
-                .frame(width: firstColumn, alignment: .leading)
-            ForEach(state.players) { p in
-                Text("\(p.totalScore)").font(Theme.number.bold()).foregroundStyle(Theme.onAccent)
-                    .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L("score.total")).font(Theme.label)
+            HStack(spacing: pt(4)) {
+                Color.clear.frame(width: firstColumn, height: 1)
+                ForEach(state.players) { Text("\($0.totalScore)").font(Theme.number.bold()).frame(maxWidth: .infinity) }
             }
         }
-        .padding(.horizontal, Theme.M.s)
-        .frame(minHeight: pt(64))
+        .foregroundStyle(Theme.onAccent)
+        .padding(.horizontal, Theme.M.s).padding(.vertical, pt(6))
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.accent))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(L("score.total")) { $0.totalScore })
     }
 }
 

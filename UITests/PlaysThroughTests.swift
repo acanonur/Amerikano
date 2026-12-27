@@ -47,23 +47,26 @@ final class PlaysThroughTests: XCTestCase {
         try press("game.help")
         pause(1)
         picture("help")
-        try check(!says("hand.title", look()), "VoiceOver would also read the table behind the panel")
+        try onlyThePanelIsRead()
         try press("game.helpThisHand")
         pause(1)
         picture("what-this-hand-needs")
+        try onlyThePanelIsRead()
         try press("common.close")
         pause(1)
         try press("game.help")
         try press("game.scoreboard")
         pause(1)
         picture("scores")
+        try onlyThePanelIsRead()
         try press("common.close")
         pause(1)
         let hers = cards(look()).map(\.words)
         try press("game.exit")
         pause(1.5)
         picture("leave")
-        try press("game.exit", lowest: true)                        // the same word in the question
+        try onlyThePanelIsRead()
+        try press("game.exit")
         try wait("home.continue")
         pause(1)
         picture("home-after-the-table")
@@ -216,20 +219,20 @@ final class PlaysThroughTests: XCTestCase {
         throw Stuck(description: "“\(told)”, but \(count) cards can be seen")
     }
 
-    /// The picked card fits a group on the table: that group has to be in sight, wherever it was before.
+    /// The picked card fits a group on the table: that group has to be in sight.
     private func addToGroup(_ played: inout Played) throws {
         for _ in 0..<8 {
             let seen = look()
             if let group = seen.first(where: { $0.isButton && isGroup($0.words) }) {
-                let middle = CGPoint(x: group.frame.midX, y: group.frame.midY)
-                if seen.contains(where: { $0.type == .scrollView && $0.frame.contains(middle) }) {
+                let middle = CGPoint(x: group.frame.midX, y: group.frame.midY), pages = seen.filter { $0.type == .scrollView }
+                if pages.isEmpty || pages.contains(where: { $0.frame.contains(middle) }) {
                     picture("add-to-group")
                     tap(group)
                     played.added += 1
                     return
                 }
             } else if let line = seen.first(where: { $0.isButton && matches($0.words, "coach.pickTarget") }) {
-                tap(line)                                       // a small table shows the groups in short; a tap opens the whole cards
+                tap(line)                                       // a very full table only has room for a few letters; a tap opens the whole cards
                 pause(1)
             }
             pause(0.4)
@@ -248,6 +251,12 @@ final class PlaysThroughTests: XCTestCase {
         pause(1)
         try check(cards(look()).map(\.words) != before.map(\.words), "the card did not move")
         picture("card-moved")
+    }
+
+    /// With a panel or a question in front, the table behind it is not read, or she would look for "close" among all her cards.
+    private func onlyThePanelIsRead() throws {
+        let read = look()
+        try check(!says("hand.title", read) && !says("game.drawDeckCount", read), "VoiceOver would also read the table behind the panel: \(read.map(\.words))")
     }
 
     // MARK: Reading the screen
@@ -284,11 +293,10 @@ final class PlaysThroughTests: XCTestCase {
     private func says(_ key: String, _ items: [Item]) -> Bool { items.contains { matches($0.words, key) } }
 
     /// The button with exactly these words, or else one that has more to say ("Desteden çek. 71 kart kaldı").
-    private func find(_ key: String, in items: [Item], lowest: Bool = false) -> Item? {
+    private func find(_ key: String, in items: [Item]) -> Item? {
         let buttons = items.filter { $0.isButton && matches($0.words, key) }
         let exact = buttons.filter { matches($0.words, key, whole: true) }
-        let best = exact.isEmpty ? buttons : exact
-        return lowest ? best.max { $0.frame.midY < $1.frame.midY } : best.first
+        return exact.first ?? buttons.first
     }
 
     private func isCard(_ words: String) -> Bool {
@@ -318,11 +326,11 @@ final class PlaysThroughTests: XCTestCase {
     private func tap(_ item: Item) { point(CGPoint(x: item.frame.midX, y: item.frame.midY)).tap() }
 
     /// Waits until the button is there and stands still, and presses it. Further down on a long page it rolls there.
-    private func press(_ key: String, lowest: Bool = false, within seconds: Double = 30, line: UInt = #line) throws {
+    private func press(_ key: String, within seconds: Double = 30, line: UInt = #line) throws {
         let end = Date().addingTimeInterval(seconds)
         var before = CGRect.null
         while Date() < end {
-            guard let item = find(key, in: look(), lowest: lowest) else { before = .null; pause(0.4); continue }
+            guard let item = find(key, in: look()) else { before = .null; pause(0.4); continue }
             if item.frame.midY > app.frame.maxY - 10 { app.swipeUp(velocity: .slow); continue }
             if item.frame == before { tap(item); pause(0.4); return }
             before = item.frame

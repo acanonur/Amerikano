@@ -42,8 +42,10 @@ class DemoScenes(private val playerName: String) {
     fun question(): GameState = play(6uL) { s ->
         s.phase == Phase.draw && s.current != 0 && s.lastDiscardBy != 0 && s.melds.size >= 2 && ClaimDesk().run { sync(s); step(s) } == ClaimDesk.Step.Ask(listOf(0))
     }
-    /** Late in the first hand: everybody has opened and she is to draw. So many groups the table has to show in short. */
+    /** Late in the first hand: everybody has opened and she is to draw. There is no room for so many whole cards. */
     fun late(): GameState = play(24uL) { s -> s.current == 0 && s.phase == Phase.draw && s.handIndex == 0 && s.players.all { it.opened } && s.melds.size >= 9 }
+    /** The same, and she has drawn. */
+    fun latePlay(): GameState = late().applying(Action.DrawDeck, 0)
     /** Her turn in the third hand: the points of two hands are written down. */
     fun thirdHand(): GameState = play(3uL) { s -> s.current == 0 && s.phase == Phase.draw && s.handIndex == 2 }
     fun finishedHand(): GameState = play(3uL) { s -> s.phase == Phase.handOver && s.handIndex == 1 }

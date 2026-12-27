@@ -13,7 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** All groups in short, while there is no room for whole cards on the table (docs/DESIGN.md §4.4). */
+/** All groups in short, while there is no room for small cards on the table (docs/DESIGN.md §4.4). */
 class MiniGroupsTest {
     private var cards = 0
     private var groups = 0

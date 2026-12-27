@@ -2,7 +2,8 @@
 """Plays the Android app on a running emulator (or a phone set to English) by pressing the buttons it can see.
 
 The unit tests run unshrunk code. This proves that the file that goes to the store starts, plays, saves the game and
-brings it back: sign in as a guest, follow the lesson, start a game, play three turns, close the app, continue the game.
+brings it back: sign in as a guest, follow the lesson, start a game, play three turns, close the app, continue the game,
+play the hand to its end by doing what "Hint" says, look at the scores, start the next hand.
 
     python3 Tools/android_smoke.py app-release.apk pictures/
 """
@@ -23,6 +24,15 @@ ENGLISH = {key: value.replace("\\$", "$") for key, value in
 def text(key):
     """The English text up to the first value that is filled in."""
     return re.split(r"%", ENGLISH[key])[0].strip()
+
+
+def pattern(key):
+    """The English text as a regular expression: any words can stand where a value is filled in."""
+    return re.sub(r"%(\d+\\\$)?[sd]", ".+", re.escape(ENGLISH[key]))
+
+
+def says(key, items):
+    return any(re.search(pattern(key), i.words) for i in items)
 
 
 def adb(*args, check=True):
@@ -52,6 +62,18 @@ def look():
             return [Item(n) for n in ET.fromstring(xml).iter("node")]
         time.sleep(1)
     raise SystemExit("the screen cannot be read:\n" + out)
+
+
+def can_be_pressed(item, items):
+    """The words of a tile stand on the tile itself or on a node inside it; in both cases something of the same size takes the tap."""
+    return any(i.clickable and abs(i.left - item.left) < 25 and abs(i.right - item.right) < 25 and
+               abs(i.top - item.top) < 25 and abs(i.bottom - item.bottom) < 25 for i in items)
+
+
+def button(key, items):
+    """A button with just these words, or else the tile that has them among others ("Draw a card. 53 cards left")."""
+    exact = [i for i in items if re.fullmatch(pattern(key), i.words)]
+    return next(iter(exact + [i for i in items if re.search(pattern(key), i.words) and can_be_pressed(i, items)]), None)
 
 
 def find(words, items=None):
@@ -97,6 +119,27 @@ def last_card(items):
     return hers[-1] if hers else None
 
 
+CARD = r"(\S+ of (spades|hearts|diamonds|clubs)|Joker)"
+
+
+def is_group(item):
+    name, _, held = item.words.partition(": ")
+    return bool(held) and all(re.fullmatch(CARD, card, re.I) for card in held.split(", "))
+
+
+def cards(items):
+    """All cards she holds, row by row."""
+    title = find(text("hand.title"), items)
+    hers = [i for i in items if title and i.top > title.top and re.fullmatch(CARD, i.words, re.I)]
+    rows = []
+    for card in sorted(hers, key=lambda i: i.top):
+        if rows and card.top - rows[-1][0].top < (card.bottom - card.top) // 4:
+            rows[-1].append(card)
+        else:
+            rows.append([card])
+    return [card for row in rows for card in sorted(row, key=lambda i: i.left)]
+
+
 def number_of_cards(items):
     title = find(text("hand.title"), items)
     return int(re.search(r"\d+", title.words).group()) if title else 0
@@ -125,6 +168,106 @@ def play(turns):
     if thrown < turns:
         shot("stuck")
         raise SystemExit(f"only {thrown} turns in five minutes. On the screen: {[i.words for i in look() if i.words]}")
+
+
+def stop(why, picture):
+    shot(picture)
+    raise SystemExit(f"{why}. On the screen: {[i.words for i in look() if i.words]}")
+
+
+# What the banner says when she has drawn and has to do something with her cards.
+HER_MOVE = ["coach.discardPrompt", "coach.missingToOpen", "coach.missingOneToOpen", "coach.openMissingOne", "coach.missingToFinish",
+            "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.noHint"]
+
+
+def play_to_the_end(seconds):
+    """Asks for a hint in every turn and does what it says, until the hand is over: one look, one tap."""
+    done = dict(turns=0, openings=0, added=0, questions=0)
+    end = time.time() + seconds
+    while time.time() < end:
+        items = look()
+        if button("result.next", items) or button("result.finish", items):
+            return done
+        put = button("tray.put", items) or button("tray.finishHand", items)
+        take, no = button("claim.take", items), button("claim.pass", items)
+        where = button("table.toFront", items) or button("table.toBack", items) or button("table.swapJoker", items)
+        throw = button("game.discardCard", items)
+        show = button("game.showOpening", items) or button("game.showNewGroup", items)
+        deck = button("game.drawDeck", items)
+        if put:
+            shot(f"6-tray-{done['openings'] + 1}")
+            put.tap()
+            done["openings"] += 1
+            time.sleep(1)
+        elif take and no:                                    # she says yes and no in turn
+            done["questions"] += 1
+            (take if done["questions"] % 2 else no).tap()
+        elif where:
+            shot("6-where")
+            where.tap()
+            done["added"] += 1
+        elif throw and says("coach.pickTarget", items):
+            add_to_group()
+            done["added"] += 1
+        elif throw:
+            if number_of_cards(items) != len(cards(items)):
+                stop(f"{number_of_cards(items)} cards, but {len(cards(items))} can be seen", "6-card-missing")
+            throw.tap()
+            done["turns"] += 1
+        elif show:
+            show.tap()
+        elif deck:
+            pile = button("game.drawDiscard", items)
+            if says("coach.hintDeck", items):
+                deck.tap()
+            elif says("coach.hintPile", items) and pile:
+                pile.tap()
+            else:
+                press("hand.hint")
+        elif any(says(key, items) for key in HER_MOVE):
+            if says("coach.noHint", items):
+                last_card(items).tap()
+            else:
+                press("hand.hint")
+        time.sleep(0.4)
+    stop(f"the hand is not over after {seconds} seconds: {done}", "6-stuck")
+
+
+def add_to_group():
+    """The picked card fits a group on the table: that group has to be in sight."""
+    for _ in range(8):
+        items = look()
+        group = next((i for i in items if is_group(i) and can_be_pressed(i, items)), None)
+        if group:
+            shot("6-add-to-group")
+            return group.tap()
+        # A very full table only has room for a few letters; a tap opens the whole cards.
+        strip = next((i for i in items if re.search(pattern("coach.pickTarget"), i.words) and can_be_pressed(i, items)), None)
+        if strip:
+            strip.tap()
+            time.sleep(1)
+        time.sleep(0.4)
+    stop("she is asked to tap a group that cannot be seen", "6-group-out-of-sight")
+
+
+def scores_and_next_hand():
+    shot("7-result")
+    press("game.scoreboard")
+    shot("7-scores")
+    first = text("score.hand") + " 1: "
+    wait(first).tap()
+    time.sleep(1)
+    shot("7-scores-of-one-hand")
+    press("common.close")                                    # back to all hands
+    press("common.close")
+    press("result.next")
+    wait(ENGLISH["game.handOf"].replace("%1$d", "2").replace("%2$d", "4"))
+    time.sleep(3)                                            # the cards are dealt
+    shot("8-second-hand")
+    suits = [card.words.split()[-1].lower() for card in cards(look())]
+    changes = sum(a != b for a, b in zip(suits, suits[1:]))
+    if len(suits) < 13 or changes != len(set(suits)) - 1:
+        raise SystemExit(f"the cards of the second hand are not sorted: {suits}")
 
 
 def lesson():
@@ -179,12 +322,17 @@ def main(apk):
     press("home.continue")
     wait(text("hand.title"))
     shot("5-continued")
+    began = time.time()
+    done = play_to_the_end(900)
+    print(f"the hand is over after {done['turns']} more turns of hers in {time.time() - began:.0f} seconds: {done['openings']} openings and "
+          f"new groups, {done['added']} cards added to groups, {done['questions']} questions")
+    scores_and_next_hand()
     log = adb("logcat", "-d").decode("utf8", "replace")
     trouble = [line for line in log.splitlines() if "FATAL EXCEPTION" in line or f"ANR in {APP}" in line]
     if trouble:
         i = log.index(trouble[0])
         raise SystemExit(log[i:i + 4000])
-    print("The app starts, plays, saves and comes back.")
+    print("The app starts, plays, saves, comes back and finishes a hand.")
 
 
 if __name__ == "__main__":

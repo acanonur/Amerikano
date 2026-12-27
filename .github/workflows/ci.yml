@@ -36,6 +36,11 @@ jobs:
           if grep -rn '\.onChange(of' App --include='*.swift' | grep -v 'App/Views/Components/OnNewValue.swift'; then
             echo "::error::Use onNewValue(of:), see App/Views/Components/OnNewValue.swift"; exit 1
           fi
+      - name: VoiceOver does not read what lies behind a panel
+        run: |
+          if grep -rn 'accessibilityHidden(' App --include='*.swift' | grep -v 'accessibilityHidden(true)' | grep -v 'App/Views/Components/NotRead.swift'; then
+            echo "::error::Use notRead(when:), see App/Views/Components/NotRead.swift"; exit 1
+          fi
       - name: App Store listing fits the character limits
         run: python3 Tools/check_store_listing.py
       - name: JSON and plist files are valid

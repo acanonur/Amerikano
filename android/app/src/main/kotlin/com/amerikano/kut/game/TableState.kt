@@ -412,9 +412,10 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         val card = s.players[seat].hand.firstOrNull { it.id == selected } ?: return
         if (s.current != seat || s.phase != Phase.play) return
         if (!s.canLayOff(seat)) { said = CoachMessage("coach.layOffWait", tone = Tone.WARNING); return }
-        val options = Advisor.legalTargets(s, seat, card.id).firstOrNull { it.meld == meld.id }?.options.orEmpty()
+        val all = Advisor.legalTargets(s, seat, card.id)
+        val options = all.firstOrNull { it.meld == meld.id }?.options.orEmpty()
         when (options.size) {
-            0 -> said = CoachMessage("coach.pickTarget", tone = Tone.WARNING)
+            0 -> said = CoachMessage(if (all.isEmpty()) "coach.noTarget" else "coach.pickTarget", tone = Tone.WARNING)
             1 -> layOff(card, meld, options[0])
             else -> sheet = Sheet.LayOff(card, meld, options)
         }

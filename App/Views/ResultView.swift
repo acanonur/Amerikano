@@ -141,7 +141,7 @@ struct ResultView: View {
     /// What the numbers mean. `hint`: a word about them, at the left where there is room for it.
     private func columns(_ titles: [String], hint: String? = nil) -> some View {
         HStack(spacing: Theme.M.s) {
-            Text(hint ?? "").font(Theme.body).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(hint == nil)
+            Text(hint ?? "").font(Theme.body).frame(maxWidth: .infinity, alignment: .leading).notRead(when: hint == nil)
             ForEach(titles, id: \.self) { t in
                 Text(t).font(Theme.label).frame(width: numberWidth, alignment: .trailing).accessibilityHidden(true)
             }

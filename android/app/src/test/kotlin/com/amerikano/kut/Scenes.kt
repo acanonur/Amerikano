@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import com.amerikano.core.Advisor
 import com.amerikano.core.Card
 import com.amerikano.core.GameState
 import com.amerikano.core.GroupKind
@@ -324,8 +325,9 @@ class Scenes {
             table("37-where", { touch(card); press(L10n.cardName(s.melds.first { it.options(card, s.config).size > 1 }.cards[0])) }) { s }
         },
         table("37-late") { demo.late() },
-        // On a small phone the table shows the groups in short while she draws. A tap on it shows the whole cards.
-        table("37-groups", { L("table.summary", demo.table().melds.size).let { if (offers(it)) press(it) } }) { demo.table().copy(phase = Phase.draw) },
+        table("37-marked", { touch(demo.latePlay().run { players[0].hand.first { Advisor.legalTargets(this, 0, it.id).isNotEmpty() } }) }) { demo.latePlay() },
+        // There is no room for so many whole cards on the table. A tap on it shows them.
+        table("37-groups", { press(L("table.summary", demo.table().melds.size)) }) { demo.table().copy(phase = Phase.draw) },
         table("37-sort", { press(L("hand.sort")) }) { demo.firstTurn() },
         table("38-exit", { press(L("game.exit")) }) { demo.firstTurn() },
         coach("39-coach"),

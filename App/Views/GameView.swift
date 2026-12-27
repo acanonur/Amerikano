@@ -44,8 +44,6 @@ private enum GameSheet {
 private struct TableMetrics {
     var handCardW: CGFloat
     var compactPlates: Bool
-    /// The table has no room for whole groups and shows all of them in short (`MiniGroups`).
-    var smallTable: Bool
 }
 
 /// What can be done with this hand is worked out once per move, not on every redraw.
@@ -135,7 +133,7 @@ private struct GameScreen: View {
                         .frame(width: canvas.width, height: canvas.height, alignment: .top)
                         .scaleEffect(scale, anchor: .top)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                        .accessibilityHidden(over)
+                        .notRead(when: over)
                     if over {
                         ResultView(state: s, mySeat: mySeat, isHost: session.isHost,
                                    onNext: { session.submit(.nextHand) },
@@ -187,6 +185,10 @@ private struct GameScreen: View {
                     confirmExit = true
                 } else if let panel = photographed(s) {
                     sheet = panel
+                } else if ScreenshotMode.screen == .hint {
+                    after(1) { showHint() }
+                } else if ScreenshotMode.screen == .marked, let card = ScreenshotMode.fitting(in: s) {
+                    after(1) { tapCard(card, s) }
                 } else if let move = ScreenshotMode.flight(me: s.players[mySeat], opening: insight.opening) {
                     after(1.5) { session.submit(move) }
                 }
@@ -278,7 +280,7 @@ private struct GameScreen: View {
         let trayOpen = tray != nil
         let narrow = isNarrow(size.width)
         let room = me.hand.count + (playing ? 0 : 1)          // during a turn she holds one card more
-        let m = metrics(s, me: me, room: room, size: size, stageH: stageH, narrow: narrow, button: button)
+        let m = metrics(s, me: me, room: room, size: size, narrow: narrow, button: button)
         let wide = size.width >= pt(600)
         // Clamped: a zero width from the first layout pass must never produce a negative frame.
         let handWidth = max(240, min(size.width, maxTableWidth) - 2 * Theme.M.gutter)
@@ -302,8 +304,7 @@ private struct GameScreen: View {
                     .frame(maxHeight: .infinity)
             } else {
                 plates(s, compact: m.compactPlates)
-                tableSection(s, small: m.smallTable, targetIDs: targetIDs, hasTargets: !targets.isEmpty,
-                             width: handWidth, flying: toTable)
+                tableSection(s, targetIDs: targetIDs, flying: toTable)
                     .spot(.table)
                 CoachBanner(text: coach.text, myTurn: myTurn, tone: coach.tone, step: stepIndex(s, myTurn: myTurn, targets: !targets.isEmpty),
                             hint: coach.hint, actionable: coach.action != nil, onTap: coach.action)
@@ -404,24 +405,21 @@ private struct GameScreen: View {
     /// Her cards and the players' plates keep one size while she draws, plays and opens: they are worked out for the
     /// draw, the moment that needs the most room. Only the table in between grows and shrinks, so nothing she looks at or
     /// touches moves during a turn.
-    private func metrics(_ s: GameState, me: PlayerState, room: Int, size: CGSize, stageH: CGFloat, narrow: Bool, button: CGFloat) -> TableMetrics {
+    private func metrics(_ s: GameState, me: PlayerState, room: Int, size: CGSize, narrow: Bool, button: CGFloat) -> TableMetrics {
         let cw = max(240, min(size.width, maxTableWidth) - 2 * Theme.M.gutter)
         let base = settings.cardScale.handWidth
         let top: CGFloat = button + goalHeight + (session.roomCode != nil ? codeHeight : 0)
         let toolbar: CGFloat = HandToolbar.height(twoRows: narrow, button: button)
-        /// What is left for the table.
-        func remaining(_ factor: CGFloat, compact: Bool, stage: CGFloat) -> CGFloat {
+        /// What is left for the table while she draws, with plates of full height.
+        func remaining(_ factor: CGFloat) -> CGFloat {
             let hand = HandView.totalHeight(hand: me.hand, room: room, arrange: arrange, containerWidth: cw, cardW: (base * factor).rounded())
-            let fixed: CGFloat = top + PlayerPlate.height(compact: compact) + bannerHeight + stage + toolbar + hand
+            let fixed: CGFloat = top + PlayerPlate.height(compact: false) + bannerHeight + pilesStageHeight + toolbar + hand
             return size.height - Theme.M.s - 6 * Theme.M.s - fixed
         }
-        // With groups on the table the panel needs room for one whole row of cards (header, owner line, 64 pt cards,
-        // caption). Below that all groups in short are better than half-cut cards.
+        // With groups on the table her cards and the plates give up some of their room for two rows of small cards.
         let need: CGFloat = pt(s.melds.isEmpty ? 90 : 170)
-        let factor = [1, 0.95, 0.9].first { remaining($0, compact: false, stage: pilesStageHeight) >= need } ?? 0.85
-        let compact = remaining(factor, compact: false, stage: pilesStageHeight) < need
-        return TableMetrics(handCardW: (base * factor).rounded(), compactPlates: compact,
-                            smallTable: remaining(factor, compact: compact, stage: stageH) < need)
+        let factor = [1, 0.95, 0.9].first { remaining($0) >= need } ?? 0.85
+        return TableMetrics(handCardW: (base * factor).rounded(), compactPlates: remaining(factor) < need)
     }
 
     // MARK: Top bar
@@ -473,75 +471,73 @@ private struct GameScreen: View {
 
     // MARK: Table
 
+    /// All groups are in sight at all times: with whole cards and their names as long as there is room for that, then as small cards,
+    /// and where even these would be hard to read (a crowded table while the others play) in short.
+    private func tableSection(_ s: GameState, targetIDs: Set<Int>, flying: Set<Int>) -> some View {
+        let owners = s.players.map { p in s.melds.filter { $0.owner == p.id } }.filter { !$0.isEmpty }
+        return GeometryReader { geo in
+            let w = geo.size.width / Theme.unit, h = geo.size.height / Theme.unit
+            if owners.isEmpty {
+                emptyTable(s, low: h < 90)
+            } else if SmallLayout.wholeHeight(owners, card: settings.cardScale.meldWidth / Theme.unit, width: w, line: 22 * Theme.letters) <= h {
+                meldsList(s, targetIDs: targetIDs, width: geo.size.width, flying: flying, onTap: { tapMeld($0, s) })
+                    .padding(Theme.M.s)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                    .background(tableShape.fill(Theme.feltDeep.opacity(0.55)))
+            } else {
+                allInSight(s, owners.flatMap { $0 }, targetIDs: targetIDs, flying: flying, width: w, height: h)
+            }
+        }
+    }
+
+    private var tableShape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous) }
+
     @ViewBuilder
-    private func tableSection(_ s: GameState, small: Bool, targetIDs: Set<Int>, hasTargets: Bool,
-                              width: CGFloat, flying: Set<Int>) -> some View {
-        if small && s.melds.isEmpty {
+    private func emptyTable(_ s: GameState, low: Bool) -> some View {
+        if low {
             Text(L("table.empty")).font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
                 .lineLimit(2).minimumScaleFactor(0.75)
                 .padding(.horizontal, Theme.M.m)
-                .frame(maxWidth: .infinity, minHeight: pt(44), maxHeight: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
-        } else if small {
-            // Every group is always in sight; a tap shows them large. It takes all of the free height: nothing below may move
-            // when there is room for whole groups again.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .background(tableShape.fill(Theme.feltDeep))
+        } else {
+            GoalPicture(contract: s.contract)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(tableShape.fill(Theme.feltDeep.opacity(0.55)))
+        }
+    }
+
+    /// A tap shows the groups large, with the names of their owners. Only on a small card group that takes her card it adds the card.
+    private func allInSight(_ s: GameState, _ melds: [Meld], targetIDs: Set<Int>, flying: Set<Int>, width: CGFloat, height: CGFloat) -> some View {
+        let air: CGFloat = height < 120 ? 4 : 12
+        let cards = SmallLayout.arrange(melds, width: width - 42, height: height - 2 * air)
+        let marksTable = cards == nil && !targetIDs.isEmpty
+        return ZStack(alignment: .leading) {
             Button { sheet = .table } label: {
-                HStack(spacing: pt(4)) {
-                    MiniGroups(melds: s.players.flatMap { p in s.melds.filter { $0.owner == p.id } }, targetIDs: targetIDs, flyingIDs: flying)
-                    Image(systemName: "chevron.right").font(.system(size: pt(20), weight: .bold)).foregroundStyle(Theme.onFelt)
-                }
-                .padding(.horizontal, pt(8)).padding(.vertical, pt(4))
-                .frame(maxWidth: .infinity, minHeight: pt(56), maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
-                .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous)
-                    .strokeBorder(hasTargets ? Theme.accent : Color.clear, lineWidth: pt(3)))
-                .contentShape(Rectangle())
+                Image(systemName: "chevron.right").font(.system(size: pt(20), weight: .bold)).foregroundStyle(Theme.onFelt)
+                    .padding(.trailing, pt(8))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .background(tableShape.fill(Theme.feltDeep))
+                    .overlay(tableShape.strokeBorder(marksTable ? Theme.accent : Color.clear, lineWidth: pt(3)))
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(hasTargets ? L("coach.pickTarget") : L("table.summary", s.melds.count))
-        } else {
-            Group {
-                if s.melds.isEmpty {
-                    GoalPicture(contract: s.contract)
-                } else {
-                    ScrollViewReader { reader in
-                        ScrollView {
-                            meldsList(s, targetIDs: targetIDs, width: width, flying: flying, onTap: { tapMeld($0, s) })
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(Theme.M.s)
-                        }
-                        // What somebody else just put down must be in sight. While she is playing nothing moves by itself.
-                        .onNewValue(of: s.moves?.last?.seq ?? 0) { _ in
-                            guard s.current != mySeat, let m = s.moves?.last, let id = meldOf(m, s) else { return }
-                            withAnimation(Theme.anim(0.25)) { reader.scrollTo(TableSpot.meld(id), anchor: .center) }
-                        }
-                        // The card she has picked can belong to a group further down. She is asked to tap it, so it rolls
-                        // into sight (and nothing moves when it is there already).
-                        .onNewValue(of: selectedID) { _ in
-                            guard let id = firstTarget(targetIDs, s) else { return }
-                            withAnimation(Theme.anim(0.25)) { reader.scrollTo(TableSpot.meld(id)) }
-                        }
-                    }
-                }
+            .accessibilityLabel(marksTable ? L("coach.pickTarget") : L("table.summary", melds.count))
+            if let cards {
+                SmallCards(shown: cards, targetIDs: targetIDs, flyingIDs: flying, onTap: { tapMeld($0, s) })
+                    .padding(.leading, pt(10))
+            } else {
+                MiniGroups(melds: melds, targetIDs: targetIDs, flyingIDs: flying)
+                    .padding(EdgeInsets(top: pt(4), leading: pt(8), bottom: pt(4), trailing: pt(30)))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep.opacity(0.55)))
         }
     }
 
     /// The first group with a plus, in the order they are shown.
     private func firstTarget(_ ids: Set<Int>, _ s: GameState) -> Int? {
         s.players.flatMap { p in s.melds.filter { $0.owner == p.id } }.first { ids.contains($0.id) }?.id
-    }
-
-    /// The group a move touched, if any.
-    private func meldOf(_ m: Move, _ s: GameState) -> Int? {
-        switch m.kind {
-        case .open: return s.melds.first { $0.owner == m.seat }?.id
-        case .newGroup: return s.melds.last { $0.owner == m.seat }?.id
-        case .layOff, .swapJoker: return s.melds.first { g in g.cards.contains { $0.id == m.card?.id } }?.id
-        default: return nil
-        }
     }
 
     @ViewBuilder
@@ -563,7 +559,7 @@ private struct GameScreen: View {
                                 .spot(.meld(m.id))
                                 .contentShape(Rectangle())
                                 .onTapGesture { onTap(m) }
-                                .id(TableSpot.meld(m.id))         // not just the number: players and cards have numbers too
+                                .id(TableSpot.meld(m.id))         // for rolling; not just the number, players and cards have numbers too
                         }
                     }
                 }
@@ -777,7 +773,7 @@ private struct GameScreen: View {
         }
     }
 
-    /// All groups with whole cards, for the moments in which the table only has room for them in short.
+    /// All groups with whole cards and the names of their owners.
     private func tablePanel(_ s: GameState) -> some View {
         let card = s.players[mySeat].hand.first { $0.id == selectedID }
         let playing = s.current == mySeat && s.phase == .play
@@ -1001,7 +997,8 @@ private struct GameScreen: View {
         let opts = m.options(for: card, config: s.config)
         switch opts.count {
         case 0:
-            local = CoachMessage(key: "coach.pickTarget", tone: .warning)
+            let none = targetsFor(s, card: card, allowed: true).isEmpty
+            local = CoachMessage(key: none ? "coach.noTarget" : "coach.pickTarget", tone: .warning)
         case 1:
             sheet = nil
             performLayOff(card: card, meld: m, option: opts[0])

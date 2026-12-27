@@ -77,7 +77,7 @@ struct DemoScenes {
         }
     }
 
-    /// Late in the first hand: everybody has opened and she is to draw. So many groups the table has to show in short.
+    /// Late in the first hand: everybody has opened and she is to draw. There is no room for so many whole cards.
     func late(seed: UInt64 = lateSeed) -> GameState? {
         play(seed) { s in s.current == 0 && s.phase == .draw && s.handIndex == 0 && s.players.allSatisfy(\.opened) && s.melds.count >= 9 }
     }

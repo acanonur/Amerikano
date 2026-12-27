@@ -434,7 +434,7 @@ struct HandView: View {
                  isNew: arrange.newIDs.contains(c.id),
                  raised: dragging)
             .overlay {
-                if hintIDs.contains(c.id) {
+                if hintIDs.contains(c.id), selectedID != c.id {              // the picked card has moved up and has its own frame
                     RoundedRectangle(cornerRadius: cardW * 0.10, style: .continuous)
                         .strokeBorder(Theme.accent, lineWidth: 6)
                 }

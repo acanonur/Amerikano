@@ -402,7 +402,7 @@ Bu el: 1 üçlü küt + 1 üçlü seri                        28   (online: the 
 ┌ Ayşe    ▮13 ┐ ┌ Mehmet  ▮7 ┐ ┌ Zeynep ▮13 ┐          60 or 90: the players
 │ attı 10♥    │ │ attı 4♥    │ │ attı 6♠    │
 ┌──────────────────────────────────────────┐
-│ Mehmet’in grupları   [3 3 3] [5 6 7]     │           the only flexible part: 64 … rest, scrolls inside
+│ Mehmet’in grupları   [3 3 3] [5 6 7]     │           the only flexible part: 64 … rest
 └──────────────────────────────────────────┘
 ┌ ★ Sıra sizde. Bir kart çekin.            ┐           104: COACH BANNER, two lines and three steps
 └   (Çek) › (Aç / İşle) › (At)             ┘
@@ -420,7 +420,7 @@ ELİNİZ (13 kart)
    fit, the whole table is drawn smaller in steps of 4 %, down to 56 % (Pro Max 0.96, iPhone Air 0.92, iPhone 16e 0.84, SE 0.72).
 2. Buttons do not get smaller with it: `button = max(56, 48 / scale)`.
 3. Her cards and the plates keep one size during her whole turn; they are worked out for the draw, the moment that needs the most
-   room (hand 100 / 95 / 90 / 85 %, then low plates, then the groups in short). Only the groups in between grow and shrink.
+   room (hand 100 / 95 / 90 / 85 %, then low plates). Only the groups in between grow and shrink.
 4. All heights with text in them are multiplied with the size of the letters. Below 420 pt × letters the tools take two rows.
 5. The table is at most 720 pt wide.
 
@@ -428,25 +428,33 @@ ELİNİZ (13 kart)
 the card (“attı 9♣”, “desteden çekti”). The one whose turn it is has a gold ring. Computers say **Bilgisayar** until their first
 move — never an emoji.
 
-**Groups on the table.** Sorted by owner (“Sizin gruplarınız” / “Ayşe’nin grupları”), each on a plate with its name in plain Turkish.
-While nobody has opened, the empty table shows what this hand asks for as pictures. What somebody else puts down is scrolled into
-sight; while she plays, nothing scrolls. When a card of hers is selected, every group that takes it gets a gold border and a “+”.
+**Groups on the table.** All of them are in sight at all times, because they are what she decides by: is this card of any use to me?
+They stand in the order of the players, beginning with her. How they look depends on the room:
 
-On a phone there is no room for whole cards while somebody draws (less than 170). Then **all groups are shown in short**
-(`MiniGroups`), because they are what she decides by: is this thrown card of any use to me?
+| There is room for | The groups |
+|---|---|
+| all whole cards | Sorted by owner (“Sizin gruplarınız” / “Ayşe’nin grupları”), each on a plate with its name in plain Turkish. |
+| all small cards (`SmallCards`) | White cards with a large number over the suit, two to four rows of them. With few groups the numbers are as large as in her hand (34 pt), with many never less than 21. In a run of five or more the cards in the middle only show their edge; its ends, where cards can be added, and its jokers can be read. |
+| neither (`MiniGroups`) | In short, see below: a crowded table while the others play. |
+
+While nobody has opened, the empty table shows what this hand asks for as pictures. Nothing scrolls. When a card of hers is
+selected, every group that takes it gets a gold frame and a “+”; only these are buttons. A tap anywhere else on the small cards
+opens all groups with whole cards. The table keeps its height, so nothing below it moves.
+
+Measured over 60 games of four hands: in her turn there is room for whole cards in 15 to 32 % of the positions and for small cards in
+nearly all others. With whole cards only, some groups were out of sight in four of five positions.
 
 ```
 ┌──────────────────────────────────────────┐
-│ [3♥♠♦] [567♠] [K♠♦♣♥] [+ 3…9♦]         › │   a set names its number once, a run its suit
+│ [3♥♠♦] [567♠] [K♠♦♣♥] [+ 3…9♦]         › │   in short: a set names its number once, a run its suit
 │ [10JQ♥] [8★♣]  2 grup daha               │   the group with the “+” takes the card she has picked
 └──────────────────────────────────────────┘
 ```
 
-White labels with the letters of the cards in their colours, 17 pt or as much larger as there is room (up to 30). They stand in the
-same order as the whole cards. A run of five or more says where it begins and where it ends. What does not fit is counted (“2 grup
-daha”), but never a group that takes her card. The whole strip is one button that opens all groups with whole cards. It keeps the
-height of the table, so nothing below it moves. Played by the computers, the first hand has up to nine groups in most rounds; eight
-fit on a phone of 360 × 800.
+White labels with the letters of the cards in their colours, 17 pt or as much larger as there is room (up to 30). A run of five or
+more says where it begins and where it ends. What does not fit is counted (“2 grup daha”), but never a group that takes her card. The
+whole strip is one button that opens all groups with whole cards. Played by the computers, the first hand has up to nine groups in
+most rounds; eight fit on a phone of 360 × 800.
 
 **Coach banner.** The most important element. Gold when it is her turn, white when it is not. One sentence, at most two lines, and
 the three steps `Çek › Aç / İşle › At`. It says how far she is (“Açmak için 2 kart eksik”), what she could do, and what is not
@@ -485,7 +493,7 @@ can. Cards stay in the hand with a gold “tepside” ribbon. The guided path ta
 **Nothing goes to the table by itself.** After opening, the same tray puts down further groups (“Yeni Grup”). Arabitiş: “Tüm
 kartlarınız gruplara girmeli, en fazla 1 kart atabilirsiniz.”
 
-**Lay-off.** Select a card → groups that take it light up, and the first of them rolls into sight if it was not → tap the group. Two possibilities ⇒ a panel with **two pictures**.
+**Lay-off.** Select a card → groups that take it light up → tap the group. Two possibilities ⇒ a panel with **two pictures**.
 Joker swap is always announced in the banner.
 
 **Leaving.** `Çık` asks once and says that the game is saved. Android’s back gesture closes the tray first, then asks the same.
@@ -755,7 +763,7 @@ Two stacks, both always visible as one **↶ Geri Al** button:
 | Rules, computers, hints, tray, online policy | `Packages/AmerikanoCore` | `android/core` — a port; both must replay the recorded games in `Packages/AmerikanoCore/Golden` exactly |
 | Colours, letters, sizes, buttons | `App/Views/Theme.swift`, `Components/ShellComponents.swift` | `ui/Theme.kt`, `ui/Shell.kt` |
 | Cards, logo | `CardView.swift`, `MeldView.swift`, `LogoView.swift` | `ui/CardView.kt`, `ui/MeldView.kt`, `ui/Logo.kt` |
-| The table | `GameView.swift`, `GameStage.swift`, `PlayerPlate.swift`, `HandView.swift`, `OpeningTrayView.swift`, `TableMotion.swift` | `game/*` |
+| The table | `GameView.swift`, `GameStage.swift`, `PlayerPlate.swift`, `HandView.swift`, `SmallCards.swift`, `MiniGroups.swift`, `OpeningTrayView.swift`, `TableMotion.swift` | `game/*` |
 | Other screens | `App/Views/*` | `screens/*` |
 | Referee, saved game | `App/Session` | `session/*` |
 | Sign-in, tables on the server, blocked people | `App/Services` | `online/*` |

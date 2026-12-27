@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(726).apply {
+    val tr: Map<String, String> = HashMap<String, String>(730).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -248,6 +248,7 @@ internal object L10nTable {
         put("coach.layOffAvailable", "Masaya uyan bir kartınız var. Göstereyim mi?")
         put("coach.layOffWait", "Bu tur kart eklenmez. Atacağınız karta dokunun.")
         put("coach.pickTarget", "Kartı eklemek için + işaretli gruba dokunun.")
+        put("coach.noTarget", "Bu kart masadaki gruplara uymuyor.")
         put("coach.discardPrompt", "Atacağınız karta dokunun.")
         put("coach.discardConfirm", "%s kartını atmak için düğmeye dokunun.")
         put("coach.jokerWarning", "Joker atıyorsunuz — emin misiniz?")
@@ -337,6 +338,7 @@ internal object L10nTable {
         put("result.extraHand", "Bir El Daha")
         put("result.home", "Ana Sayfa")
         put("score.title", "Puan Tablosu")
+        put("score.hands", "El")
         put("score.hand", "%d. el")
         put("score.total", "Toplam")
         put("score.tapRow", "Bir ele dokunun, ayrıntısını gösterelim.")
@@ -370,7 +372,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(726).apply {
+    val en: Map<String, String> = HashMap<String, String>(730).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -614,6 +616,7 @@ internal object L10nTable {
         put("coach.layOffAvailable", "One of your cards fits a group on the table. Shall I show you?")
         put("coach.layOffWait", "No adding this turn. Tap a card to throw it.")
         put("coach.pickTarget", "Tap a group marked + to add the card.")
+        put("coach.noTarget", "This card does not fit any group on the table.")
         put("coach.discardPrompt", "Tap the card you want to throw.")
         put("coach.discardConfirm", "Tap the button to throw %s.")
         put("coach.jokerWarning", "You are throwing a joker — are you sure?")
@@ -703,6 +706,7 @@ internal object L10nTable {
         put("result.extraHand", "One More Hand")
         put("result.home", "Home")
         put("score.title", "Scoreboard")
+        put("score.hands", "Hand")
         put("score.hand", "Hand %d")
         put("score.total", "Total")
         put("score.tapRow", "Tap a hand to see the details.")
