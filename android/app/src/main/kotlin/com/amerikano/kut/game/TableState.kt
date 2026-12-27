@@ -272,8 +272,10 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         return if (message.key == GameSession.TIME_LEFT) Coach(text + " — " + L("online.moreTime"), Tone.WARNING, action = ::clearMessages) else Coach(text, Tone.WARNING)
     }
 
-    /** The same on a page that covers the banner: back to the table. */
-    fun hurry(): String? = session.banner?.takeIf { it.isClock }?.let { L(GameSession.TIME_LEFT, *it.args.toTypedArray()) + " — " + L("home.backToTable") }
+    /** The same on a page that covers the banner: back to the table. Where it needs two lines, it breaks at the dash. */
+    fun hurry(): String? = session.banner?.takeIf { it.isClock }?.let {
+        L(GameSession.TIME_LEFT, *it.args.toTypedArray()) + " — " + L("home.backToTable").replace(' ', '\u00A0')
+    }
 
     /** She only has to throw this card to win the hand. Also when it is a joker: then the points of the others even count twice. */
     private fun lastCard(s: GameState): Int? = s.players[seat].hand.singleOrNull()?.id.takeIf { s.current == seat && s.phase == Phase.play }

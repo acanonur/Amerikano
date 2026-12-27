@@ -25,6 +25,34 @@ enum ScoreText {
     }
 }
 
+/// Why the points were doubled: in one line if it fits, otherwise in two that break at the dash. Never in tiny letters, and never cut.
+/// `tight`: rather one smaller line than two.
+struct GoldChip: View {
+    let text: String
+    var tight = false
+
+    var body: some View {
+        if tight {
+            ViewThatFits(in: .horizontal) { one(Theme.bodyStrong); one(Theme.label); two }
+        } else {
+            ViewThatFits(in: .horizontal) { one(Theme.bodyStrong); two }
+        }
+    }
+
+    private func one(_ font: Font) -> some View { gold(Text(text).font(font).lineLimit(1)) }
+
+    private var two: some View {
+        gold(Text(text.replacingOccurrences(of: " — ", with: " —\n")).font(Theme.bodyStrong).lineLimit(2).minimumScaleFactor(0.7))
+    }
+
+    private func gold<Words: View>(_ words: Words) -> some View {
+        words.foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
+            .background(Capsule().fill(Theme.accent))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// All hands of the game and how it stands; a tap on a hand shows it in detail (DESIGN.md §4.7).
 struct ScorePanel: View {
     let state: GameState
@@ -194,16 +222,9 @@ private struct HandDetail: View {
                     .font(Theme.headline).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let r = result, let m = ScoreText.multiplier(state: state, result: r) { chip(m) }
+            if let r = result, let m = ScoreText.multiplier(state: state, result: r) { GoldChip(text: m) }
             ForEach(state.players) { p in playerBlock(p) }
         }
-    }
-
-    private func chip(_ text: String) -> some View {
-        Text(text).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
-            .background(Capsule().fill(Theme.accent))
     }
 
     private func playerBlock(_ p: PlayerState) -> some View {

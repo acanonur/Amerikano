@@ -68,7 +68,7 @@ struct ResultView: View {
         if let r = state.lastResult {
             headline(title: L("result.handOver"), text: winnerText(r), person: r.winnerSeat, trophy: false, tight: tight)
             if let m = ScoreText.multiplier(state: state, result: r) {
-                chip(m, tight: tight)
+                GoldChip(text: m, tight: tight)
             } else if ScoreText.deckRanOut(r) {
                 Text(L("result.deckEmpty")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                     .lineLimit(tight ? 1 : 2).minimumScaleFactor(0.7)
@@ -102,27 +102,6 @@ struct ResultView: View {
     }
 
     private func points(_ p: PlayerState, _ r: HandResult) -> Int { r.points.indices.contains(p.id) ? r.points[p.id] : 0 }
-
-    /// Tight: in one line if it fits, otherwise in two. Never in tiny letters, and never cut.
-    @ViewBuilder
-    private func chip(_ text: String, tight: Bool) -> some View {
-        if tight {
-            ViewThatFits(in: .horizontal) {
-                gold(Text(text).font(Theme.bodyStrong).lineLimit(1))
-                gold(Text(text).font(Theme.label).lineLimit(1))
-                gold(Text(text.replacingOccurrences(of: " — ", with: " —\n")).font(Theme.bodyStrong).lineLimit(2).minimumScaleFactor(0.7))
-            }
-        } else {
-            gold(Text(text).font(Theme.bodyStrong))
-        }
-    }
-
-    private func gold<Words: View>(_ words: Words) -> some View {
-        words.foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
-            .background(Capsule().fill(Theme.accent))
-            .fixedSize(horizontal: false, vertical: true)
-    }
 
     // MARK: End of game
 

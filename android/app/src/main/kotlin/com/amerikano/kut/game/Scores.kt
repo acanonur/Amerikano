@@ -83,14 +83,12 @@ internal fun winnerText(w: PlayerState, r: HandResult?, mySeat: Int): String =
     if (r != null && deckRanOut(r)) { if (w.id == mySeat) L("result.smallestYou") else L("result.smallest", w.name) }
     else if (w.id == mySeat) L("result.winnerYou") else L("result.winner", w.name)
 
-/** `tight`: in one line if it fits, otherwise in two. Never in tiny letters, and never cut. */
+/** In one line if it fits, otherwise in two that break at the dash. Never in tiny letters, and never cut. `tight`: rather one smaller line than two. */
 @Composable
 private fun GoldChip(text: String, tight: Boolean = false) = Box(Modifier.background(Theme.accent, RoundedCornerShape(50)).padding(M.m, 8.dp)) {
-    if (!tight) Txt(text, Theme.bodyStrong, Theme.onAccent) else FirstWideEnough(
-        { Txt(text, Theme.bodyStrong, Theme.onAccent, maxLines = 1) },
-        { Txt(text, Theme.label, Theme.onAccent, maxLines = 1) },
-        { FitText(text.replace(" — ", " —\n"), Theme.bodyStrong, Theme.onAccent, align = TextAlign.Start, maxLines = 2, least = 0.7f) },
-    )
+    val one: @Composable () -> Unit = { Txt(text, Theme.bodyStrong, Theme.onAccent, maxLines = 1) }
+    val two: @Composable () -> Unit = { FitText(text.replace(" — ", " —\n"), Theme.bodyStrong, Theme.onAccent, align = TextAlign.Start, maxLines = 2, least = 0.7f) }
+    if (tight) FirstWideEnough(one, { Txt(text, Theme.label, Theme.onAccent, maxLines = 1) }, two) else FirstWideEnough(one, two)
 }
 
 // MARK: End of a hand, end of the game

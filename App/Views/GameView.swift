@@ -685,10 +685,11 @@ private struct GameScreen: View {
             : CoachState(text: text, tone: .warning)
     }
 
-    /// The same on a page that covers the banner: back to the table.
+    /// The same on a page that covers the banner: back to the table. Where it needs two lines, it breaks at the dash.
     private var hurry: Hurry? {
         guard let b = session.banner, b.isClock else { return nil }
-        return Hurry(text: CoachMessage(key: BannerMessage.timeLeft, args: b.args).text + " — " + L("home.backToTable")) { show(nil) }
+        let back = L("home.backToTable").replacingOccurrences(of: " ", with: "\u{00A0}")
+        return Hurry(text: CoachMessage(key: BannerMessage.timeLeft, args: b.args).text + " — " + back) { show(nil) }
     }
 
     /// She only has to throw this card to win the hand. Also when it is a joker: then the points of the others even count twice.

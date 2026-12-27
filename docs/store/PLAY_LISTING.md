@@ -149,7 +149,7 @@ See `SCREENSHOTS.md`, “Google Play”. Google also asks for a short descriptio
 | --- | --- | --- |
 | Feature graphic | Yeşil masa üzerinde beş kart ve Bir El Daha yazısı | Five cards on a green table and the name Bir El Daha |
 | `01-table` | Oyun masası: açılmış gruplar, sarı yönlendirme kutusu ve altta oyuncunun kartları | The table with groups of cards, a yellow box that says what to do and the player’s cards below |
-| `02-first-turn` | Sıra sizde: desteden çekin ya da yerdeki kartı alın | Your turn: draw from the pile or take the thrown card |
+| `02-first-turn` | Sıra sizde: desteden çekin ya da yerdeki kartı alın | Your turn: draw from the deck or take the thrown card |
 | `03-opening` | Açılış tepsisi: bir küt ve bir seri masaya açılmaya hazır | The opening tray with a set and a run ready for the table |
 | `04-question` | Oyun, bir oyuncunun attığı kartı isteyip istemediğinizi soruyor | The game asks whether you want the card another player threw |
 | `05-result` | Kazanılan bir elin sonu: herkesin puanı ve sıradaki elin hedefi | The end of a hand you have won: everybody’s points and the goal of the next hand |
