@@ -629,7 +629,8 @@ Arkadaş Masası  code + [ Arkadaş Davet Et ], how many computers (1–3), who 
 Misafir         “Online oynamak için bir kez giriş yapmanız gerekir.” + the sign-in buttons and the terms, right here
 ```
 * The phone of the person who opened the table is the referee. The others only ever receive what they may see.
-* When somebody leaves or stays away, a computer plays their seat; nobody waits. When the referee leaves, the table closes and
+* When somebody leaves or stays away, a computer plays their seat; nobody waits. The others are told who has left, once, while it
+  is not their own turn ("Ayşe ayrıldı. Yerine bilgisayar oynuyor."). When the referee leaves, the table closes and
   everybody is told.
 * **Strangers see nothing of her but her first name.** A Google account brings the full name along; the app cuts it, and never falls
   back to the email address. A name she typed herself stays as it is. There is no chat. `Bildir` stands next to every other person before the game and in

@@ -13,6 +13,7 @@ import com.amerikano.kut.game.GameScreen
 import com.amerikano.kut.online.Account
 import com.amerikano.kut.online.Lobby
 import com.amerikano.kut.session.GameSession
+import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.session.HostSession
 import com.amerikano.kut.ui.OverlayHost
 import com.amerikano.kut.ui.anim
@@ -31,6 +32,10 @@ object Nav {
     fun open(page: Page) { pages.add(page) }
     fun back() { pages.removeLastOrNull() }
     fun home() { pages.clear() }
+
+    /** A new game replaces the saved one: the home screen asks first. */
+    var asksToReplace by mutableStateOf(false)
+    fun newGame() { home(); if (GameStore.savedSummary != null) asksToReplace = true else open(Page.NEW_GAME) }
 
     fun wait(at: Lobby) { lobby = at }
     fun leaveLobby() { lobby?.leave(); lobby = null }

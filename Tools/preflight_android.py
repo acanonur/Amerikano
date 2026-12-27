@@ -75,7 +75,10 @@ else:
 
 if BUNDLE:
     print("== " + os.path.basename(BUNDLE) + " ==")
-    names = zipfile.ZipFile(BUNDLE).namelist()
+    bundle = zipfile.ZipFile(BUNDLE)
+    names = bundle.namelist()
+    if any(b"amerikano/kut/together" in bundle.read(n) for n in names if n.endswith(".dex")):
+        bad("made with -Ptogether, only for Tools/android_together.py: it plays online against an emulator on your computer")
     if not any(re.fullmatch(r"META-INF/[^/]+\.(RSA|EC|DSA)", n) for n in names):
         bad("the file is not signed: is android/keystore.properties there? (docs/RELEASE.md section 6.2)")
     elif not shutil.which("keytool"):

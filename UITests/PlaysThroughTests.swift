@@ -302,11 +302,12 @@ final class PlaysThroughTests: XCTestCase {
 
     private func says(_ key: String, _ items: [Item]) -> Bool { items.contains { matches($0.words, key) } }
 
-    /// The button with exactly these words, or else one that has more to say ("Desteden çek. 71 kart kaldı").
+    /// The button with exactly these words, or else one that has more to say ("Desteden çek. 71 kart kaldı"). What lies in front
+    /// comes last: "Çık" in the question, not the one of the table behind it.
     private func find(_ key: String, in items: [Item]) -> Item? {
         let buttons = items.filter { $0.isButton && matches($0.words, key) }
         let exact = buttons.filter { matches($0.words, key, whole: true) }
-        return exact.first ?? buttons.first
+        return exact.last ?? buttons.last
     }
 
     private func isCard(_ words: String) -> Bool {

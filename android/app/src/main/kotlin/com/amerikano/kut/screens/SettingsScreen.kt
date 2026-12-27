@@ -113,7 +113,7 @@ private fun Guides(guide: Guide?, onClose: () -> Unit) {
     when (guide) {
         null -> {}
         Guide.RULES -> Overlay { BackHandler(onBack = onClose); RulesScreen(onClose) }
-        Guide.TUTORIAL -> Overlay { TutorialScreen { end -> onClose(); if (end == TutorialEnd.START_REAL) { Nav.home(); Nav.open(Page.NEW_GAME) } } }
+        Guide.TUTORIAL -> Overlay { TutorialScreen { end -> onClose(); if (end == TutorialEnd.START_REAL) Nav.newGame() } }
     }
 }
 

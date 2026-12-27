@@ -292,6 +292,24 @@ final class PlayabilityTests: XCTestCase {
         XCTAssertEqual(s.moves, [], "a new hand starts with a clean slate")
     }
 
+    func testThePileSaysWhoThrewItsTopCard() throws {
+        var taken = 0
+        for seed in 1...30 as ClosedRange<UInt64> {
+            let players = (0..<4).map { PlayerState(id: $0, name: "B\($0)", isBot: true, botLevel: .normal) }
+            var s = GameState(players: players, config: cfg, seed: seed)
+            var threw: [Int: Int] = [:]                              // card -> seat
+            XCTAssertNil(s.topThrownBy, "the first card comes from the deck")
+            while s.phase == .draw || s.phase == .play {
+                let seat = s.current, before = s.discard.count
+                try s.apply(Bot.nextAction(state: s, seat: seat), by: seat)
+                if s.discard.count > before, let card = s.discard.last { threw[card.id] = seat }
+                if s.discard.count < before { taken += 1 }
+                XCTAssertEqual(s.topThrownBy, s.discard.last.flatMap { threw[$0.id] })
+            }
+        }
+        XCTAssertGreaterThan(taken, 50)
+    }
+
     // MARK: Old saves, other versions of the app
 
     func testOlderSavesAndRoomsStillLoad() throws {

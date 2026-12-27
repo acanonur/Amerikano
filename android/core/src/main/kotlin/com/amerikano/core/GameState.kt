@@ -122,6 +122,13 @@ data class GameState(
     /** The last public move of one seat in this hand. */
     fun lastMove(seat: Int): Move? = moves?.lastOrNull { it.seat == seat }
 
+    /** Who threw the card that lies on top of the pile now, if anybody did. (`lastDiscardBy` still names the last one to throw after their card has been taken.) */
+    val topThrownBy: Int?
+        get() {
+            val top = discard.lastOrNull() ?: return null
+            return (moves ?: return lastDiscardBy).lastOrNull { it.kind == Move.Kind.discard && it.card?.id == top.id }?.seat
+        }
+
     fun canOpenNow(seat: Int): Boolean {
         val p = players[seat]
         return !p.opened && (!config.noOpenOnFirstRound || p.turnsTaken >= 2)

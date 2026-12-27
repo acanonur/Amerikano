@@ -220,6 +220,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         if (!isMyTurn(s)) {
             if (s.phase != Phase.draw && s.phase != Phase.play) return say("coach.arrange")
             if (session.claimPending != null) return say("coach.claimPending")
+            session.whoLeft?.let { return say("online.someoneLeft", it) }
             val hurry = session.canHurry
             return say(CoachMessage(if (turnDone) "coach.turnDone" else "coach.otherTurn", listOf(s.players[s.current].name)),
                 if (hurry) L("coach.hurry") else null, if (hurry) session::hurry else null)

@@ -55,7 +55,7 @@ import com.amerikano.kut.ui.panel
 import com.amerikano.kut.ui.softShadow
 import com.amerikano.kut.ui.tappable
 
-private enum class Ask { MENU, NAME, NEW_GAME }
+private enum class Ask { MENU, NAME }
 
 @Composable
 fun HomeScreen() {
@@ -79,7 +79,7 @@ fun HomeScreen() {
                     GameStore.resume()?.let(Nav::play)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
-                    AppButton(L("home.newGame"), if (saved != null) ButtonKind.SECONDARY else ButtonKind.PRIMARY) { if (saved != null) ask = Ask.NEW_GAME else Nav.open(Page.NEW_GAME) }
+                    AppButton(L("home.newGame"), if (saved != null) ButtonKind.SECONDARY else ButtonKind.PRIMARY, onClick = Nav::newGame)
                     Txt(L("home.newGameDetail"), Theme.label, Theme.inkSoft)
                 }
                 // Without the owner's online service (docs/RELEASE.md) the app simply does not offer it.
@@ -108,9 +108,12 @@ fun HomeScreen() {
             AppButton(L("common.ok"), ButtonKind.PRIMARY, onClick = keep)
             AppButton(L("common.cancel"), ButtonKind.QUIET, onClick = close)
         }
-        Ask.NEW_GAME -> AppDialog(L("home.discardSaveTitle"), L("home.discardSaveBody"), close) {
-            AppButton(L("home.newGame"), ButtonKind.DANGER) { close(); Nav.open(Page.NEW_GAME) }
-            AppButton(L("common.cancel"), ButtonKind.QUIET, onClick = close)
+    }
+    if (Nav.asksToReplace) {
+        val stay = { Nav.asksToReplace = false }
+        AppDialog(L("home.discardSaveTitle"), L("home.discardSaveBody"), stay) {
+            AppButton(L("home.newGame"), ButtonKind.DANGER) { stay(); Nav.open(Page.NEW_GAME) }
+            AppButton(L("common.cancel"), ButtonKind.QUIET, onClick = stay)
         }
     }
 }

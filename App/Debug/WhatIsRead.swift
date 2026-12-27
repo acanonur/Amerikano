@@ -34,7 +34,12 @@ final class WhatIsRead: UIView {
         if parts.isEmpty, count > 0, count != NSNotFound { parts = (0..<count).compactMap { thing.accessibilityElement(at: $0) } }
         if parts.isEmpty { parts = (thing as? UIView)?.subviews ?? [] }
         let things = parts.compactMap { $0 as? NSObject }
-        return (things.last { $0.accessibilityViewIsModal }.map { [$0] } ?? things).flatMap { words($0) }
+        // (Behind Apple's own sheets there is a shade that says the same of itself and has nothing to read.)
+        for page in things.reversed() where page.accessibilityViewIsModal {
+            let said = words(page)
+            if !said.isEmpty { return said }
+        }
+        return things.flatMap { words($0) }
     }
 }
 #endif

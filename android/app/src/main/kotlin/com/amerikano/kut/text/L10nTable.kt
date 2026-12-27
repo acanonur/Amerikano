@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(730).apply {
+    val tr: Map<String, String> = HashMap<String, String>(732).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -183,6 +183,7 @@ internal object L10nTable {
         put("online.hostLeftTitle", "Masa kapandı")
         put("online.hostLeftBody", "Masa sahibi oyundan ayrıldı, oyun sona erdi.")
         put("online.awayBack", "Uzaktaydınız. Oynamaya devam etmek için dokunun.")
+        put("online.someoneLeft", "%s ayrıldı. Yerine bilgisayar oynuyor.")
         put("game.handOf", "El %1\$d / %2\$d")
         put("game.goal", "Bu el: %s")
         put("game.exit", "Çık")
@@ -372,7 +373,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(730).apply {
+    val en: Map<String, String> = HashMap<String, String>(732).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -551,6 +552,7 @@ internal object L10nTable {
         put("online.hostLeftTitle", "The table has closed")
         put("online.hostLeftBody", "The host left the game, so it has ended.")
         put("online.awayBack", "You were away. Tap here to play again.")
+        put("online.someoneLeft", "%s has left. A computer plays now.")
         put("game.handOf", "Hand %1\$d of %2\$d")
         put("game.goal", "This hand: %s")
         put("game.exit", "Leave")

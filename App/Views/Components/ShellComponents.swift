@@ -37,6 +37,14 @@ extension EnvironmentValues {
     }
 }
 
+extension View {
+    /// For what a sheet shows: as large as a page on an iPad. Since iOS 18 it would otherwise be small there and hide half of its
+    /// questions. (On an iPhone a sheet always fills the screen.)
+    @ViewBuilder func asLargePage() -> some View {
+        if #available(iOS 18.0, *) { presentationSizing(.page) } else { self }
+    }
+}
+
 /// Paper screen: canvas background, scrolling content, optional pinned footer (the one big action).
 struct ShellScreen<Content: View, Footer: View>: View {
     let title: String

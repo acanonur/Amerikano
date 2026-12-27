@@ -45,6 +45,11 @@ android {
             signingConfig = signingConfigs.findByName(if (providers.gradleProperty("debugSigned").isPresent) "debug" else "release")
         }
     }
+    // -Ptogether: only for Tools/android_together.py, where two phones play online against an emulator of Firebase.
+    if (providers.gradleProperty("together").isPresent) sourceSets.getByName("release") {
+        manifest.srcFile("src/together/AndroidManifest.xml")
+        kotlin.directories += "src/together/kotlin"
+    }
     buildFeatures {
         compose = true
         buildConfig = true

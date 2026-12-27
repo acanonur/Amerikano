@@ -45,7 +45,7 @@ class GameSession: ObservableObject, Identifiable {
     static let maxExtensions = 2
 
     let id = UUID()
-    @Published var state: GameState? { didSet { stateDidChange() } }
+    @Published var state: GameState? { didSet { noticeWhoLeft(oldValue); stateDidChange() } }
     @Published var banner: BannerMessage?
     /// Online: set when the table cannot go on normally (see `TableProblem`). Always nil offline.
     @Published var tableProblem: TableProblem?
@@ -156,6 +156,27 @@ class GameSession: ObservableObject, Identifiable {
         state = hidingNames(s)
         return (uid, realNames[safe: seat] ?? p.name)
     }
+
+    // MARK: Somebody leaves (online)
+
+    /// Who has left: a computer plays in their seat. The first name is said while the others play, so it never hides what she has
+    /// to do in her own turn.
+    @Published private(set) var whoLeft: [String] = []
+    /// Since when it can be read.
+    private var leftShown = Date()
+
+    private func noticeWhoLeft(_ before: GameState?) {
+        guard isOnline, let old = before, let new = state else { return }
+        let gone = new.players.filter { $0.isBot && old.players[safe: $0.id]?.isBot == false }.map { $0.name }
+        if whoLeft.isEmpty { leftShown = Date() }
+        if !gone.isEmpty { whoLeft += gone }
+        guard !whoLeft.isEmpty, isHers(old) != isHers(new) else { return }
+        // Her turn begins: it has been said, unless there was no time to read it. Then it comes back after her turn.
+        if isHers(new), Date().timeIntervalSince(leftShown) > 5 { whoLeft.removeFirst() }
+        leftShown = Date()
+    }
+
+    private func isHers(_ s: GameState) -> Bool { s.current == mySeat && (s.phase == .draw || s.phase == .play) }
 
     // MARK: Turn warning
 

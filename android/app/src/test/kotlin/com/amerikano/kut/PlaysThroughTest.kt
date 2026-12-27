@@ -18,7 +18,12 @@ import com.amerikano.core.Suit
 import com.amerikano.kut.game.GameScreen
 import com.amerikano.kut.game.TutorialEnd
 import com.amerikano.kut.game.TutorialScreen
+import com.amerikano.kut.online.Account
+import com.amerikano.kut.online.Backend
+import com.amerikano.kut.screens.App
+import com.amerikano.kut.screens.Nav
 import com.amerikano.kut.session.Clock
+import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.session.HostSession
 import com.amerikano.kut.settings.AppLanguage
 import com.amerikano.kut.settings.AppSettings
@@ -168,6 +173,12 @@ class PlaysThroughTest {
         mainClock.autoAdvance = false
         var end: TutorialEnd? = null
         setContent { AppScale { TutorialScreen { end = it } } }
+        finishTheLesson()
+        assertEquals(TutorialEnd.START_REAL, end)
+        assertTrue(AppSettings.hasSeenTutorial)
+    }
+
+    private fun ComposeUiTest.finishTheLesson() {
         fun next() { pass(1_000); touch(L("common.next")); pass(1_000) }
         pass(1_000)
         assertTrue("she can go on without knowing what to do", offers(L("common.next")))
@@ -182,7 +193,26 @@ class PlaysThroughTest {
         touch(L("game.discardCard", ""))
         pass(1_000)
         touch(L("tutorial.playReal"))
-        assertEquals(TutorialEnd.START_REAL, end)
-        assertTrue(AppSettings.hasSeenTutorial)
+    }
+
+    @Test fun `a saved game is never replaced without asking, not even after the lesson`() = runAndroidComposeUiTest<ComponentActivity> {
+        mainClock.autoAdvance = false
+        Backend.isConfigured = false
+        Account.continueAsGuest("Hatice")
+        GameStore.save(GameState.new(players, RuleConfig(), 3uL), 0, emptyList())
+        Nav.home()
+        setContent { AppScale { App() } }
+        pass(1_000)
+        touch(L("home.settings")); pass(1_000)
+        press(L("settings.tutorialAgain")); pass(1_000)
+        finishTheLesson(); pass(1_000)
+        assertTrue("she is asked", offers(L("common.cancel")))
+        touch(L("common.cancel")); pass(1_000)
+        assertEquals("she is at home again", null, Nav.page)
+        assertTrue("with her game", offers(L("home.continue")))
+        touch(L("home.newGame")); pass(1_000)
+        assertTrue("she is asked", offers(L("common.cancel")))
+        GameStore.clear()
+        Nav.asksToReplace = false
     }
 }

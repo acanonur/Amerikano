@@ -41,29 +41,22 @@ struct HomeView: View {
             }
         }
         .sheet(item: $sheet) { s in
-            switch s {
-            case .newGame:
-                NewGameView(onBack: { sheet = nil }) { g in start(g) }
-                    .environmentObject(auth).environmentObject(settings)
-            case .online:
-                OnlineMenuView(onBack: { sheet = nil }) { g in start(g) }
-                    .environmentObject(auth).environmentObject(settings)
-            case .howTo:
-                HowToView(onBack: { sheet = nil }, onStartReal: {
-                    sheet = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openNewGame() }
-                })
-                .environmentObject(auth).environmentObject(settings)
-            case .settings:
-                SettingsView(onBack: { sheet = nil }, onNewGame: {
-                    sheet = nil
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { openNewGame() }
-                })
-                    .environmentObject(auth).environmentObject(settings)
-            case .deleteAccount:
-                AccountDeletionView(onClose: { sheet = nil })
-                    .environmentObject(auth).environmentObject(settings)
+            Group {
+                switch s {
+                case .newGame:
+                    NewGameView(onBack: { sheet = nil }) { g in start(g) }
+                case .online:
+                    OnlineMenuView(onBack: { sheet = nil }) { g in start(g) }
+                case .howTo:
+                    HowToView(onBack: { sheet = nil }, onStartReal: closeAndPlay)
+                case .settings:
+                    SettingsView(onBack: { sheet = nil }, onNewGame: closeAndPlay)
+                case .deleteAccount:
+                    AccountDeletionView(onClose: { sheet = nil })
+                }
             }
+            .environmentObject(auth).environmentObject(settings)
+            .asLargePage()
         }
         .fullScreenCover(item: $game) { g in GameView(session: g) { game = nil } }
         .question(L("home.rename"), isPresented: $renaming) {
@@ -158,10 +151,10 @@ struct HomeView: View {
 
             VStack(spacing: Theme.M.xs) {
                 if saved != nil {
-                    Button { confirmNewGame = true } label: { Text(L("home.newGame")) }
+                    Button { newGame() } label: { Text(L("home.newGame")) }
                         .buttonStyle(SecondaryButtonStyle())
                 } else {
-                    Button { openNewGame() } label: { Text(L("home.newGame")) }
+                    Button { newGame() } label: { Text(L("home.newGame")) }
                         .buttonStyle(PrimaryButtonStyle())
                 }
                 Text(L("home.newGameDetail")).font(Theme.label).foregroundStyle(Theme.inkSoft)
@@ -184,7 +177,14 @@ struct HomeView: View {
 
     // MARK: Actions
 
-    private func openNewGame() { sheet = .newGame }
+    /// It replaces the saved game, so she is asked first.
+    private func newGame() { if saved != nil { confirmNewGame = true } else { sheet = .newGame } }
+
+    /// "Gerçek oyuna başla" at the end of a lesson that was opened from here.
+    private func closeAndPlay() {
+        sheet = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { newGame() }
+    }
 
     private func resume() {
         if let g = GameStore.shared.resume() { game = g }

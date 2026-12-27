@@ -47,6 +47,7 @@ class Item:
         self.words = " ".join(filter(None, [node.get("text"), node.get("content-desc")]))
         self.left, self.top, self.right, self.bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
         self.clickable = node.get("clickable") == "true"
+        self.typing = node.get("class") == "android.widget.EditText"
 
     def tap(self):
         adb("shell", "input", "tap", str((self.left + self.right) // 2), str((self.top + self.bottom) // 2))
@@ -180,57 +181,67 @@ HER_MOVE = ["coach.discardPrompt", "coach.missingToOpen", "coach.missingOneToOpe
             "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.noHint"]
 
 
+def nothing_yet():
+    return dict(turns=0, openings=0, added=0, questions=0, thrown=None)
+
+
 def play_to_the_end(seconds):
-    """Asks for a hint in every turn and does what it says, until the hand is over: one look, one tap."""
-    done = dict(turns=0, openings=0, added=0, questions=0)
+    """Asks for a hint in every turn and does what it says, until the hand is over."""
+    done = nothing_yet()
     end = time.time() + seconds
     while time.time() < end:
         items = look()
         if button("result.next", items) or button("result.finish", items):
             return done
-        put = button("tray.put", items) or button("tray.finishHand", items)
-        take, no = button("claim.take", items), button("claim.pass", items)
-        where = button("table.toFront", items) or button("table.toBack", items) or button("table.swapJoker", items)
-        throw = button("game.discardCard", items)
-        show = button("game.showOpening", items) or button("game.showNewGroup", items)
-        deck = button("game.drawDeck", items)
-        if put:
-            shot(f"6-tray-{done['openings'] + 1}")
-            put.tap()
-            done["openings"] += 1
-            time.sleep(1)
-        elif take and no:                                    # she says yes and no in turn
-            done["questions"] += 1
-            (take if done["questions"] % 2 else no).tap()
-        elif where:
-            shot("6-where")
-            where.tap()
-            done["added"] += 1
-        elif throw and says("coach.pickTarget", items):
-            add_to_group()
-            done["added"] += 1
-        elif throw:
-            if number_of_cards(items) != len(cards(items)):
-                stop(f"{number_of_cards(items)} cards, but {len(cards(items))} can be seen", "6-card-missing")
-            throw.tap()
-            done["turns"] += 1
-        elif show:
-            show.tap()
-        elif deck:
-            pile = button("game.drawDiscard", items)
-            if says("coach.hintDeck", items):
-                deck.tap()
-            elif says("coach.hintPile", items) and pile:
-                pile.tap()
-            else:
-                press("hand.hint")
-        elif any(says(key, items) for key in HER_MOVE):
-            if says("coach.noHint", items):
-                last_card(items).tap()
-            else:
-                press("hand.hint")
+        one_tap(items, done)
         time.sleep(0.4)
     stop(f"the hand is not over after {seconds} seconds: {done}", "6-stuck")
+
+
+def one_tap(items, done):
+    """What she does next, if there is anything to do: one look, one tap."""
+    put = button("tray.put", items) or button("tray.finishHand", items)
+    take, no = button("claim.take", items), button("claim.pass", items)
+    where = button("table.toFront", items) or button("table.toBack", items) or button("table.swapJoker", items)
+    throw = button("game.discardCard", items)
+    show = button("game.showOpening", items) or button("game.showNewGroup", items)
+    deck = button("game.drawDeck", items)
+    if put:
+        shot(f"6-tray-{done['openings'] + 1}")
+        put.tap()
+        done["openings"] += 1
+        time.sleep(1)
+    elif take and no:                                        # she says yes and no in turn
+        done["questions"] += 1
+        (take if done["questions"] % 2 else no).tap()
+    elif where:
+        shot("6-where")
+        where.tap()
+        done["added"] += 1
+    elif throw and says("coach.pickTarget", items):
+        add_to_group()
+        done["added"] += 1
+    elif throw:
+        if number_of_cards(items) != len(cards(items)):
+            stop(f"{number_of_cards(items)} cards, but {len(cards(items))} can be seen", "6-card-missing")
+        throw.tap()
+        done["turns"] += 1
+        done["thrown"] = throw.words
+    elif show:
+        show.tap()
+    elif deck:
+        pile = button("game.drawDiscard", items)
+        if says("coach.hintDeck", items):
+            deck.tap()
+        elif says("coach.hintPile", items) and pile:
+            pile.tap()
+        else:
+            press("hand.hint")
+    elif any(says(key, items) for key in HER_MOVE):
+        if says("coach.noHint", items):
+            last_card(items).tap()
+        else:
+            press("hand.hint")
 
 
 def add_to_group():

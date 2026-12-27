@@ -127,6 +127,14 @@ public struct GameState: Codable, Sendable {
     /// The last public move of one seat in this hand.
     public func lastMove(of seat: Int) -> Move? { moves?.last { $0.seat == seat } }
 
+    /// Who threw the card that lies on top of the pile now, if anybody did. (`lastDiscardBy` still names the last one to throw
+    /// after their card has been taken.)
+    public var topThrownBy: Int? {
+        guard let top = discard.last else { return nil }
+        guard let moves else { return lastDiscardBy }
+        return moves.last { $0.kind == .discard && $0.card?.id == top.id }?.seat
+    }
+
     public var contract: Contract { contracts[min(handIndex, contracts.count - 1)] }
     public var handCount: Int { contracts.count }
 

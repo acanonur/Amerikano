@@ -1,6 +1,7 @@
 package com.amerikano.kut.session
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.amerikano.core.Action
@@ -55,7 +56,12 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
     private var current by mutableStateOf<GameState?>(null)
     var state: GameState?
         get() = current
-        protected set(value) { current = value; stateChanged(); if (value != null) listener?.invoke(value) }
+        protected set(value) {
+            noticeWhoLeft(current, value)
+            current = value
+            stateChanged()
+            if (value != null) listener?.invoke(value)
+        }
 
     /** The table on the screen: hears about every new position before it is drawn. */
     var listener: ((GameState) -> Unit)? = null
@@ -150,6 +156,28 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
         state = hidingNames(s)
         return uid to realNames.getOrElse(seat) { p.name }
     }
+
+    // MARK: Somebody leaves (online)
+
+    /** Who has left: a computer plays in their seat. */
+    private val left = mutableStateListOf<String>()
+    /** Said while the others play, so it never hides what she has to do in her own turn. */
+    val whoLeft: String? get() = left.firstOrNull()
+    /** Since when it can be read. */
+    private var leftShown = 0.0
+
+    private fun noticeWhoLeft(old: GameState?, new: GameState?) {
+        if (!isOnline || old == null || new == null) return
+        val gone = new.players.filter { it.isBot && old.players.getOrNull(it.id)?.isBot == false }.map { it.name }
+        if (left.isEmpty()) leftShown = Clock.now()
+        left += gone
+        if (left.isEmpty() || isHers(old) == isHers(new)) return
+        // Her turn begins: it has been said, unless there was no time to read it. Then it comes back after her turn.
+        if (isHers(new) && Clock.now() - leftShown > 5) left.removeAt(0)
+        leftShown = Clock.now()
+    }
+
+    private fun isHers(s: GameState) = s.current == mySeat && (s.phase == Phase.draw || s.phase == Phase.play)
 
     // MARK: "Your time is running out"
 

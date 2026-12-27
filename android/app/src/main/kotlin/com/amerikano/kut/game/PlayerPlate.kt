@@ -44,7 +44,7 @@ fun plateHeight(compact: Boolean, font: Float): Float = if (compact) 8 + 52 * fo
 @Composable
 fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Boolean, modifier: Modifier = Modifier) {
     val spoken = listOfNotNull(
-        player.name, L("common.cards", player.hand.size), if (player.opened) L("opp.opened") else null, if (active) L("opp.playing") else null,
+        player.name, if (player.isAway) L("opp.away") else null, L("common.cards", player.hand.size), if (player.opened) L("opp.opened") else null, if (active) L("opp.playing") else null,
         last?.let { m -> L(verb(m.kind)) + (m.card?.let { " " + L10n.cardName(it) } ?: "") },
     ).joinToString(", ")
     val shape = RoundedCornerShape(M.radiusChip)

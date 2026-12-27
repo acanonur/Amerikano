@@ -135,6 +135,21 @@ class OnlineTest {
         waitFor(4 * 3_600, "the end of the game") { host.state!!.phase == Phase.gameOver }
     }
 
+    @Test fun `the others are told when somebody leaves but not in the middle of their turn`() = online {
+        val (host, leaving, third) = friendsTable(seats = 4, people = listOf("Ayla", "Beren", "Ceren"))
+        val people = listOf(host, leaving, third).map { person(it) }
+        delay(20_000)
+        people[1].cancel()
+        leaving.close()
+        for (session in listOf(host, third)) waitFor(20, "the message") { session.whoLeft == "Beren" }
+        delay(5_000)
+        for (session in listOf(host, third)) {
+            waitFor(120, "her turn") { session.state!!.let { it.current == session.mySeat && it.phase == Phase.draw } && session.whoLeft == null }
+        }
+        waitFor(4 * 3_600, "the end of the game") { host.state!!.phase == Phase.gameOver && third.state!!.phase == Phase.gameOver }
+        assertTrue("it is said once", host.whoLeft == null && third.whoLeft == null)
+    }
+
     @Test fun `the others are told when the host leaves`() = online {
         val (host, guest) = friendsTable()
         delay(5_000)
@@ -355,7 +370,7 @@ class OnlineTest {
         assertEquals(Blocked.standIn(host.mySeat), guest.state!!.players[host.mySeat].name)
         person(host); person(guest)
         delay(60_000)
-        assertTrue("the game goes on", host.state!!.moves!!.size > 8)
+        assertTrue("the game goes on", host.state!!.handIndex > 0 || host.state!!.moves!!.size > 8)        // a lucky first hand is over by now
         assertEquals("it stays hidden", Blocked.standIn(host.mySeat), guest.state!!.players[host.mySeat].name)
         assertEquals("Ayla", host.state!!.players[host.mySeat].name)
         assertTrue("the name is still sent to everybody", net.sent.all { "\"Ayla\"" in it.second })

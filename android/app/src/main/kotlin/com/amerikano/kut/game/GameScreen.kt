@@ -381,6 +381,6 @@ private fun Piles(table: TableState, s: GameState, canDraw: Boolean, landing: Bo
 
 /** Who threw the card on top. */
 private fun pileDetail(s: GameState, seat: Int): String {
-    val who = s.lastDiscardBy?.takeIf { it in s.players.indices && s.discard.isNotEmpty() } ?: return ""
+    val who = s.topThrownBy?.takeIf { it in s.players.indices } ?: return ""
     return if (who == seat) L("game.thrownByYou") else L("game.thrownBy", s.players[who].name)
 }

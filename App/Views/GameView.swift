@@ -621,6 +621,7 @@ private struct GameScreen: View {
         guard s.phase == .draw || s.phase == .play else { return CoachState(CoachMessage(key: "coach.arrange"), action: nil) }
         if !myTurn {
             if session.claimPending != nil { return CoachState(CoachMessage(key: "coach.claimPending"), action: nil) }
+            if let name = session.whoLeft.first { return CoachState(CoachMessage(key: "online.someoneLeft", args: [name]), action: nil) }
             let key = turnDone ? "coach.turnDone" : "coach.otherTurn"
             let hurry = session.canHurry
             return CoachState(CoachMessage(key: key, args: [s.players[s.current].name]),
@@ -730,7 +731,7 @@ private struct GameScreen: View {
 
     /// Who threw the card on top.
     private func pileDetail(_ s: GameState) -> String {
-        guard let who = s.lastDiscardBy, s.players.indices.contains(who), !s.discard.isEmpty else { return " " }
+        guard let who = s.topThrownBy, s.players.indices.contains(who) else { return " " }
         return who == mySeat ? L("game.thrownByYou") : L("game.thrownBy", s.players[who].name)
     }
 

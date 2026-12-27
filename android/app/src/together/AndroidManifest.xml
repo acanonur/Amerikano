@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in a build made with -Ptogether, see Together.kt. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The computer that runs Google's emulator speaks plain HTTP. -->
+    <application android:usesCleartextTraffic="true">
+        <!-- Before everything else in the app: it has to find Firebase the way it would find the real one. -->
+        <provider
+            android:name=".together.Together"
+            android:authorities="com.amerikano.kut.together"
+            android:exported="false"
+            android:initOrder="200" />
+    </application>
+</manifest>

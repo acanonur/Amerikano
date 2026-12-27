@@ -1,0 +1,94 @@
+name: Online
+
+# Two phones at one online table: the real apps with Google's own libraries, against Google's emulator of Firebase (sign-in and
+# database with our firestore.rules). No account and no project of the owner is needed for it, and nothing of it is in the apps
+# for the stores. Runs when something changes that online play depends on.
+
+on:
+  pull_request:
+    paths:
+      - "firebase.json"
+      - "firestore.rules"
+      - "android/app/build.gradle.kts"
+      - "android/gradle/libs.versions.toml"
+      - "android/app/src/main/kotlin/**/online/**"
+      - "android/app/src/main/kotlin/**/session/**"
+      - "android/app/src/main/kotlin/**/screens/OnlineScreens.kt"
+      - "android/app/src/main/kotlin/**/screens/Nav.kt"
+      - "android/app/src/together/**"
+      - "android/core/src/main/**"
+      - "Tools/android_smoke.py"
+      - "Tools/android_together.py"
+      - ".github/workflows/online.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: online-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Two Android phones at one table
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: "android/**/*.gradle.kts\nandroid/gradle/libs.versions.toml"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build an app that talks to the emulator of Firebase
+        working-directory: android
+        run: |
+          ./gradlew :app:assembleRelease -PdebugSigned -Ptogether --console=plain
+          ./gradlew --stop
+      - name: The store check refuses this file
+        run: |
+          if python3 Tools/preflight_android.py android/app/build/outputs/apk/release/app-release.apk > check.txt; then cat check.txt; exit 1; fi
+          grep -- "-Ptogether" check.txt
+      - name: Let the emulators use the processor's virtual machines
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start two phones
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-34;default;x86_64"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install emulator platform-tools "$image" > /dev/null
+          for port in 5554 5556; do
+            echo no | avdmanager create avd --force -n "phone-$port" -k "$image" -d pixel_6
+            printf 'hw.cpu.ncore=2\nhw.ramSize=2048\ndisk.dataPartition.size=4096M\nhw.keyboard=no\n' >> "$ANDROID_AVD_HOME/phone-$port.avd/config.ini"
+            nohup emulator -avd "phone-$port" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect > "phone-$port.log" 2>&1 &
+          done
+          for port in 5554 5556; do
+            phone="emulator-$port"
+            timeout 420 bash -c "until [ \"\$(adb -s $phone shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 3; done" || { cat "phone-$port.log"; exit 1; }
+            for scale in window_animation_scale transition_animation_scale animator_duration_scale; do adb -s "$phone" shell settings put global "$scale" 0; done
+            adb -s "$phone" shell settings put global hide_error_dialogs 1
+            adb -s "$phone" shell input keyevent 82
+            echo "$phone runs Android $(adb -s "$phone" shell getprop ro.build.version.release)"
+          done
+      - name: They play with each other
+        run: |
+          npx --yes firebase-tools@15 emulators:exec --only auth,firestore --project demo-amerikano \
+            "python3 Tools/android_together.py android/app/build/outputs/apk/release/app-release.apk pictures"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: online-android
+          path: |
+            pictures
+            phone-*.log
+            *-debug.log

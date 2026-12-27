@@ -95,7 +95,9 @@ struct PlayerPlate: View {
     }
 
     private var spoken: String {
-        var parts = [player.name, L("common.cards", player.hand.count)]
+        var parts = [player.name]
+        if player.isAway { parts.append(L("opp.away")) }
+        parts.append(L("common.cards", player.hand.count))
         if player.opened { parts.append(L("opp.opened")) }
         if active { parts.append(L("opp.playing")) }
         if let last {
