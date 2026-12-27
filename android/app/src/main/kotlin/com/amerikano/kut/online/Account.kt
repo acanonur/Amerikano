@@ -86,7 +86,8 @@ object Account {
 
     /** The phone's own account chooser. Null when the person changed their mind. */
     private suspend fun askGoogle(activity: Activity): AuthCredential? {
-        val option = GetSignInWithGoogleOption.Builder(Backend.googleClientId ?: return null).build()
+        // Without it (Google sign-in is not switched on in Firebase) she reads that it did not work; a button is never silent.
+        val option = GetSignInWithGoogleOption.Builder(checkNotNull(Backend.googleClientId)).build()
         val answer = try {
             CredentialManager.create(activity).getCredential(activity, GetCredentialRequest.Builder().addCredentialOption(option).build())
         } catch (_: GetCredentialCancellationException) { return null }
@@ -99,7 +100,7 @@ object Account {
         scope.launch {
             try {
                 askGoogle(activity)?.let { FirebaseAuth.getInstance().signInWithCredential(it).await() }
-            } catch (e: Exception) { error = Backend.explain(e) } finally { busy = false }
+            } catch (_: Exception) { error = L("error.signIn") } finally { busy = false }
         }
     }
 
@@ -130,7 +131,7 @@ object Account {
                 GameStore.clear()
                 TableMemory.phone.forget()
                 user = null
-            } catch (e: Exception) { error = Backend.explain(e) } finally { deleting = false }
+            } catch (_: Exception) { error = L("error.delete") } finally { deleting = false }
         }
     }
 

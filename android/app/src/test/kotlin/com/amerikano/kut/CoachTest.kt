@@ -58,6 +58,18 @@ class CoachTest {
         assertEquals(0, session.state!!.lastResult!!.winnerSeat)
     }
 
+    /** "Done. Ayşe is playing now." is said after her own turn, not when a new hand begins. */
+    @Test fun `a new hand begins without done`() = atTheTable(card(Suit.HEARTS, 6)) { session, table ->
+        table.update(session.state!!)
+        table.discard(session.state!!.players[0].hand[0])
+        table.update(session.state!!)
+        session.submit(Action.NextHand)
+        table.update(session.state!!)
+        val first = session.state!!.players[session.state!!.current]
+        assertEquals(if (first.id == 0) L("coach.yourTurnDraw") else L("coach.otherTurn", first.name), table.says(session))
+        assertEquals("somebody else begins", true, first.id != 0)
+    }
+
     /** The others' points even count twice, so nobody asks whether she is sure. */
     @Test fun `a joker is the best last card`() = atTheTable(joker) { session, table ->
         table.tapCard(joker.id)

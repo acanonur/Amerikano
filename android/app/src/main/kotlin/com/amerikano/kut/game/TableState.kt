@@ -146,6 +146,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
             board.begin(s.handIndex, newest?.seq ?: 0)
             forget()
             showResult = false
+            turnDone = false
         } else {
             hand.sync(me.hand)
             if (me.hand.none { it.id == selected }) selected = null

@@ -336,7 +336,7 @@ private struct GameScreen: View {
         .onNewValue(of: s.handIndex) { _ in
             arrange.reset(hand: s.players[mySeat].hand)
             board.begin(hand: s.handIndex, seq: s.moves?.last?.seq ?? 0)
-            selectedID = nil; tray = nil; trayHistory = []; local = nil; hintIDs = []; showResult = false
+            selectedID = nil; tray = nil; trayHistory = []; local = nil; hintIDs = []; showResult = false; turnDone = false
         }
         .onNewValue(of: me.hand.map { $0.id }) { ids in
             arrange.sync(hand: s.players[mySeat].hand)
