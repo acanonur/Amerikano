@@ -570,12 +570,12 @@ struct LobbyView: View {
     private func personRow(_ seat: Seat) -> some View {
         HStack(spacing: Theme.M.s) {
             HStack(spacing: Theme.M.s) {
-                Text(model.name(seat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                Text(model.name(seat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
                 if seat.uid == model.user.uid {
-                    Text(L("common.you")).font(Theme.label).foregroundStyle(Theme.inkSoft)
+                    Text(L("common.you")).font(Theme.label).foregroundStyle(Theme.inkSoft).fixedSize()
                 }
                 if seat.uid == room.hostUid && !room.quick {
-                    Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary)
+                    Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary).fixedSize()
                 }
                 Spacer(minLength: 0)
             }

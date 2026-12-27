@@ -52,6 +52,9 @@ struct ScorePanel: View {
             } footer: {
                 totalRow
             }
+            #if DEBUG
+            .onAppear { detail = ScreenshotMode.handInDetail }
+            #endif
         }
     }
 
@@ -78,9 +81,8 @@ struct ScorePanel: View {
                     .frame(width: firstColumn, alignment: .leading)
                 ForEach(state.players) { p in
                     let v = p.handScores.indices.contains(i) ? p.handScores[i] : 0
-                    Text("\(v)")
-                        .font(Theme.number).foregroundStyle(Theme.ink)
-                        .frame(maxWidth: .infinity, minHeight: pt(44))
+                    number(v, font: Theme.number).foregroundStyle(Theme.ink)
+                        .frame(minHeight: pt(44))
                         .background { if v == 0 { RoundedRectangle(cornerRadius: pt(10)).fill(Theme.accent) } }
                 }
             }
@@ -95,12 +97,17 @@ struct ScorePanel: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// Points in their column. With five at the table and large letters they become smaller: broken in two, nobody could read them.
+    private func number(_ points: Int, font: Font) -> some View {
+        Text("\(points)").font(font).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
+    }
+
     private var totalRow: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L("score.total")).font(Theme.label)
             HStack(spacing: pt(4)) {
                 Color.clear.frame(width: firstColumn, height: 1)
-                ForEach(state.players) { Text("\($0.totalScore)").font(Theme.number.bold()).frame(maxWidth: .infinity) }
+                ForEach(state.players) { number($0.totalScore, font: Theme.number.bold()) }
             }
         }
         .foregroundStyle(Theme.onAccent)
@@ -203,9 +210,9 @@ private struct HandDetail: View {
         let penalty = (result != nil && p.id != winner?.id && !didOpen(p)) ? state.config.notOpenedPenalty : 0
         return VStack(alignment: .leading, spacing: pt(6)) {
             HStack {
-                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                Spacer()
-                Text(L("common.points", pts - penalty)).font(Theme.number).foregroundStyle(Theme.ink)
+                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: Theme.M.s)
+                Text(L("common.points", pts - penalty)).font(Theme.number).foregroundStyle(Theme.ink).fixedSize()
             }
             if penalty > 0 {
                 HStack {

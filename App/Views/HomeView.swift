@@ -92,7 +92,7 @@ struct HomeView: View {
             Text(auth.user?.name ?? "")
                 .font(Theme.bodyStrong)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
+                .lineLimit(1).minimumScaleFactor(0.6)
             Spacer(minLength: Theme.M.s)
             // A guest has only a name, so there is nothing to choose from (and nothing to sign out of).
             if auth.user?.isGuest ?? true {

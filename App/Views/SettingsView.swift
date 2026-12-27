@@ -88,7 +88,7 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(blocked.sorted { ($0.value, $0.key) < ($1.value, $1.key) }, id: \.key) { uid, name in
                         HStack(spacing: Theme.M.m) {
-                            Text(name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                            Text(name).font(Theme.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button(L("settings.unblock")) { Blocked.remove(uid); blocked = Blocked.people }
                                 .buttonStyle(QuietButtonStyle())

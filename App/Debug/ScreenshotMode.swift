@@ -45,7 +45,7 @@ enum ScreenshotMode {
         case result, won
         case gameOver = "game-over"
         // The same for a table of five, one of them with a long name, and the table for three.
-        case table5 = "table-5", result5 = "result-5", scores5 = "scores-5", over5 = "over-5"
+        case table5 = "table-5", result5 = "result-5", scores5 = "scores-5", hand5 = "hand-5", over5 = "over-5"
         case table3 = "table-3"
         case delete
         case deleteVerify = "delete-verify"
@@ -153,12 +153,15 @@ enum ScreenshotMode {
         case .won: return game(scenes.wonHand())
         case .gameOver: return game(scenes.finishedGame())
         case .table5: return game(five.table(seed: 28))
-        case .result5: return game(five.finishedHand(seed: 1))
+        case .result5, .hand5: return game(five.finishedHand(seed: 1))
         case .scores5: return game(five.thirdHand(seed: 1))
         case .over5: return game(five.finishedGame(seed: 4))
         case .table3: return game(DemoScenes(playerName: playerName, botNames: ["Ayşe", "Mehmet"]).table(seed: 1))
         }
     }
+
+    /// The page of the score panel with one hand and the cards that were left: which hand, from 0.
+    static var handInDetail: Int? { screen == .hand5 ? 1 : nil }
 
     private static var scenes: DemoScenes { DemoScenes(playerName: playerName) }
     private static var five: DemoScenes { DemoScenes(playerName: playerName, botNames: ["Ayşe", "Mehmet", "Zeynep", "Abdurrahman"]) }
@@ -225,7 +228,7 @@ enum ScreenshotMode {
     /// A lobby with made-up people. `live: false` keeps it away from Firebase (no listeners, no timers).
     @MainActor private static func lobby(quick: Bool, host: Bool) -> LobbyModel {
         let me = AppUser(uid: "me", name: playerName, email: nil, provider: .apple)
-        let friend = language == .tr ? "Ahmet" : "Alex"
+        let friend = !quick ? "Abdurrahman" : language == .tr ? "Ahmet" : "Alex"       // a long name must fit too
         var room = Room(code: "K7M2P", hostUid: host ? "me" : "friend", status: "lobby", isPublic: quick, quick: quick,
                         maxPlayers: quick ? 4 : 5,
                         seats: [Seat(uid: host ? "me" : "friend", name: host ? playerName : friend, isBot: false),

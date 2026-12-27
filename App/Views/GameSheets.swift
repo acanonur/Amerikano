@@ -114,7 +114,7 @@ struct ReportFlow: View {
             }
         } else {
             AppDialog(title: L("game.reportPlayer"), text: L(players.isEmpty ? "game.reportNobody" : "game.reportWho"), onDismiss: onClose) {
-                ForEach(players) { p in Button(p.name) { target = p }.buttonStyle(SecondaryButtonStyle()) }
+                ForEach(players) { p in Button { target = p } label: { Text(p.name).lineLimit(1) }.buttonStyle(SecondaryButtonStyle()) }
                 Button(L("common.close"), action: onClose).buttonStyle(QuietButtonStyle())
             }
         }

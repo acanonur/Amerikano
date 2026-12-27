@@ -34,6 +34,7 @@ import com.amerikano.kut.ui.AppButton
 import com.amerikano.kut.ui.ButtonKind
 import com.amerikano.kut.ui.CardView
 import com.amerikano.kut.ui.ChoiceRow
+import com.amerikano.kut.ui.FitText
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.Overlay
 import com.amerikano.kut.ui.ShellScreen
@@ -76,7 +77,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         if (Blocked.people.isNotEmpty()) ShellSection(L("settings.blocked")) {
             Note(L("settings.blockedDetail"))
             for ((uid, name) in Blocked.people.entries.sortedBy { it.value }) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
-                Txt(name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f))
+                FitText(name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f), TextAlign.Start, least = 0.6f)
                 AppButton(L("settings.unblock"), ButtonKind.QUIET, Modifier.width(176.dp)) { Blocked.remove(uid) }
             }
         }

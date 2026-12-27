@@ -273,7 +273,7 @@ class Scenes {
 
     private fun lobby(quick: Boolean, host: Boolean, alone: Boolean = false): Lobby {
         val me = Seat("me", her, false)
-        val friend = Seat("friend", if (L10n.turkish) "Ahmet" else "Alex", false)
+        val friend = Seat("friend", if (!quick) "Abdurrahman" else if (L10n.turkish) "Ahmet" else "Alex", false)       // a long name must fit too
         val seats = if (alone) listOf(me) else if (host) listOf(me, friend) else listOf(friend, me)
         val room = Room("K7M2P", seats[0].uid!!, "lobby", quick, quick, if (quick) 4 else 5, seats, LobbyPolicy.quickConfig, createdAt = Clock.now(), hostSeenAt = Clock.now())
         return Lobby(room, AppUser("me", her, false), FakeNet(frozen).phone("me"), live = false).apply { if (quick) secondsLeft = 14 }
@@ -298,7 +298,7 @@ class Scenes {
         Scene("08-menu", { member(); GameStore.clear(); Nav.home(); App() }) { press(L("settings.account")) },
         lesson("09-tutorial", 1),
         lesson("10-tutorial-goal", 2),
-        Scene("11-settings-blocked", { remember { Blocked.clear(); Blocked.add("somebody", "Kemal") }; SettingsScreen {} }) { rollTo(L("settings.unblock")) },
+        Scene("11-settings-blocked", { remember { Blocked.clear(); Blocked.add("somebody", "Abdurrahman") }; SettingsScreen {} }) { rollTo(L("settings.unblock")) },
         Scene("12-settings-end", { remember { Blocked.clear() }; SettingsScreen {} }) { rollTo(L("settings.terms")) },
         lesson("13-tutorial-draw", 3),
         lesson("13-tutorial-drawn", 3, done = true),
@@ -350,6 +350,7 @@ class Scenes {
         table("34-goal", { press(L("game.help")); press(L("game.helpThisHand")) }) { demo.opening() },
         table("35-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { demo.thirdHand() },
         table("36-score-detail", { press(L("game.scoreboard")); press(L("score.hand", 2)) }) { demo.finishedHand() },
+        table("36-score-detail-five", { press(L("game.scoreboard")); press(L("score.hand", 2)) }) { five.finishedHand(1uL) },
         // Her card fits a group in two ways: next to the joker or in its place.
         demo.table().let { s ->
             val card = s.players[0].hand.first { c -> s.melds.any { it.options(c, s.config).size > 1 } }
