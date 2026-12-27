@@ -46,81 +46,70 @@
 14 opening 56,72,46,100,35,46,56,72,-1,92,56,92 0 ;56;100,35;; empty,unfinished,pair2,empty,empty pair2:100,35+pair2:+pair2:+pair2:+pair2: false
 21 opening 54,61,32,66,19,23,-1,79,54,70,102,79 5 70;61;32,19;66;23;;102 unfinished,unfinished,pair2,unfinished,unfinished,empty,unfinished pair2:32,19+pair2:+pair2:+pair2:+pair2: false
 28 opening 11,57,62,11,82,57,74,41,-1,10,93,9 1 82;74,9;62;41,93;10 unfinished,pair2,unfinished,pair2,unfinished pair2:74,9+pair2:41,93+pair2:+pair2:+pair2: false
-42 newGroups 89,90,20,-1,-1,38,20,20,90,20,89,38 2 ;; empty,empty,empty  false
-56 newGroups 101,61,-1,-1,61,61,-1,85,101,101,61,-1 1 101;;85 unfinished,empty,unfinished  false
-70 newGroups 4,4,26,-1,26,-1,4,28,81,-1,28,26 2 4;81;26 unfinished,unfinished,unfinished  false
-84 opening 95,93,95,4,5,44,16,4,52,-1,93,52 3 44;5;16;; unfinished,unfinished,unfinished,empty,empty run4:+run4:+run4: false
-98 opening 27,84,27,-1,32,84,-1,104,84,84,67,-1 3 32;67;104; unfinished,unfinished,noRun,empty run4:+run4:+run4: false
-112 opening 0,26,92,38,34,92,-1,0,88,88,26,73 0 73;38;;34 unfinished,unfinished,empty,unfinished run4:+run4:+run4: false
-126 opening 66,-1,101,77,65,70,-1,101,65,18,75,66 0 ;18;75,77;70; empty,unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
-140 opening 42,54,95,44,93,44,79,-1,81,54,4,93 0 42,95;4;79;81 unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
-154 opening 99,82,43,99,82,98,96,43,99,-1,99,84 2 ;96,98;84 empty,unfinished,unfinished run4:+run4:+run4: false
-168 opening 31,33,86,26,86,86,86,78,89,12,89,0 3 31,33;26;78;12,0 unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
-182 opening 87,70,22,24,22,22,65,77,68,65,65,77 3 87;68,70;22,24;65 unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
-196 opening 1,94,44,95,5,53,4,4,94,4,5,4 0 1;95,44;;53 unfinished,unfinished,empty,unfinished run4:+run4:+run4: false
-210 opening 82,104,84,98,104,98,82,83,45,-1,98,96 2 83,84;45;96,98 unfinished,unfinished,unfinished run4:+run4:+run4: false
-224 opening 97,78,31,10,78,-1,61,-1,33,10,38,86 2 97;61;31,86;38;33 unfinished,unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
-238 opening 105,68,77,46,68,-1,75,-1,7,69,-1,-1 6 75;105;77;46;7;69; unfinished,noRun,unfinished,unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
-252 opening 95,52,-1,42,42,80,42,53,53,95,95,4 3 42,95;52;80;4 unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
-259 newGroups 104,104,-1,100,-1,100,104,104,-1,-1,104,104 0 ; empty,empty  false
-273 opening 2,3,102,23,2,30,26,68,78,68,23,68 2 3;102;68;26,30;78 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
-287 opening 52,15,69,92,36,64,52,19,15,36,36,19 1 64;69;92;36 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-301 opening 0,55,5,53,73,5,103,53,0,55,53,4 0 53,4;73;103 unfinished,unfinished,unfinished run6:+set4: false
-315 opening 84,37,33,88,47,87,8,87,58,18,88,17 3 84,33,37;47,8;58;17,18 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-329 opening 81,99,81,49,34,62,68,67,62,65,21,72 3 49;99,34,21;65,67,68;72 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-343 opening 45,43,95,-1,92,14,95,15,42,96,16,69 1 42,43,96,45;15,16,69;92,14 unfinished,unfinished,unfinished run6:+set4: false
-357 opening 55,55,41,104,70,73,5,53,4,31,47,94 5 41;104;70,73;53,4,5;31;94,47 unfinished,noSet,unfinished,unfinished,unfinished,unfinished run6:+set4: false
-371 opening 59,84,-1,72,84,-1,59,98,88,85,72,17 2 98;85,88;17 unfinished,unfinished,unfinished run6:+set4: false
-385 opening 13,68,40,13,67,13,40,81,2,-1,2,3 2 13,67,68;81;3; unfinished,unfinished,unfinished,empty run6:+set4: false
-399 opening 92,95,97,15,27,97,93,92,95,92,28,52 3 92,93;15,28;27;52 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-406 opening 73,50,50,90,50,105,55,73,10,50,-1,60 2 10;90;60;105;55 unfinished,unfinished,unfinished,noSet,unfinished run6:+set4: false
-413 newGroups -1,-1,-1,86,-1,-1,86,86,86,-1,86,-1 1 86; unfinished,empty  false
-420 goOut -1,10,102,46,-1,60,10,35,87,102,87,24 4 35;;46;60;24 unfinished,empty,unfinished,unfinished,unfinished  false
-434 goOut 65,66,65,73,8,18,18,39,67,65,73,66 0 65,67;8;39 unfinished,unfinished,unfinished  false
-448 goOut 70,14,14,56,94,96,71,95,71,30,92,-1 4 70;56,95,30;94,96;92; unfinished,set3,unfinished,unfinished,empty  false
-462 goOut 26,42,3,33,-1,13,42,-1,42,3,3,3 1 26;;33;13;42 unfinished,empty,unfinished,unfinished,unfinished  false
-476 goOut 49,102,87,61,61,10,91,101,87,49,24,78 3 102,91;24;10,101;78 unfinished,unfinished,unfinished,unfinished  false
-490 goOut 15,18,72,67,98,66,8,-1,98,15,67,65 2 66;18,72;65;;8; unfinished,unfinished,unfinished,empty,unfinished,empty  false
+35 newGroups 90,90,68,38,90,68,-1,90,90,68,-1,68 0 ;38;90; empty,unfinished,unfinished,empty  false
+42 newGroups 17,45,-1,-1,45,45,-1,99,17,17,45,-1 1 17;;99 unfinished,empty,unfinished  false
+56 opening 44,44,5,53,4,53,52,95,91,6,42,5 0 6;4;52;42,95;91 unfinished,unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
+70 opening 35,27,35,43,96,49,82,43,32,-1,27,32 3 96;82;49;; unfinished,unfinished,unfinished,empty,empty run4:+run4:+run4: false
+84 opening 15,73,15,-1,12,73,-1,86,73,73,34,-1 3 12;86;34; unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
+98 opening 22,31,75,70,18,75,-1,22,68,68,31,13 1 ;13;70;18; empty,unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
+112 opening 44,-1,81,42,95,53,-1,81,95,5,8,44 0 42;5,8;53; unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
+126 opening 104,17,96,43,48,43,45,-1,90,17,32,48 3 32;104;96,45;;90 unfinished,noRun,unfinished,empty,unfinished run4:+run4:+run4: false
+140 opening 78,38,88,78,38,31,0,88,78,-1,78,10 0 10;31;0; unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
+154 opening 55,21,72,69,72,72,72,105,75,68,75,66 2 55;21;66,68,69;105 unfinished,unfinished,unfinished,noRun run4:+run4:+run4: false
+168 opening 94,5,95,54,95,95,53,6,44,53,53,6 3 94,95,44;54,5;53; unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
+182 opening 83,98,43,96,82,71,32,32,98,32,82,32 0 83;43,96;71 unfinished,unfinished,unfinished run4:+run4:+run4: false
+196 opening 38,10,86,63,10,63,38,61,78,-1,63,0 3 61;78;86;63,0 unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
+210 opening 46,72,21,75,72,-1,15,-1,24,75,70,69 2 46;70,21;15,69;24 unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
+231 newGroups -1,47,-1,104,47,-1,104,-1,47,47,-1,-1 0 ; empty,empty  false
+245 opening 2,23,-1,68,68,37,68,102,102,2,2,75 4 2;23;37;68;75 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
+259 opening 1,71,-1,92,43,16,1,96,15,-1,71,71 1 96;15,16,71;92,43; unfinished,unfinished,unfinished,empty run6:+set4: false
+273 opening 4,0,70,74,4,60,42,53,103,53,74,53 3 60,0;70;42;53;103 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
+287 opening 88,87,17,82,33,59,88,56,87,33,33,56 1 33;17,82;59 unfinished,unfinished,unfinished run6:+set4: false
+301 opening 3,23,99,49,68,99,34,49,3,23,49,65 0 65,68;49;;34 unfinished,unfinished,empty,unfinished run6:+set4: false
+315 opening 45,6,95,1,16,92,93,92,43,15,1,96 2 45,6;93,95;96;15,16;43 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
+329 opening 105,47,105,94,55,41,104,4,41,31,73,53 4 47,73;94,55;31;104;53,4 unfinished,unfinished,unfinished,noSet,unfinished run6:+set4: false
+343 opening 59,84,88,-1,82,98,88,87,85,58,37,33 0 59,98,33;84,85,87,37;82;58 unfinished,unfinished,unfinished,unfinished run6:+set4: false
+357 opening 68,68,40,23,2,34,99,81,67,21,13,94 0 40,94;21,23,13;2,67;34,99;81 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
+392 goOut 24,60,-1,78,60,-1,24,46,10,49,78,102 2 46;10,49;102 unfinished,unfinished,unfinished  false
+406 goOut 18,16,72,18,43,18,72,73,21,-1,21,69 3 16,18;73;43;69; unfinished,unfinished,unfinished,unfinished,empty  false
+420 goOut 95,53,96,81,30,96,92,95,53,95,14,99 3 95;92,14;81,30;99 unfinished,unfinished,unfinished,unfinished  false
+434 goOut 89,32,32,48,32,26,28,89,11,32,-1,104 2 26;48;104;28;11 unfinished,unfinished,unfinished,unfinished,unfinished  false
+448 goOut 62,91,61,10,49,88,31,31,31,74,87,61 0 62;91;10,49,88;31;74,87 unfinished,unfinished,set3,unfinished,unfinished  false
 28 newGroups 79,36,36,79,79,79,-1,-1,79,36,36,36 1 79;36 unfinished,unfinished  false
-56 newGroups 93,42,93,-1,93,42,-1,-1,42,93,93,42 0 ;93 empty,unfinished  false
-70 newGroups -1,62,62,-1,-1,-1,92,92,-1,92,92,92 0 92 unfinished  false
-84 newGroups 105,7,105,7,7,105,-1,105,-1,-1,-1,7 0 ; empty,empty  false
-98 newGroups 84,84,-1,84,84,104,104,84,104,84,84,84 0 104 unfinished  false
-112 newGroups -1,24,40,40,24,-1,40,40,24,40,24,-1 0 ;40 empty,unfinished  false
-126 newGroups 49,49,49,49,-1,-1,-1,49,49,92,-1,49 1 92;49 unfinished,unfinished  false
-140 newGroups -1,18,105,18,18,105,18,105,18,18,105,105 0 105 unfinished  false
-154 newGroups 13,13,13,13,104,104,-1,104,13,-1,-1,104 0 13; unfinished,empty  false
-168 newGroups -1,-1,38,40,40,38,38,40,40,-1,-1,-1 1 38; unfinished,empty  false
-182 newGroups -1,94,94,94,-1,-1,92,94,94,92,92,-1 2 94;92; unfinished,unfinished,empty  false
-196 newGroups 45,105,45,45,105,105,45,105,-1,45,105,105 0 45 unfinished  false
-210 newGroups 104,104,-1,-1,104,-1,104,104,-1,104,104,-1 1 104; unfinished,empty  false
-224 newGroups -1,32,79,32,-1,32,-1,79,79,-1,32,-1 0 ;79; empty,unfinished,empty  false
-238 newGroups 80,92,-1,92,80,80,80,80,92,80,92,-1 0 ;; empty,empty,empty  false
-252 newGroups -1,45,105,-1,45,105,105,105,105,-1,45,105 0 ;45 empty,unfinished  false
-266 newGroups 40,104,104,104,40,104,-1,40,40,40,40,40 0 40 unfinished  false
-280 newGroups -1,-1,79,79,98,-1,79,79,98,79,98,79 0 ;98 empty,unfinished  false
-294 newGroups -1,12,-1,92,-1,12,-1,-1,-1,-1,12,-1 2 12;92; unfinished,unfinished,empty  false
-308 newGroups -1,105,-1,105,105,105,72,-1,72,-1,-1,72 0 72; unfinished,empty  false
-322 newGroups 104,-1,104,-1,-1,-1,81,81,104,81,81,-1 1 104; unfinished,empty  false
-336 opening 65,5,31,20,45,72,62,31,83,83,5,5 1 65;5;20;45;72;62 unfinished,unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
-350 opening 81,-1,34,50,46,34,0,51,101,46,8,81 0 ;8,0;101,50,51 empty,unfinished,unfinished run6:+set4: false
-364 opening 73,77,92,74,75,74,48,57,48,86,43,75 0 73,77;92,43;86;57 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-378 opening 53,18,15,2,2,-1,105,-1,18,94,99,15 1 53;;94,99;105 unfinished,empty,unfinished,noSet run6:+set4: false
-392 opening 64,5,64,25,55,25,76,83,76,13,13,76 0 76;55,5;83 unfinished,unfinished,unfinished run6:+set4: false
-406 opening 46,7,89,59,7,88,33,8,88,89,85,33 1 46,85;;59,8 unfinished,empty,unfinished run6:+set4: false
-420 opening 60,6,87,61,87,61,87,61,48,80,86,57 0 57,6,60;87,61,48;80;86 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-434 opening 70,105,99,70,45,49,18,18,11,18,-1,82 5 45,49;105;99;11;18;82 unfinished,noSet,unfinished,unfinished,unfinished,unfinished run6:+set4: false
-448 opening 67,42,55,42,42,24,65,76,41,55,65,13 2 67,41;42;24,13;76 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-462 opening 33,37,1,7,7,46,46,102,102,33,102,34 2 37,102;1;34 unfinished,unfinished,unfinished run6:+set4: false
-476 opening 84,83,58,35,-1,35,84,60,74,87,-1,32 3 83;58,60;74,87;32 unfinished,unfinished,unfinished,unfinished run6:+set4: false
-490 opening 82,69,95,49,56,45,100,44,96,56,45,49 1 82,69,95;44,100;96 unfinished,unfinished,unfinished run6:+set4: false
-504 opening 104,62,-1,22,65,-1,66,65,16,75,76,22 2 62,75;104;76;66,16 unfinished,noSet,unfinished,unfinished run6:+set4: false
-518 opening 7,89,59,53,7,88,1,33,8,33,34,89 1 34,88;;59,8;53;1 unfinished,empty,unfinished,unfinished,unfinished run6:+set4: false
-539 newGroups -1,92,92,81,-1,30,81,30,-1,81,81,30 0 30; unfinished,empty  false
-553 opening 66,64,66,57,3,51,62,82,57,66,64,82 3 3;62;51;;66 unfinished,unfinished,unfinished,empty,unfinished run7: false
-567 opening 1,7,30,1,74,53,-1,52,8,53,30,-1 1 7;;74;8,52 unfinished,empty,unfinished,unfinished run7: false
-581 opening 85,56,76,13,99,85,19,19,65,65,56,72 1 ;72;76,13;99 empty,unfinished,unfinished,unfinished run7: false
-595 opening 17,44,32,104,35,70,45,104,45,86,96,45 3 17,70;44;32,86,35;96,45 unfinished,unfinished,unfinished,unfinished run7: false
+42 opening 52,55,5,62,72,83,-1,-1,83,25,31,55 0 52,5;62;72;25;31 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
+56 opening 88,1,8,51,-1,51,34,85,50,34,34,34 3 88;1;8;85;50 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
+70 opening 4,74,35,48,48,35,73,35,57,86,73,29 3 4,57;74;86,35;29 unfinished,unfinished,unfinished,unfinished run6:+set4: false
+84 opening 18,44,2,82,18,53,53,26,45,18,18,18 3 44,45;2;26,82;18 unfinished,unfinished,unfinished,unfinished run6:+set4: false
+98 opening 83,52,64,65,52,55,64,16,25,64,97,-1 6 83;16;25,65;55;64;97; unfinished,unfinished,unfinished,unfinished,unfinished,unfinished,empty run6:+set4: false
+112 opening 34,59,89,89,85,85,85,89,59,103,93,89 0 85,34;103;93 unfinished,unfinished,unfinished run6:+set4: false
+126 opening -1,58,19,54,58,57,87,35,87,54,19,73 0 73;57;;35 unfinished,unfinished,empty,unfinished run6:+set4: false
+140 opening 82,49,49,15,95,96,70,95,15,56,99,45 3 82;56;96,70;45,99 unfinished,unfinished,unfinished,unfinished run6:+set4: false
+154 opening 25,25,76,41,65,24,24,41,65,104,52,104 1 76;;52 unfinished,empty,unfinished run6:+set4: false
+168 opening 37,88,33,40,-1,85,34,78,78,46,7,8 4 33,88,37;40;85,34;46,7;8 unfinished,unfinished,unfinished,unfinished,unfinished run6:+set4: false
+182 opening 6,84,32,90,48,84,32,61,87,90,84,61 1 6;87;84;48 unfinished,unfinished,unfinished,unfinished run6:+set4: false
+196 opening 45,45,-1,99,96,99,17,95,70,45,100,-1 3 96,70;17,95;45,100; unfinished,unfinished,unfinished,empty run6:+set4: false
+210 opening 55,25,16,104,55,67,22,76,76,21,104,21 1 67,16;22,25; unfinished,unfinished,empty run6:+set4: false
+224 opening 71,33,-1,90,71,71,59,8,90,71,46,85 0 46,85;33,59;;8 unfinished,unfinished,empty,unfinished run6:+set4: false
+231 opening 60,35,58,83,32,48,58,84,58,60,74,86 1 74;83,32,86,35;48;84,58 unfinished,unfinished,unfinished,unfinished run6:+set4: false
+238 newGroups -1,92,-1,92,-1,-1,-1,92,92,-1,-1,92 0 92; unfinished,empty  false
+245 opening 44,44,96,96,10,60,94,55,10,96,38,96 1 60;94;55;38 unfinished,unfinished,unfinished,unfinished run7: false
+259 opening 66,105,0,4,0,15,66,16,57,-1,82,16 0 15;105;4,57;82 unfinished,noRun,unfinished,unfinished run7: false
+273 opening -1,81,33,1,30,1,9,74,7,52,40,53 4 81,30,33;7,9,52;74;40;53 unfinished,unfinished,unfinished,unfinished,unfinished run7: false
+287 opening 19,-1,28,-1,91,-1,72,59,65,73,73,85 1 65,19;28,85;91;72;59 unfinished,unfinished,unfinished,unfinished,unfinished run7: false
+301 opening 89,86,45,96,17,38,94,45,44,44,86,86 0 86,89,38;94,96;17; unfinished,unfinished,unfinished,empty run7: false
+315 opening 93,-1,103,14,2,103,3,58,41,2,0,93 0 ;3,58;14;0;41 empty,unfinished,unfinished,unfinished,unfinished run7: false
+329 opening 30,84,80,40,1,40,46,81,46,53,28,1 2 80,81,30,84;53;;28 unfinished,unfinished,empty,unfinished run7: false
+343 opening 73,65,85,72,72,-1,99,-1,65,87,48,85 1 73;87;99,48; unfinished,unfinished,unfinished,empty run7: false
+350 opening 104,89,104,35,43,35,71,96,71,83,83,71 1 89;71;43,96 unfinished,unfinished,unfinished run7: false
+357 opening 2,105,3,58,105,16,41,15,16,3,57,41 2 2,57,58;15; unfinished,unfinished,empty run7: false
+371 newGroups 92,40,1,47,40,47,92,-1,92,-1,47,47 2 92;1; unfinished,unfinished,empty  false
+385 opening 66,77,99,66,59,48,65,65,61,65,-1,72 3 59,61;77,65;99,48;72 unfinished,unfinished,unfinished,unfinished run7: false
+399 opening 89,86,70,86,86,97,45,43,13,70,45,71 1 86,89;13,71;97;43 unfinished,unfinished,unfinished,unfinished run7: false
+420 newGroups 53,92,92,-1,10,53,-1,53,10,-1,92,53 0 ;92 empty,unfinished  false
+434 opening 98,79,65,99,-1,99,98,48,85,77,-1,91 3 48;79,85;77,65;91 unfinished,unfinished,unfinished,unfinished run7: false
+448 opening 96,97,71,43,89,35,20,32,45,89,35,43 0 96,97;71,20;32;45 unfinished,unfinished,unfinished,unfinished run7: false
+469 goOut 72,88,-1,56,26,-1,64,26,12,71,74,56 2 71,72,74;88;;12;64 unfinished,unfinished,empty,unfinished,unfinished  false
+483 goOut 85,66,52,41,85,76,43,94,16,94,29,66 1 76;16;52;41,43;29 unfinished,unfinished,unfinished,unfinished,unfinished  false
 14 opening 36,13,65,37,86,99,7,36,14,14,7,47 4 37;13;65;86,99;47 unfinished,unfinished,unfinished,unfinished,unfinished set3:+run3: false
 21 opening 99,86,99,99,90,79,67,105,73,-1,27,105 4 86,99,73;90;79;67;;27 set3,unfinished,unfinished,unfinished,empty,unfinished set3:86,99,73+run3: false
 28 newGroups 79,27,36,36,47,90,105,79,47,47,27,27 1 ;27;47;90,105 empty,unfinished,unfinished,unfinished  false
@@ -213,3 +202,45 @@
 490 goOut 56,16,56,92,49,49,100,-1,56,92,62,42 1 62;16,42;100;56 unfinished,unfinished,unfinished,unfinished  false
 504 goOut 21,66,79,-1,-1,1,1,35,51,48,47,-1 4 21,47;66,79;35,48;51; unfinished,unfinished,unfinished,unfinished,empty  false
 42 goOut 17,-1,35,17,17,31,3,36,24,17,18,10 5 18;35,36;31;3;24;10 unfinished,unfinished,unfinished,unfinished,unfinished,unfinished  false
+14 opening 71,96,53,72,44,59,82,44,72,34,50,21 5 71;96;53;59;82;34,21;50 unfinished,unfinished,unfinished,unfinished,unfinished,pair2,unfinished pair2:34,21+pair2:+pair2:+pair2:+pair2: false
+21 opening 19,19,75,19,39,-1,57,57,31,39,105,105 4 75;19;;31; unfinished,unfinished,empty,unfinished,empty pair2:+pair2:+pair2:+pair2:+pair2: false
+35 newGroups 53,83,53,-1,53,83,-1,-1,-1,53,53,83 1 53;83 unfinished,unfinished  false
+63 opening 17,61,75,105,-1,105,90,5,36,5,32,32 4 17;61;75,36;90;;; unfinished,unfinished,pair2,unfinished,empty,empty,empty pair2:75,36+pair2:+pair2:+pair2:+pair2:+pair2:+pair2: false
+77 opening 41,95,66,31,-1,42,42,41,50,37,50,27 2 37;95;66,27;31;;; unfinished,unfinished,pair2,unfinished,empty,empty,empty pair2:66,27+pair2:+pair2:+pair2:+pair2:+pair2:+pair2: false
+91 opening 78,0,-1,78,56,56,-1,64,-1,91,56,52 0 0,52;64;91;56;;; pair2,unfinished,unfinished,unfinished,empty,empty,empty pair2:0,52+pair2:+pair2:+pair2:+pair2:+pair2:+pair2: false
+105 opening -1,81,71,2,16,16,68,99,16,92,92,92 5 81,68;71;2;99;16;92; pair2,unfinished,unfinished,unfinished,unfinished,unfinished,empty pair2:81,68+pair2:+pair2:+pair2:+pair2:+pair2:+pair2: false
+112 opening 73,50,25,15,16,16,73,-1,46,5,61,25 2 46;50;;15;5;61 unfinished,unfinished,empty,unfinished,unfinished,unfinished set4:+set4:+set4: false
+126 opening 88,88,45,105,105,99,99,88,64,21,74,64 2 45;88;;21;74 unfinished,unfinished,empty,unfinished,unfinished set4:+set4:+set4: false
+140 opening 28,58,3,63,36,40,28,58,93,93,36,93 4 ;;3;63;93;40 empty,empty,unfinished,unfinished,unfinished,unfinished set4:+set4:+set4: false
+154 opening 104,17,57,0,84,102,17,30,57,44,30,51 0 51;104;44;0;84;102 unfinished,noSet,unfinished,unfinished,unfinished,unfinished set4:+set4:+set4: false
+168 opening 64,29,64,68,90,81,81,90,65,25,81,68 0 81;29;65;25 unfinished,unfinished,unfinished,unfinished set4:+set4:+set4: false
+182 opening 92,79,105,21,105,48,94,14,74,60,99,14 0 92,79;48,74;21,60,99;94 unfinished,unfinished,unfinished,unfinished set4:+set4:+set4: false
+196 opening 63,75,54,36,49,75,-1,36,2,54,63,54 0 54;49;;2 unfinished,unfinished,empty,unfinished set4:+set4:+set4: false
+210 opening 103,70,-1,44,76,56,104,57,76,82,44,30 2 103;70,57;30;82;56;104 unfinished,unfinished,unfinished,unfinished,unfinished,noSet set4:+set4:+set4: false
+224 opening 25,16,13,16,80,13,29,13,29,65,90,25 0 90;80;65;13 unfinished,unfinished,unfinished,unfinished set4:+set4:+set4: false
+238 opening 105,14,99,1,105,92,99,105,1,74,21,105 3 14;92;74;;21 unfinished,unfinished,unfinished,empty,unfinished set4:+set4:+set4: false
+252 opening -1,54,9,75,63,50,75,49,36,67,28,2 4 54,67,28;9;49,36;63,50;2 unfinished,unfinished,unfinished,unfinished,unfinished set4:+set4:+set4: false
+266 opening 70,43,43,82,56,82,43,89,102,-1,44,70 0 ;56,43;89,102;44 empty,unfinished,unfinished,unfinished set4:+set4:+set4: false
+287 opening 99,65,51,2,65,10,53,65,10,82,82,82 1 99;82;51;53,2;65 unfinished,unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
+301 opening 61,104,63,45,14,102,-1,61,14,7,96,102 4 63;104;96,45;7;; unfinished,noRun,unfinished,unfinished,empty,empty run4:+run4:+run4: false
+315 opening 73,87,105,66,33,-1,71,44,36,87,44,87 5 73;33,36;105;66;71;87 unfinished,unfinished,noRun,unfinished,unfinished,unfinished run4:+run4:+run4: false
+329 opening 59,39,46,39,57,-1,27,48,39,27,48,92 4 59;57;46;;39,92 unfinished,unfinished,unfinished,empty,unfinished run4:+run4:+run4: false
+343 opening 2,3,16,2,70,81,14,2,65,82,43,65 3 2,3;16,70;81,82;14;43 unfinished,unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
+357 opening 24,104,104,45,25,104,11,64,11,25,25,-1 4 24,25;45;104;64; unfinished,unfinished,noRun,unfinished,empty run4:+run4:+run4: false
+371 opening 105,35,80,60,87,71,73,60,35,15,18,35 3 15,18;105;80;35;87;71,73 unfinished,noRun,unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
+385 opening 86,48,27,41,57,1,59,39,-1,47,48,1 5 86;;27;39,41;57,59;;47 unfinished,empty,unfinished,unfinished,unfinished,empty,unfinished run4:+run4:+run4: false
+399 opening 81,67,2,67,93,42,58,53,93,-1,52,58 3 81;42;53,2;;52 unfinished,unfinished,unfinished,empty,unfinished run4:+run4:+run4: false
+413 opening -1,-1,98,104,-1,96,95,61,98,61,95,24 0 24;104;96; unfinished,noRun,unfinished,empty run4:+run4:+run4: false
+427 opening 84,105,85,72,71,66,105,84,86,15,73,-1 1 85,86;;71,72,73;66,15 unfinished,empty,unfinished,unfinished run4:+run4:+run4: false
+441 opening 48,48,6,46,68,48,97,97,46,97,40,40 3 6;97,48;68; unfinished,unfinished,unfinished,empty run4:+run4:+run4: false
+448 opening 16,16,43,52,69,52,52,55,2,43,3,93 3 3;52,2,55;69;93 unfinished,unfinished,unfinished,unfinished run4:+run4:+run4: false
+462 opening 10,10,64,39,3,10,73,10,9,73,41,41 3 9,64;39;3; unfinished,unfinished,unfinished,empty run5:+run5: false
+476 opening 34,43,-1,78,-1,-1,43,34,-1,19,34,91 3 19;34;78;91 unfinished,unfinished,unfinished,unfinished run5:+run5: false
+490 opening 65,-1,105,32,14,105,65,57,85,32,85,87 1 14;87;57 unfinished,unfinished,unfinished run5:+run5: false
+504 opening 52,74,46,13,22,50,36,77,24,-1,46,77 1 52;74,24,13;50;22;36; unfinished,unfinished,unfinished,unfinished,unfinished,empty run5:+run5: false
+518 opening 26,61,41,76,63,26,3,37,41,2,64,63 1 3;61,64;2;76;37 unfinished,unfinished,unfinished,unfinished,unfinished run5:+run5: false
+532 opening 80,17,15,43,72,0,92,72,104,15,54,-1 3 80;17;92,43;;0,54;104 unfinished,unfinished,unfinished,empty,unfinished,noRun run5:+run5: false
+546 opening 57,56,7,85,65,16,55,66,55,29,65,65 2 56,57,7;29,85;65,66,16 unfinished,unfinished,unfinished run5:+run5: false
+560 opening 74,25,88,25,100,90,25,74,13,35,88,21 3 25,13;35,90;100;21 unfinished,unfinished,unfinished,unfinished run5:+run5: false
+574 opening 76,9,61,63,63,1,3,9,2,-1,63,83 5 76;2;61;1,3;63;83 unfinished,unfinished,unfinished,unfinished,unfinished,unfinished run5:+run5: false
+588 opening 93,43,91,80,91,104,44,91,-1,104,80,68 1 93,43,44;68;;91; unfinished,unfinished,empty,unfinished,empty run5:+run5: false

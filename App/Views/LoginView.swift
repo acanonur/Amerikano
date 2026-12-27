@@ -94,6 +94,7 @@ struct NameField: View {
             .textInputAutocapitalization(.words)
             .submitLabel(.done)
             .focused($typing)
+            .accessibilityLabel(L("login.namePlaceholder"))         // VoiceOver says what the line is for, also when it is filled in
             .padding(.horizontal, Theme.M.l)
             .frame(minHeight: Theme.M.buttonSecondary)
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.surface))

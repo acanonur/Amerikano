@@ -99,7 +99,7 @@ private fun LayOffChoice(sheet: Sheet.LayOff, option: LayOffOption, onPick: () -
 private fun ColumnScope.Goal(s: GameState, seat: Int) {
     val hand = s.players[seat].hand.associateBy { it.id }
     Txt(L("game.goal", L10n.contractPhrase(s.contract)), Theme.headline, Theme.ink)
-    if (s.contract.goOutFromHand) Txt(L("tray.goOutRule"), Theme.body, Theme.ink)
+    L10n.contractRule(s.contract)?.let { Txt(it, Theme.body, Theme.ink) }
     for (item in Advisor.contractProgress(s, seat)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
         val color = if (item.satisfied) Theme.success else Theme.warning
         Box(Modifier.size(34.dp).background(color, CircleShape), contentAlignment = Alignment.Center) { Glyph(if (item.satisfied) Glyph.CHECK else Glyph.CLOSE, 20.dp, Color.White) }

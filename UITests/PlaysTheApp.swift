@@ -58,8 +58,8 @@ class PlaysTheApp: XCTestCase {
                 }
             } else if let show = find("game.showOpening", in: seen) ?? find("game.showNewGroup", in: seen) {
                 tap(show)
-            } else if let deck = find("game.drawDeck", in: seen) {
-                if !hints || says("coach.hintDeck", seen) {
+            } else if let deck = find("game.drawDeck", in: seen) ?? find("game.endHand", in: seen) {
+                if !hints || says("coach.hintDeck", seen) || says("coach.deckOver", seen) {
                     tap(deck)
                     if played.turns == 0 { pause(1); picture("drawn") }                 // the new card says so for three seconds
                 } else if says("coach.hintPile", seen), let pile = find("game.drawDiscard", in: seen) { tap(pile) } else { try press("hand.hint") }
@@ -140,7 +140,7 @@ class PlaysTheApp: XCTestCase {
         guard let screen = try? app.snapshot() else { return [] }
         var items: [Item] = []
         func collect(_ element: XCUIElementSnapshot) {
-            if !element.label.isEmpty || element.elementType == .scrollView {
+            if !element.label.isEmpty || [.scrollView, .textField].contains(element.elementType) {
                 items.append(Item(words: element.label, frame: element.frame, type: element.elementType))
             }
             for child in element.children { collect(child) }

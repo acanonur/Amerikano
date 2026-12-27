@@ -9,6 +9,7 @@ import com.amerikano.core.GameState
 import com.amerikano.core.Phase
 import com.amerikano.core.PlayerState
 import com.amerikano.core.RuleConfig
+import com.amerikano.core.RuleSets
 import com.amerikano.core.applying
 
 /** Repeatable positions for pictures and tests: the same deals as App/Debug/DemoScenes.swift. Not part of the released app. */
@@ -34,6 +35,8 @@ class DemoScenes(private val playerName: String) {
     fun firstTurn(): GameState = start(20_261_129uL).copy(current = 0, phase = Phase.draw)
     /** She has drawn: the "meld / discard" part of her turn. */
     fun firstPlay(): GameState = firstTurn().applying(Action.DrawDeck, 0)
+    /** The same in "three sets of four", the one hand that is won by opening it. */
+    fun firstWins(): GameState = firstPlay().copy(contracts = listOf(RuleSets.zor1.hands[3]))
     /** The table in full swing: three players have groups down, it is her turn and she has a new group in her hand. */
     fun table(): GameState = play(11uL) { s -> s.current == 0 && s.phase == Phase.play && s.players[0].opened && s.melds.size >= 5 && Advisor.newGroupsNow(s, 0).isNotEmpty() }
     /** She can open for the first time. */

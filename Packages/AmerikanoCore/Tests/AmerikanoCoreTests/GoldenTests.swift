@@ -50,6 +50,8 @@ final class GoldenTests: XCTestCase {
         out.append(Setup(name: "all-options", seed: 9, levels: [.hard, .normal, .hard, .normal], people: [1], config: odd))
         var old = RuleConfig(); old.newGroupsAfterOpening = false; old.decks = 1; old.jokers = 4; old.handsToPlay = 2
         out.append(Setup(name: "one-deck", seed: 10, levels: [.hard, .hard, .normal, .easy], people: [], config: old))
+        var hard = RuleConfig(); hard.ruleSetId = "zor-set-1"; hard.handsToPlay = nil      // all fourteen: pairs, full sets, long runs
+        out.append(Setup(name: "hard-list", seed: 11, levels: [.hard, .normal, .hard, .hard], people: [2], config: hard))
         return out
     }
 

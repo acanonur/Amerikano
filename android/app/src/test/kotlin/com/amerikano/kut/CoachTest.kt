@@ -2,6 +2,7 @@
 
 package com.amerikano.kut
 
+import com.amerikano.core.Action
 import com.amerikano.core.Card
 import com.amerikano.core.GameState
 import com.amerikano.core.GroupKind
@@ -33,7 +34,7 @@ class CoachTest {
     private fun card(suit: Suit, rank: Int) = Card.makeDeck(2, 2).first { it.suit == suit && it.rank == rank }
 
     /** All four have opened, she has drawn, and these cards are left. On the table: the seven, the eight and the nine of spades. */
-    private fun atTheTable(vararg hand: Card, test: (HostSession, TableState) -> Unit) = runTest {
+    private fun atTheTable(vararg hand: Card, change: (GameState) -> GameState = { it }, test: (HostSession, TableState) -> Unit) = runTest {
         val run = listOf(7, 8, 9).map { card(Suit.SPADES, it) }
         val dealt = deal(players, contract = 0, hands = mapOf(0 to "", 1 to "2h 4h", 2 to "3h 5h", 3 to "6h 12h"))
         val state: GameState = dealt.copy(
@@ -42,7 +43,7 @@ class CoachTest {
             players = dealt.players.map { if (it.id == 0) it.copy(hand = hand.toList()) else it },
         )
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
-        try { HostSession(state, 0, scope = scope).let { test(it, TableState(it, scope, still = true)) } } finally { scope.cancel() }
+        try { HostSession(change(state), 0, scope = scope).let { test(it, TableState(it, scope, still = true)) } } finally { scope.cancel() }
     }
 
     private fun TableState.says(s: HostSession) = coach(s.state!!).text
@@ -71,6 +72,17 @@ class CoachTest {
         table.tapCard(joker.id)
         assertEquals("it fits the group on the table", L("coach.pickTarget"), table.says(session))
         assertEquals("the second step: add", 1, table.step(session.state!!))
+    }
+
+    /** The thrown cards become the next deck, twice in a hand. After that a tap on the deck ends the hand, and she reads so before. */
+    @Test fun `an empty deck`() {
+        fun emptied(times: Int) = { s: GameState -> s.copy(phase = Phase.draw, deck = emptyList(), discard = s.deck.take(6), reshuffles = times) }
+        atTheTable(card(Suit.HEARTS, 6), change = emptied(1)) { session, table -> assertEquals(L("coach.yourTurnDraw"), table.says(session)) }
+        atTheTable(card(Suit.HEARTS, 6), change = emptied(2)) { session, table ->
+            assertEquals(L("coach.deckOver"), table.says(session))
+            table.draw(Action.DrawDeck)
+            assertEquals(Phase.handOver, session.state!!.phase)
+        }
     }
 
     /** The ten also fits the group on the table. Throwing it is what she does in every turn. */

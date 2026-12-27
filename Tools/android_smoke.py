@@ -205,7 +205,7 @@ def one_tap(items, done):
     where = button("table.toFront", items) or button("table.toBack", items) or button("table.swapJoker", items)
     throw = button("game.discardCard", items)
     show = button("game.showOpening", items) or button("game.showNewGroup", items)
-    deck = button("game.drawDeck", items)
+    deck = button("game.drawDeck", items) or button("game.endHand", items)
     if put:
         shot(f"6-tray-{done['openings'] + 1}")
         put.tap()
@@ -231,7 +231,7 @@ def one_tap(items, done):
         show.tap()
     elif deck:
         pile = button("game.drawDiscard", items)
-        if says("coach.hintDeck", items):
+        if says("coach.hintDeck", items) or says("coach.deckOver", items):
             deck.tap()
         elif says("coach.hintPile", items) and pile:
             pile.tap()

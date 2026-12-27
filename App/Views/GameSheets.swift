@@ -62,8 +62,8 @@ struct GoalPanel: View {
         SheetPanel(L("game.helpThisHand"), onClose: onClose) {
             Text(L("game.goal", L10n.contractPhrase(state.contract))).font(Theme.headline).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            if state.contract.goOutFromHand {
-                Text(L("tray.goOutRule")).font(Theme.body).foregroundStyle(Theme.ink)
+            if let rule = L10n.contractRule(state.contract) {
+                Text(rule).font(Theme.body).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array(Advisor.contractProgress(state: state, seat: mySeat).enumerated()), id: \.offset) { _, it in

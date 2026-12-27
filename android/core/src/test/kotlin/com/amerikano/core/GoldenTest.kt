@@ -33,6 +33,7 @@ class GoldenTest {
             Setup("five-random", 8uL, listOf(h, e, n, h, n), setOf(0, 2, 3), RuleConfig(handsToPlay = 3, handOrder = HandOrder.random)),
             Setup("all-options", 9uL, listOf(h, n, h, n), setOf(1), odd),
             Setup("one-deck", 10uL, listOf(h, h, n, e), emptySet(), RuleConfig(newGroupsAfterOpening = false, decks = 1, jokers = 4, handsToPlay = 2)),
+            Setup("hard-list", 11uL, listOf(h, n, h, h), setOf(2), RuleConfig(ruleSetId = "zor-set-1", handsToPlay = null)),
         )
     }
 

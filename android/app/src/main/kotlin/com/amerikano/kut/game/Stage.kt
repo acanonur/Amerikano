@@ -176,22 +176,23 @@ fun CountdownRing(start: Double, seconds: Double, modifier: Modifier = Modifier)
 @Composable
 fun GoalPicture(contract: Contract, modifier: Modifier = Modifier) {
     val examples = remember(contract) { goalExamples(contract) }
-    val spoken = L("table.empty") + " " + L("game.goal", L10n.contractPhrase(contract))
+    val spoken = listOfNotNull(L("table.empty"), L("game.goal", L10n.contractPhrase(contract)), L10n.contractRule(contract)).joinToString(" ")
     Box(modifier.fillMaxSize().padding(8.dp).clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
         FirstThatFits({
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Txt(if (contract.goOutFromHand) L("tray.goOutRule") else L("table.goalExample"), Theme.body, Theme.onFelt, align = TextAlign.Center)
+                Txt(L10n.contractRule(contract) ?: L("table.goalExample"), Theme.body, Theme.onFelt, align = TextAlign.Center)
                 if (examples.isNotEmpty()) FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) { for (m in examples) MeldView(m, 44.dp) }
             }
         }, {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (contract.firstToOpenWins) Txt(L("game.firstWins"), Theme.body, Theme.onFelt, align = TextAlign.Center)       // of all rules this one must be known
                 if (examples.isNotEmpty()) FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) { for (m in examples) MeldView(m, 36.dp, showCaption = false) }
             }
-        }, { FitText(L("table.empty"), Theme.body, Theme.onFelt, maxLines = 2) })
+        }, { FitText(L(if (contract.firstToOpenWins) "game.firstWins" else "table.empty"), Theme.body, Theme.onFelt, maxLines = 2) })
     }
 }
 

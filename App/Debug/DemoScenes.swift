@@ -55,6 +55,13 @@ struct DemoScenes {
         return s
     }
 
+    /// Her first turn in "three sets of four", the one hand that is won by opening it.
+    func firstWins() -> GameState {
+        var s = firstTurn()
+        s.contracts = [RuleSets.zor1.hands[3]]
+        return s
+    }
+
     /// The table in full swing: three players have groups down, it is her turn and she has a new group in her hand.
     func table(seed: UInt64 = tableSeed) -> GameState? {
         play(seed) { s in

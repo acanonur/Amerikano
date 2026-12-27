@@ -3,7 +3,7 @@ import Foundation
 public enum LayOffOption: Codable, Hashable, Sendable {
     case runLow          // seriyi başa uzat
     case runHigh         // seriyi sona uzat
-    case setAdd          // küte ekle
+    case setAdd          // küte ekle (çifte eklenince çift küt olur)
     case swap(joker: Int) // jokerin yerine gerçek kart koy, jokeri al
 }
 
@@ -85,7 +85,8 @@ public struct Meld: Codable, Identifiable, Hashable, Sendable {
         guard !card.isHidden else { return [] }
         var result: [LayOffOption] = []
         switch kind {
-        case .pair: return []
+        case .pair:      // with a third card of another suit it becomes a set
+            if Meld.make(from: cards + [card], allowJokers: true, config: config)?.kind == .set { result.append(.setAdd) }
         case .run:
             if card.isJoker {
                 if low > 1 { result.append(.runLow) }
@@ -118,7 +119,7 @@ public struct Meld: Codable, Identifiable, Hashable, Sendable {
         switch option {
         case .runLow: cards.insert(card, at: 0); low -= 1
         case .runHigh: cards.append(card)
-        case .setAdd: cards.append(card)
+        case .setAdd: cards.append(card); kind = .set
         case .swap(let jokerID):
             guard let i = cards.firstIndex(where: { $0.id == jokerID }) else { return nil }
             let joker = cards[i]

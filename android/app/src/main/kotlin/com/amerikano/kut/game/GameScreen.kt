@@ -51,6 +51,7 @@ import com.amerikano.core.Meld
 import com.amerikano.core.Move
 import com.amerikano.core.Phase
 import com.amerikano.core.PlayerState
+import com.amerikano.core.cardsToDraw
 import com.amerikano.kut.session.Feedback
 import com.amerikano.kut.session.GameSession
 import com.amerikano.kut.session.TableProblem
@@ -355,7 +356,7 @@ private fun Actions(table: TableState, s: GameState, me: PlayerState) {
                 AppButton(L(if (me.opened) "game.showNewGroup" else "game.showOpening"), ButtonKind.READY, Modifier.weight(1f)) { table.openTray(groups) }
                 AppButton(L("game.arrangeMyself"), ButtonKind.QUIET, Modifier.width(138.dp), height = M.buttonPrimary) { table.openTray(null) }
             }
-            else -> PileStrip(s.deck.size, s.discard.lastOrNull(), pileDetail(s, table.seat), Modifier.fillMaxSize())
+            else -> PileStrip(s.cardsToDraw, s.discard.lastOrNull(), pileDetail(s, table.seat), Modifier.fillMaxSize())
         }
     }
 }
@@ -371,8 +372,11 @@ private fun Piles(table: TableState, s: GameState, canDraw: Boolean, landing: Bo
     val next = s.discard.lastOrNull()
     val top = if (landing) s.discard.getOrNull(s.discard.size - 2) else next
     val offer = session.claimOffer
+    val left = s.cardsToDraw
+    val over = canDraw && left == 0          // nothing to draw: the hand ends when she taps the deck
     if (offer != null) ClaimQuestion(s.config.outOfTurnPickExtraCard, Modifier.weight(1f), onTake = { table.answer(true) }, onPass = { table.answer(false) }) else PileTile(
-        if (s.deck.isEmpty()) null else Card.hidden, L(if (canDraw) "game.drawDeck" else "game.deck"), L("game.drawDeckCount", s.deck.size), Spot.Deck, Modifier.weight(1f), faceDown = true,
+        if (left == 0) null else Card.hidden, L(if (over) "game.endHand" else if (canDraw) "game.drawDeck" else "game.deck"),
+        if (over) L("game.deckOver") else L("game.drawDeckCount", left), Spot.Deck, Modifier.weight(1f), faceDown = true,
         gold = canDraw, onClick = if (canDraw) ({ table.draw(Action.DrawDeck) }) else null,
     )
     PileTile(

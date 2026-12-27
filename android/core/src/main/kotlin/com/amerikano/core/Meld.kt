@@ -33,7 +33,7 @@ data class Meld(
         if (card.isHidden) return emptyList()
         val result = ArrayList<LayOffOption>()
         when (kind) {
-            GroupKind.pair -> Unit
+            GroupKind.pair -> if (make(cards + card, true, config)?.kind == GroupKind.set) result.add(LayOffOption.SetAdd)      // with a third card of another suit it becomes a set
             GroupKind.run -> if (card.isJoker) {
                 if (low > 1) result.add(LayOffOption.RunLow)
                 if (highPosition < 14) result.add(LayOffOption.RunHigh)
@@ -61,7 +61,8 @@ data class Meld(
     /** The group after the move, and the joker that comes back when the move is a swap. */
     fun applying(option: LayOffOption, card: Card): Pair<Meld, Card?> = when (option) {
         LayOffOption.RunLow -> copy(cards = listOf(card) + cards, low = low - 1) to null
-        LayOffOption.RunHigh, LayOffOption.SetAdd -> copy(cards = cards + card) to null
+        LayOffOption.RunHigh -> copy(cards = cards + card) to null
+        LayOffOption.SetAdd -> copy(cards = cards + card, kind = GroupKind.set) to null
         is LayOffOption.Swap -> {
             val i = cards.indexOfFirst { it.id == option.joker }
             if (i < 0) this to null

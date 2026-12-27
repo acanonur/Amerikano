@@ -183,7 +183,7 @@ struct GoalPicture: View {
     var body: some View {
         ViewThatFits(in: .vertical) {
             VStack(spacing: pt(8)) {
-                Text(contract.goOutFromHand ? L("tray.goOutRule") : L("table.goalExample"))
+                Text(L10n.contractRule(contract) ?? L("table.goalExample"))
                     .font(Theme.body).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if !examples.isEmpty {
@@ -192,13 +192,14 @@ struct GoalPicture: View {
                     }
                 }
             }
-            Text(L("table.empty")).font(Theme.body).multilineTextAlignment(.center)
+            // No room for the pictures. Of all rules this one must be known.
+            Text(contract.firstToOpenWins ? L("game.firstWins") : L("table.empty")).font(Theme.body).multilineTextAlignment(.center)
         }
         .foregroundStyle(Theme.onFelt)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(pt(8))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("table.empty") + " " + L("game.goal", L10n.contractPhrase(contract)))
+        .accessibilityLabel([L("table.empty"), L("game.goal", L10n.contractPhrase(contract)), L10n.contractRule(contract)].compactMap { $0 }.joined(separator: " "))
     }
 
     /// One example per group of the contract: different numbers and suits, so nobody takes them for real cards on the table.

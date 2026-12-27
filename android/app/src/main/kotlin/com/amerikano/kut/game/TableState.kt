@@ -15,6 +15,7 @@ import com.amerikano.core.Phase
 import com.amerikano.core.Planner
 import com.amerikano.core.Tray
 import com.amerikano.core.TrayRules
+import com.amerikano.core.cardsToDraw
 import com.amerikano.kut.session.CoachMessage
 import com.amerikano.kut.session.Feedback
 import com.amerikano.kut.session.GameSession
@@ -226,7 +227,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
             return say(CoachMessage(if (turnDone) "coach.turnDone" else "coach.otherTurn", listOf(s.players[s.current].name)),
                 if (hurry) L("coach.hurry") else null, if (hurry) session::hurry else null)
         }
-        if (s.phase == Phase.draw) return say("coach.yourTurnDraw")
+        if (s.phase == Phase.draw) return say(if (s.cardsToDraw == 0) "coach.deckOver" else "coach.yourTurnDraw")
         lastCard(s)?.let { last -> return say("coach.lastCard", tone = Tone.READY, action = if (selected == null) ({ clearMessages(); Feedback.tap(); selected = last }) else null) }
         me.hand.firstOrNull { it.id == selected }?.let { c ->
             return when {
@@ -338,7 +339,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         val top = s.discard.lastOrNull()?.label ?: ""
         val h = session.hint()
         said = when (h?.kind) {
-            HintKind.drawDeck -> CoachMessage("coach.hintDeck", tone = Tone.READY)
+            HintKind.drawDeck -> CoachMessage(if (s.cardsToDraw == 0) "coach.deckOver" else "coach.hintDeck", tone = Tone.READY)
             HintKind.drawDiscard -> CoachMessage("coach.hintPile", listOf(top), Tone.READY)
             HintKind.claim -> {
                 if (session.claimOffer == null) session.askAboutThrownCard()

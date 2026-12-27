@@ -79,6 +79,11 @@ enum L10n {
         return parts.joined(separator: " + ")
     }
 
+    /// What is special about this hand, when something is.
+    static func contractRule(_ contract: Contract) -> String? {
+        contract.goOutFromHand ? L("tray.goOutRule") : contract.firstToOpenWins ? L("game.firstWins") : nil
+    }
+
     /// VoiceOver name: "Maça yedi", "Joker", "Kapalı kart".
     static func cardName(_ card: Card) -> String {
         if card.isHidden { return L("a11y.faceDown") }
@@ -268,11 +273,11 @@ enum L10n {
         "rules.runTitle": "Seri nedir?",
         "rules.runBody": "Aynı işaretten, arka arkaya gelen üç ya da daha çok kart.",
         "rules.pairTitle": "Çift nedir?",
-        "rules.pairBody": "Aynı sayıdan iki kart.",
+        "rules.pairBody": "Aynı sayıdan iki kart. Masadaki bir çifte işareti farklı üçüncü bir kart eklenirse küt olur.",
         "rules.turnTitle": "Bir tur nasıl geçer?",
-        "rules.turnBody": "Önce bir kart çekersiniz, sonra isterseniz açar ya da masadaki gruplara kart eklersiniz, en sonunda bir kart atarsınız.",
+        "rules.turnBody": "Önce bir kart çekersiniz, sonra isterseniz açar ya da masadaki gruplara kart eklersiniz, en sonunda bir kart atarsınız. Deste biterse atılan kartlar karıştırılıp yeniden çekilir; üçüncü kez biterse el sona erer ve elinde en az puan olan kazanır.",
         "rules.openTitle": "Açmak",
-        "rules.openBody": "İlk turda kimse açamaz. İlk açılışta joker kullanılamaz. Açtıktan sonraki turlarda, elinizde yeni bir küt ya da seri olursa onu da masaya açabilirsiniz; bunlarda joker de olur.",
+        "rules.openBody": "İlk turda kimse açamaz. İlk açılışta joker kullanılamaz. Açtıktan sonraki turlarda, elinizde yeni bir küt ya da seri olursa onu da masaya açabilirsiniz; bunlarda joker de olur. Üç dörtlü küt istenen eli ilk açan kazanır.",
         "rules.layOffTitle": "İşlemek",
         "rules.layOffBody": "Açtıktan bir tur sonra, masadaki gruplara kart ekleyebilirsiniz.",
         "rules.claimTitle": "Ortadan almak",
@@ -341,6 +346,9 @@ enum L10n {
         "game.drawDeck": "Desteden çek",
         "game.drawDeckCount": "%d kart kaldı",
         "game.deck": "Deste",
+        "game.deckOver": "Deste bitti",
+        "game.endHand": "Eli bitir",
+        "game.firstWins": "Bu eli ilk açan kazanır.",
         "game.drawDiscard": "Yerden al (%@)",
         "game.pile": "Atılan kart",
         "game.pileEmpty": "Atılan kart yok",
@@ -368,6 +376,7 @@ enum L10n {
         "game.discardCard": "%@ kartını at",
         "game.deselect": "Vazgeç",
         "coach.yourTurnDraw": "Sıra sizde. Bir kart çekin.",
+        "coach.deckOver": "Deste bitti. İsterseniz eli bitirin.",
         "coach.hintDeck": "Yerdeki kart size pek yaramaz: desteden çekin.",
         "coach.hintPile": "%@ işinize yarar: yerden alın.",
         "coach.hintThrow": "En az işinize yarayan kart: %@. Onu atabilirsiniz.",
@@ -453,6 +462,8 @@ enum L10n {
         "result.handOver": "El bitti",
         "result.winner": "%@ eli bitirdi",
         "result.winnerYou": "Elinizi bitirdiniz!",
+        "result.smallest": "%@ eli kazandı",
+        "result.smallestYou": "Eli siz kazandınız!",
         "result.draw": "El berabere bitti",
         "result.doubleJoker": "Jokerle bitti — puanlar iki katı",
         "result.doubleGoOut": "Arabitiş — puanlar iki katı",
@@ -645,11 +656,11 @@ enum L10n {
         "rules.runTitle": "What is a run?",
         "rules.runBody": "Three or more cards of the same suit in a row.",
         "rules.pairTitle": "What is a pair?",
-        "rules.pairBody": "Two cards of the same rank.",
+        "rules.pairBody": "Two cards of the same rank. When a third card of another suit is added to a pair on the table, it becomes a set.",
         "rules.turnTitle": "How a turn goes",
-        "rules.turnBody": "First you draw a card, then you may open or add to groups on the table, and finally you throw one card.",
+        "rules.turnBody": "First you draw a card, then you may open or add to groups on the table, and finally you throw one card. When the deck runs out, the thrown cards are shuffled and used again; when it runs out for the third time, the hand ends and the smallest hand wins.",
         "rules.openTitle": "Opening",
-        "rules.openBody": "Nobody can open in the first round. Jokers cannot be used in the first opening. In later turns you can put any new set or run on the table as well, and jokers are allowed in those.",
+        "rules.openBody": "Nobody can open in the first round. Jokers cannot be used in the first opening. In later turns you can put any new set or run on the table as well, and jokers are allowed in those. A hand that asks for three sets of four is won by the first to open.",
         "rules.layOffTitle": "Adding to groups",
         "rules.layOffBody": "One turn after you open, you can add cards to any group on the table.",
         "rules.claimTitle": "Taking out of turn",
@@ -718,6 +729,9 @@ enum L10n {
         "game.drawDeck": "Draw a card",
         "game.drawDeckCount": "%d cards left",
         "game.deck": "Deck",
+        "game.deckOver": "No cards left",
+        "game.endHand": "End the hand",
+        "game.firstWins": "The first to open wins this hand.",
         "game.drawDiscard": "Take %@",
         "game.pile": "Thrown card",
         "game.pileEmpty": "No thrown card",
@@ -745,6 +759,7 @@ enum L10n {
         "game.discardCard": "Throw %@",
         "game.deselect": "Cancel",
         "coach.yourTurnDraw": "Your turn. Draw a card.",
+        "coach.deckOver": "The deck has run out. You can end the hand.",
         "coach.hintDeck": "The thrown card does not help you: draw from the deck.",
         "coach.hintPile": "%@ helps you: pick it up.",
         "coach.hintThrow": "The card you need least: %@. You could throw it.",
@@ -830,6 +845,8 @@ enum L10n {
         "result.handOver": "Hand over",
         "result.winner": "%@ went out",
         "result.winnerYou": "You went out!",
+        "result.smallest": "%@ won the hand",
+        "result.smallestYou": "You won the hand!",
         "result.draw": "The hand ended in a draw",
         "result.doubleJoker": "Finished on a joker — points are doubled",
         "result.doubleGoOut": "All cards at once — points are doubled",

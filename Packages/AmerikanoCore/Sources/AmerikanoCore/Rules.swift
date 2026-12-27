@@ -30,6 +30,12 @@ public struct Contract: Codable, Hashable, Identifiable, Sendable {
         requirements.flatMap { r in Array(repeating: (r.kind, r.kind == .pair ? 2 : r.size), count: r.count) }
     }
 
+    /// Three sets of four: nothing can be added to full sets, and the one card that is left makes no group. Nobody could
+    /// ever finish this hand, so whoever opens first wins it.
+    public var firstToOpenWins: Bool {
+        !goOutFromHand && requirements.allSatisfy { $0.kind == .set && $0.size == 4 } && requirements.reduce(0) { $0 + $1.count } == 3
+    }
+
     static func autoName(_ reqs: [Requirement]) -> String {
         let nums = ["", "Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi", "Sekiz"]
         let sizes = ["", "", "", "üçlü", "dörtlü", "beşli", "altılı", "yedili", "sekizli"]

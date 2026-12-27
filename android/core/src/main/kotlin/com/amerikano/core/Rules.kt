@@ -21,6 +21,10 @@ data class Contract(
     val expanded: List<Need>
         get() = requirements.flatMap { r -> List(r.count) { Need(r.kind, if (r.kind == GroupKind.pair) 2 else r.size) } }
 
+    /** Three sets of four: nothing can be added to full sets, and the one card that is left makes no group. Nobody could ever finish this hand, so whoever opens first wins it. */
+    val firstToOpenWins: Boolean
+        get() = !goOutFromHand && requirements.all { it.kind == GroupKind.set && it.size == 4 } && requirements.sumOf { it.count } == 3
+
     companion object {
         /** The Turkish name written to the game's own log. The app makes its own texts from `requirements`. */
         internal fun autoName(reqs: List<Requirement>): String {

@@ -93,6 +93,7 @@ struct OnlineMenuView: View {
                             .submitLabel(.join)
                             .onSubmit { joinWithCode() }
                             .onNewValue(of: code) { code = LobbyPolicy.tableCode(from: $0) }
+                            .accessibilityLabel(L("online.code"))
                             .padding(.horizontal, Theme.M.l)
                             .frame(minHeight: Theme.M.buttonPrimary)
                             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.surface))

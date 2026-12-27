@@ -35,9 +35,14 @@ private fun GameState.beginTurn(seat: Int) {
     phase = Phase.play
 }
 
-/** The thrown cards become a new deck, at most twice in a hand; after that the hand is stuck and ends. */
+/** An empty deck is filled with the thrown cards, all but the last one. At most twice: after that the hand is stuck and ends. */
+private val GameState.deckComesBack: Boolean get() = deck.isEmpty() && discard.size > 1 && reshuffles < 2
+
+/** How many cards there are to draw. The thrown cards count as soon as they are the next deck. */
+val GameState.cardsToDraw: Int get() = if (deckComesBack) discard.size - 1 else deck.size
+
 private fun GameState.refillDeckIfNeeded() {
-    if (deck.isNotEmpty() || discard.size <= 1 || reshuffles >= 2) return
+    if (!deckComesBack) return
     reshuffles += 1
     val cards = discard.dropLast(1).toMutableList()
     cards.shuffleLikeSwift(seed?.let {
@@ -137,6 +142,10 @@ private fun GameState.open(seat: Int, groups: List<List<Int>>, discardID: Int?) 
         discard = discard + d
         note(seat, Kind.discard, d)
         lastCardWasJoker = d.isJoker
+    }
+    if (c.firstToOpenWins) {        // what is left is thrown away
+        discard = discard + players[seat].hand
+        update(seat) { it.copy(hand = emptyList()) }
     }
     if (players[seat].hand.isEmpty()) finishHand(seat, if (c.goOutFromHand) "Arabitiş" else "Elini bitirdi", c.goOutFromHand)
 }

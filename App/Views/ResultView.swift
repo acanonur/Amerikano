@@ -86,7 +86,7 @@ struct ResultView: View {
 
     private func winnerText(_ r: HandResult) -> String {
         guard let w = r.winnerSeat else { return L("result.draw") }
-        return w == mySeat ? L("result.winnerYou") : L("result.winner", state.players[w].name)
+        return ScoreText.winner(state.players[w], r, mySeat: mySeat)
     }
 
     private func points(_ p: PlayerState, _ r: HandResult) -> Int { r.points.indices.contains(p.id) ? r.points[p.id] : 0 }

@@ -59,6 +59,9 @@ object L10n {
         return contract.requirements.joinToString(" + ") { "${it.count} " + groupName(it.kind, if (it.kind == GroupKind.pair) 2 else it.size, it.count) }
     }
 
+    /** What is special about this hand, when something is. */
+    fun contractRule(contract: Contract): String? = if (contract.goOutFromHand) L("tray.goOutRule") else if (contract.firstToOpenWins) L("game.firstWins") else null
+
     /** The name of a card in words: "Maça yedi", "Joker", "Kapalı kart". */
     fun cardName(card: Card): String {
         if (card.isHidden) return L("a11y.faceDown")

@@ -628,7 +628,7 @@ private struct GameScreen: View {
             return CoachState(CoachMessage(key: key, args: [s.players[s.current].name]),
                               hint: hurry ? L("coach.hurry") : nil, action: hurry ? { session.hurry() } : nil)
         }
-        if s.phase == .draw { return CoachState(CoachMessage(key: "coach.yourTurnDraw"), action: nil) }
+        if s.phase == .draw { return CoachState(CoachMessage(key: s.cardsToDraw == 0 ? "coach.deckOver" : "coach.yourTurnDraw"), action: nil) }
         if let last = lastCard(s) {
             return CoachState(CoachMessage(key: "coach.lastCard", tone: .ready),
                               action: selected == nil ? { clearMessages(); Feedback.tap(); selectedID = last } : nil)
@@ -706,7 +706,7 @@ private struct GameScreen: View {
                     .buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("game.arrangeMyself"), least: pt(138)))
             }
         } else {
-            PileStrip(deckCount: s.deck.count, top: s.discard.last, detail: pileDetail(s))
+            PileStrip(deckCount: s.cardsToDraw, top: s.discard.last, detail: pileDetail(s))
         }
     }
 
@@ -717,14 +717,15 @@ private struct GameScreen: View {
         let top = discardInFlight ? s.discard.dropLast().last : s.discard.last
         let offer = session.claimOffer
         let quiet = !canDraw && offer == nil && session.canAskAboutThrownCard
+        let left = s.cardsToDraw, over = canDraw && left == 0          // nothing to draw: the hand ends when she taps the deck
         return HStack(spacing: Theme.M.s) {
             if offer != nil {
                 ClaimQuestion(extraCard: s.config.outOfTurnPickExtraCard,
                               onTake: { answer(take: true) }, onPass: { answer(take: false) })
             } else {
-                PileTile(card: s.deck.isEmpty ? nil : .hidden, faceDown: true,
-                         title: canDraw ? L("game.drawDeck") : L("game.deck"),
-                         detail: L("game.drawDeckCount", s.deck.count),
+                PileTile(card: left == 0 ? nil : .hidden, faceDown: true,
+                         title: over ? L("game.endHand") : canDraw ? L("game.drawDeck") : L("game.deck"),
+                         detail: over ? L("game.deckOver") : L("game.drawDeckCount", left),
                          enabled: canDraw, spot: .deck) { drawAction(.drawDeck) }
             }
             PileTile(card: top, title: pileTitle(s, canDraw: canDraw), detail: pileDetail(s),
@@ -917,7 +918,7 @@ private struct GameScreen: View {
         guard let h = session.hint() else { local = CoachMessage(key: "coach.noHint"); return }
         switch h.kind {
         case .drawDeck:
-            local = CoachMessage(key: "coach.hintDeck", tone: .ready)
+            local = CoachMessage(key: s.cardsToDraw == 0 ? "coach.deckOver" : "coach.hintDeck", tone: .ready)
         case .drawDiscard:
             local = CoachMessage(key: "coach.hintPile", args: [s.discard.last?.label ?? ""], tone: .ready)
         case .claim:

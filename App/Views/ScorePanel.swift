@@ -17,6 +17,12 @@ enum ScoreText {
         guard let w = r.winnerSeat, r.remainingHands.indices.contains(w) else { return false }
         return !r.remainingHands[w].isEmpty
     }
+
+    /// Who won the hand. When the deck ran out, nobody has finished it: the smallest hand wins.
+    static func winner(_ w: PlayerState, _ r: HandResult?, mySeat: Int) -> String {
+        if let r, deckRanOut(r) { return w.id == mySeat ? L("result.smallestYou") : L("result.smallest", w.name) }
+        return w.id == mySeat ? L("result.winnerYou") : L("result.winner", w.name)
+    }
 }
 
 /// All hands of the game and how it stands; a tap on a hand shows it in detail (DESIGN.md §4.7).
@@ -129,7 +135,7 @@ private struct HandDetail: View {
             Text(L("game.goal", L10n.contractPhrase(contract))).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let w = winner {
-                Text(w.id == mySeat ? L("result.winnerYou") : L("result.winner", w.name))
+                Text(ScoreText.winner(w, result, mySeat: mySeat))
                     .font(Theme.headline).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }

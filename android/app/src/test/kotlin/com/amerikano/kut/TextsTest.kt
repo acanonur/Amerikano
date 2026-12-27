@@ -1,6 +1,10 @@
 package com.amerikano.kut
 
+import com.amerikano.core.Card
+import com.amerikano.core.HandResult
 import com.amerikano.core.LobbyPolicy
+import com.amerikano.core.PlayerState
+import com.amerikano.kut.game.winnerText
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import org.junit.After
@@ -20,6 +24,20 @@ class TextsTest {
         assertEquals("a letter too many stays in sight", "PANA77", LobbyPolicy.tableCode("PANA77"))
         assertEquals("but the field has an end", "PANA7777", LobbyPolicy.tableCode("PANA7777X"))
         assertEquals("", LobbyPolicy.tableCode(" / "))
+    }
+
+    /** When the deck ran out, nobody has finished the hand: whoever holds the least wins it. */
+    @Test fun whoWonTheHand() {
+        L10n.turkish = true
+        val her = PlayerState(0, "Hatice", isBot = false)
+        val other = PlayerState(1, "Ayşe", isBot = true)
+        fun result(winner: Int, left: List<Card>) = HandResult(winner, listOf(0, 0), 1, "", List(2) { if (it == winner) left else emptyList() })
+        assertEquals("Elinizi bitirdiniz!", winnerText(her, result(0, emptyList()), 0))
+        assertEquals("Ayşe eli bitirdi", winnerText(other, result(1, emptyList()), 0))
+        val two = Card.makeDeck(2, 2).take(2)
+        assertEquals("Eli siz kazandınız!", winnerText(her, result(0, two), 0))
+        assertEquals("Ayşe eli kazandı", winnerText(other, result(1, two), 0))
+        assertEquals("of an earlier hand only the points are known", "Ayşe eli bitirdi", winnerText(other, null, 0))
     }
 
     @Test fun englishKnowsOneAndMany() {

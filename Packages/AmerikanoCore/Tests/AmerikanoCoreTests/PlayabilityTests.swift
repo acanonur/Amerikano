@@ -86,27 +86,72 @@ final class PlayabilityTests: XCTestCase {
         XCTAssertEqual(s.lastResult?.points[0], 0)
     }
 
-    /// The reason for the rule: without it nobody could finish a hand that asks only for sets or pairs, and those hands
-    /// always dragged on until the deck had run out twice.
+    /// With a third card of another suit, or a joker, a pair becomes a set. Without this rule nobody could finish "six pairs":
+    /// they leave one card in the hand, and it could never go anywhere.
+    func testAPairOnTheTableTakesAThirdCard() throws {
+        let hand = [card(1, .diamonds, 8), card(2, .spades, 8), card(3, .hearts, 9), card(4, nil, 0), card(5, .clubs, 8), card(7, .hearts, 13)]
+        let eights = Meld.make(from: [card(11, .spades, 8), card(12, .hearts, 8)], allowJokers: false, config: cfg, owner: 1, id: 1)!
+        let twins = Meld.make(from: [card(13, .clubs, 9), card(14, .clubs, 9)], allowJokers: false, config: cfg, owner: 1, id: 2)!
+        var s = opened(hand: hand, melds: [eights, twins])
+        XCTAssertEqual(eights.kind, .pair)
+        XCTAssertEqual(Advisor.legalTargets(state: s, seat: 0, card: 1).map { $0.meld }, [1])
+        XCTAssertEqual(eights.options(for: hand[2], config: cfg), [], "another number")
+        XCTAssertEqual(eights.options(for: hand[1], config: cfg), [], "a set has no suit twice")
+        XCTAssertEqual(twins.options(for: hand[2], config: cfg), [], "two nines of clubs stay a pair")
+        XCTAssertEqual(eights.options(for: hand[3], config: cfg), [.setAdd])
+        try s.apply(.layOff(card: 1, meld: 1, option: .setAdd), by: 0)
+        XCTAssertEqual(s.melds[0].kind, .set)
+        XCTAssertEqual(s.melds[0].cards.map { $0.id }, [11, 12, 1])
+        XCTAssertThrowsError(try s.apply(.layOff(card: 2, meld: 1, option: .setAdd), by: 0))
+        try s.apply(.layOff(card: 4, meld: 1, option: .setAdd), by: 0)
+        XCTAssertEqual(s.melds[0].options(for: hand[4], config: cfg), [.swap(joker: 4)], "from then on it is a set like any other")
+    }
+
+    /// Full sets take no more cards, and what is left makes no group: this hand has to end when somebody opens.
+    func testWhoeverOpensThreeSetsOfFourWinsTheHand() throws {
+        var config = cfg
+        config.ruleSetId = "zor-set-1"
+        config.handsToPlay = RuleSets.find("zor-set-1").hands.count
+        let suits: [Suit] = [.spades, .hearts, .diamonds, .clubs]
+        let sets = [5, 9, 12].enumerated().map { n, rank in suits.enumerated().map { card(10 * n + $0.offset, $0.element, rank) } }
+        let players = (0..<3).map { PlayerState(id: $0, name: "P\($0)", isBot: $0 > 0) }
+        var s = GameState.scripted(players: players, config: config, hands: [sets.joined() + [card(50, .clubs, 2)], [card(51, .hearts, 13)], [card(52, .hearts, 11)]],
+                                   deck: [card(60, nil, 0)], discard: [card(61, .spades, 3)], contractIndex: 3)
+        XCTAssertTrue(s.contract.firstToOpenWins)
+        s.players[0].turnsTaken = 4
+        try s.apply(.drawDeck, by: 0)
+        try s.apply(.open(groups: sets.map { $0.map { $0.id } }, discard: nil), by: 0)
+        XCTAssertEqual(s.phase, .handOver)
+        XCTAssertEqual(s.lastResult?.winnerSeat, 0)
+        XCTAssertEqual(s.lastResult?.remainingHands[0], [], "what was left has been thrown away")
+        XCTAssertEqual(s.lastResult?.points, [0, 120, 120], "ten each, twice because nobody else has opened, and 100 for not opening")
+        XCTAssertEqual(RuleSets.all.flatMap { $0.hands }.filter { $0.firstToOpenWins }.map { $0.name }, ["Üç dörtlü küt", "Üç dörtlü küt"])
+    }
+
+    /// Before these rules nobody could finish a hand that asks only for sets or pairs, and those hands always dragged on until
+    /// the deck had run out for good.
     func testEveryContractCanBeFinished() throws {
-        var hands = 0, ranOut = 0, turns = 0
-        for (h, contract) in RuleSets.find("kolay-set-16").hands.enumerated() {
+        var hands = 0, ranOut = 0, turns = 0          // of the usual list
+        for set in RuleSets.all { for (h, contract) in set.hands.enumerated() {
+            let usual = set.id == cfg.ruleSetId
             var ranOutHere = 0
+            var config = cfg
+            config.ruleSetId = set.id
+            config.handsToPlay = set.hands.count
             for g in 0..<5 {
                 let players = (0..<4).map { PlayerState(id: $0, name: "B\($0)", isBot: true, botLevel: .normal) }
-                var s = GameState(players: players, config: cfg, seed: UInt64(g * 1_009 + h * 31 + 3))
+                var s = GameState(players: players, config: config, seed: UInt64(g * 1_009 + h * 31 + 3))
                 s.handIndex = h
                 s.startHand()
                 while s.phase == .draw || s.phase == .play {
                     for seat in s.claimEligibleSeats() where Bot.wantsClaim(state: s, seat: seat) { try s.apply(.claim, by: seat); break }
                     try s.apply(Bot.nextAction(state: s, seat: s.current), by: s.current)
                 }
-                hands += 1
-                turns += s.players.map { $0.turnsTaken }.max()!
-                if let r = s.lastResult, let w = r.winnerSeat, !r.remainingHands[w].isEmpty { ranOut += 1; ranOutHere += 1 }
+                if usual { hands += 1; turns += s.players.map { $0.turnsTaken }.max()! }
+                if let r = s.lastResult, let w = r.winnerSeat, !r.remainingHands[w].isEmpty { ranOutHere += 1; if usual { ranOut += 1 } }
             }
-            XCTAssertLessThan(ranOutHere, 3, "\(contract.name) hardly ever ends properly")
-        }
+            XCTAssertLessThan(ranOutHere, 3, "\(set.id): \(contract.name) hardly ever ends properly")
+        } }
         XCTAssertLessThan(Double(ranOut) / Double(hands), 0.05)
         XCTAssertLessThan(Double(turns) / Double(hands), 16, "a hand should take about as long as at a real table")
     }
@@ -290,6 +335,23 @@ final class PlayabilityTests: XCTestCase {
         XCTAssertTrue(kinds.isSuperset(of: [.drawDeck, .discard, .open]))
         try s.apply(.nextHand, by: 0)
         XCTAssertEqual(s.moves, [], "a new hand starts with a clean slate")
+    }
+
+    /// Also when it is empty: then the thrown cards are the next deck, twice in a hand. With nothing left the hand ends.
+    func testTheDeckSaysHowManyCardsThereAreToDraw() throws {
+        let players = (0..<4).map { PlayerState(id: $0, name: "B\($0)", isBot: true) }
+        var s = GameState(players: players, config: cfg, seed: 5)
+        var refilled = 0
+        while s.phase == .draw {
+            let left = s.cardsToDraw
+            if s.deck.isEmpty && left > 0 { refilled += 1 }
+            try s.apply(.drawDeck, by: s.current)
+            if left == 0 { XCTAssertEqual(s.phase, .handOver); break }
+            XCTAssertEqual(s.deck.count, left - 1)
+            try s.apply(.discard(card: s.players[s.current].hand[0].id), by: s.current)
+        }
+        XCTAssertEqual(refilled, 2)
+        XCTAssertNotNil(s.lastResult?.winnerSeat, "the smallest hand wins")
     }
 
     func testThePileSaysWhoThrewItsTopCard() throws {

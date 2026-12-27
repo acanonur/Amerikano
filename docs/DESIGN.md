@@ -444,7 +444,8 @@ They stand in the order of the players, beginning with her. How they look depend
 | all small cards (`SmallCards`) | White cards with a large number over the suit, two to four rows of them. With few groups the numbers are as large as in her hand (34 pt), with many never less than 21. A long run shows all its cards as long as no card has to get smaller for it. After that the cards in the middle of a run of five or more only show their edge; its ends, where cards can be added, and its jokers can be read. |
 | neither (`MiniGroups`) | In short, see below: a crowded table while the others play. |
 
-While nobody has opened, the empty table shows what this hand asks for as pictures. Nothing scrolls. When a card of hers is
+While nobody has opened, the empty table shows what this hand asks for as pictures, and in the one hand that is won by opening first
+(three sets of four, §4.10) that rule. Nothing scrolls. When a card of hers is
 selected, every group that takes it gets a gold frame and a “+”; only these are buttons, at least 48 high on the glass. A tap anywhere
 else on the small cards opens all groups with whole cards. The table keeps its height, so nothing below it moves.
 
@@ -474,6 +475,7 @@ points of the others count twice, so it does not ask whether she is sure, as it 
 | Moment | Content | Height |
 |---|---|---|
 | Her draw | two gold tiles: `Desteden çek` with the number of cards left, `Yerden al (7♥)` with who threw it | 190 |
+| Her draw, deck empty | The thrown cards are the next deck, twice in a hand. The tile counts them already; in one of four games it said “0 kart kaldı”, as if she could not draw. With really nothing left (1 to 4 % of the hard hands) it says `Eli bitir`, because that is what it does. | 190 |
 | Somebody else’s turn | the same two tiles, dark. She may tap the thrown card to ask for it. | 190 |
 | Asked for a thrown card | `Kartı al` / `İstemiyorum` take the place of the deck and fill it, the card stays where it is; online with a ring of 8 s. What it costs is on the button that takes it (“Fazladan 1 kart çekersiniz”), how often she still may is under the question in the banner. | 190 |
 | Her play, groups ready | `Açılışı göster` / `Yeni grubu göster` + `Kendim dizeyim` | 76 |
@@ -535,6 +537,7 @@ Siz       açamadı +100            +254      271
 [   3. el · 3 üçlü seri ]                         in sight on the smallest phone too
 [    Puan Tablosu      ]
 ```
+When the deck ran out, nobody has finished the hand. Then it says “Ayşe eli kazandı”, and below it why: the smallest hand wins.
 Online, everybody but the host reads “Masa sahibinin devam etmesi bekleniyor…” instead of the button.
 Game over: the winner, the ranking with hands won (“En düşük puan kazanır” stands in the line of the column title), then
 **`Bir El Daha`** (one more hand with the same people, the points go on), `Yeniden Oyna`, `Ana Sayfa`, `Puan Tablosu`.
@@ -614,15 +617,20 @@ raw sentences:
 1. Oyunun amacı (2 sentences + the “en düşük puan kazanır” line)
 2. Küt nedir? (picture: 7♠ 7♥ 7♣)
 3. Seri nedir? (picture: 4♦ 5♦ 6♦)
-4. Çift nedir?
-5. Bir tur nasıl geçer? (Çek → Aç/İşle → At diagram, the same three chips as the coach banner)
-6. Açmak (ilk turda açılamaz; ilk açılışta joker yok)
+4. Çift nedir? (masadaki bir çifte işareti farklı üçüncü bir kart eklenince küt olur)
+5. Bir tur nasıl geçer? (Çek → Aç/İşle → At diagram, the same three chips as the coach banner; what happens when the deck runs out)
+6. Açmak (ilk turda açılamaz; ilk açılışta joker yok; “üç dörtlü küt” isteyen eli ilk açan kazanır)
 7. İşlemek (açtıktan 1 tur sonra)
 8. Açtıktan sonra yeni küt ve seri de açılabilir (sonraki turlarda)
 9. Ortadan almak (+1 kart, el başına en fazla 4)
 10. Joker (25 puan; masadaki jokeri gerçek kartla değiştirebilirsiniz)
 11. Puanlar (As 11, J/Q/K 10, joker 25, açamayan +100, jokerle bitişte iki katı)
 12. El listesi (the chosen rule set’s hands, numbered, plain names)
+
+**Every hand can be won.** “Altı çift” and “üç dörtlü küt” take twelve cards. One card was left, and neither a pair nor a full set of
+four took it: everybody had opened, and the hand went on for 42 rounds until the deck had run out three times. Now a pair grows into a
+set like any group on the table, which ends “altı çift” after about five rounds, and full sets, which really take nothing, are won by
+the first to open. `PlayabilityTests.testEveryContractCanBeFinished` plays every hand of all four lists.
 
 ### 4.11 Playing online
 

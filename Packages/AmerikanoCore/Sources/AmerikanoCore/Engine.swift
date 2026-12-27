@@ -34,9 +34,14 @@ extension GameState {
         phase = .play
     }
 
+    /// An empty deck is filled with the thrown cards, all but the last one. At most twice: after that the hand is stuck and ends.
+    private var deckComesBack: Bool { deck.isEmpty && discard.count > 1 && reshuffles < 2 }
+
+    /// How many cards there are to draw. The thrown cards count as soon as they are the next deck.
+    public var cardsToDraw: Int { deckComesBack ? discard.count - 1 : deck.count }
+
     private mutating func refillDeckIfNeeded() {
-        // Deste 2 kez yenilendiyse el kilitlenmiştir; sonraki çekişte el sona erer.
-        guard deck.isEmpty, discard.count > 1, reshuffles < 2 else { return }
+        guard deckComesBack else { return }
         reshuffles += 1
         let top = discard.removeLast()
         if let seed {      // a game with a seed stays reproducible to the end
@@ -156,6 +161,10 @@ extension GameState {
             discard.append(d)
             note(seat, .discard, card: d)
             lastCardWasJoker = d.isJoker
+        }
+        if c.firstToOpenWins {      // what is left is thrown away
+            discard.append(contentsOf: players[seat].hand)
+            players[seat].hand = []
         }
         if players[seat].hand.isEmpty {
             finishHand(winner: seat, reason: c.goOutFromHand ? "Arabitiş" : "Elini bitirdi", goOut: c.goOutFromHand)

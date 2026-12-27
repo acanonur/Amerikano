@@ -310,6 +310,7 @@ class Scenes {
     val game = listOf(
         table("20-first-turn") { demo.firstTurn() },
         table("21-first-play") { demo.firstPlay() },
+        table("21-first-wins") { demo.firstWins() },
         table("22-first-play-card", { press(L10n.cardName(thrown)) }) { demo.firstPlay() },
         flight("22-flight-draw", last = L("game.drawDeck")) { demo.firstTurn() },
         thrown.let { card -> flight("22-flight-throw", L10n.cardName(card), last = L("game.discardCard", card.label)) { demo.firstPlay() } },

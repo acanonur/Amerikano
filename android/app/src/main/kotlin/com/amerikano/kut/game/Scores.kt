@@ -71,6 +71,11 @@ private fun multiplierText(s: GameState, r: HandResult): String? = when {
 
 private fun deckRanOut(r: HandResult): Boolean = r.winnerSeat?.let { r.remainingHands.getOrNull(it)?.isNotEmpty() } ?: false
 
+/** Who won the hand. When the deck ran out, nobody has finished it: the smallest hand wins. */
+internal fun winnerText(w: PlayerState, r: HandResult?, mySeat: Int): String =
+    if (r != null && deckRanOut(r)) { if (w.id == mySeat) L("result.smallestYou") else L("result.smallest", w.name) }
+    else if (w.id == mySeat) L("result.winnerYou") else L("result.winner", w.name)
+
 @Composable
 private fun GoldChip(text: String) = Txt(text, Theme.bodyStrong, Theme.onAccent, Modifier.background(Theme.accent, RoundedCornerShape(50)).padding(M.m, 8.dp))
 
@@ -124,7 +129,7 @@ private fun Headline(title: String, text: String, sign: @Composable () -> Unit) 
 private fun ColumnScope.HandOver(s: GameState, mySeat: Int, last: Boolean) {
     val r = s.lastResult ?: return
     val winner = r.winnerSeat
-    Headline(L("result.handOver"), when (winner) { null -> L("result.draw"); mySeat -> L("result.winnerYou"); else -> L("result.winner", s.players[winner].name) }) {
+    Headline(L("result.handOver"), if (winner == null) L("result.draw") else winnerText(s.players[winner], r, mySeat)) {
         if (winner != null) Avatar(s.players[winner], 52.dp)
     }
     val doubled = multiplierText(s, r)
@@ -255,7 +260,7 @@ private fun ColumnScope.HandDetail(s: GameState, index: Int, mySeat: Int) {
     val r = s.lastResult?.takeIf { index == s.players.first().handScores.size - 1 }
     val winner = r?.winnerSeat ?: s.players.filter { it.handScores.getOrNull(index) == 0 }.singleOrNull()?.id
     Txt(L("game.goal", L10n.contractPhrase(s.contracts[minOf(index, s.contracts.size - 1)])), Theme.bodyStrong, Theme.ink)
-    if (winner != null) Txt(if (winner == mySeat) L("result.winnerYou") else L("result.winner", s.players[winner].name), Theme.headline, Theme.ink)
+    if (winner != null) Txt(winnerText(s.players[winner], r, mySeat), Theme.headline, Theme.ink)
     r?.let { multiplierText(s, it) }?.let { GoldChip(it) }
     for (p in s.players) {
         val penalty = if (r != null && p.id != winner && !p.opened) s.config.notOpenedPenalty else 0
