@@ -19,49 +19,35 @@ enum ScoreText {
     }
 }
 
-/// Persistent scoreboard with per-hand history (DESIGN.md §4.7).
-struct ScoreboardView: View {
+/// All hands of the game and how it stands; a tap on a hand shows it in detail (DESIGN.md §4.7).
+struct ScorePanel: View {
     let state: GameState
-    var mySeat: Int = 0
-    @Environment(\.dismiss) private var dismiss
+    let mySeat: Int
+    let onClose: () -> Void
     @State private var detail: Int?
 
     private var handsPlayed: Int { state.players.first?.handScores.count ?? 0 }
     private var firstColumn: CGFloat { pt(76) }
 
     var body: some View {
-        ZStack {
-            Theme.canvas.ignoresSafeArea()
-            VStack(alignment: .leading, spacing: Theme.M.m) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("score.title")).font(Theme.title).foregroundStyle(Theme.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(L("result.lowestWins")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                    }
-                    Spacer()
-                    Button(L("common.close")) { dismiss() }
-                        .buttonStyle(SecondaryButtonStyle()).frame(width: Theme.buttonWidth(L("common.close"), least: pt(130)))
-                }
+        if let hand = detail {
+            SheetPanel(L("score.detailTitle", hand + 1), onClose: { detail = nil }) { HandDetail(state: state, index: hand, mySeat: mySeat) }
+        } else {
+            SheetPanel(title: L("score.title"), onClose: onClose) {
+                Text(L("result.lowestWins")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                 if handsPlayed > 0 {
                     Text(L("score.tapRow")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                header
-                ScrollView {
-                    VStack(spacing: pt(6)) {
-                        ForEach(0..<handsPlayed, id: \.self) { i in row(i) }
-                    }
+                VStack(spacing: pt(6)) {
+                    header
+                    ForEach(0..<handsPlayed, id: \.self) { row($0) }
                 }
+            } footer: {
                 totalRow
             }
-            .padding(Theme.M.gutter)
-        }
-        .sheet(item: Binding(get: { detail.map { HandIndex(value: $0) } }, set: { detail = $0?.value })) { h in
-            HandDetailView(state: state, index: h.value, mySeat: mySeat).preferredColorScheme(.light)
         }
     }
-
-    private struct HandIndex: Identifiable { var value: Int; var id: Int { value } }
 
     private var header: some View {
         HStack(spacing: pt(4)) {
@@ -73,6 +59,7 @@ struct ScoreboardView: View {
                     .frame(maxWidth: .infinity)
             }
         }
+        .padding(.horizontal, Theme.M.s)
     }
 
     private func row(_ i: Int) -> some View {
@@ -116,16 +103,14 @@ struct ScoreboardView: View {
     }
 }
 
-/// One hand in detail: contract in plain words, who finished, the multiplier in words, remaining cards
-/// as real pictures and the not-opened penalty on its own line.
-struct HandDetailView: View {
+/// One hand: what it asked for, who finished, why points were doubled, and the cards that were left as real pictures.
+private struct HandDetail: View {
     let state: GameState
     let index: Int
     let mySeat: Int
-    @Environment(\.dismiss) private var dismiss
 
     private var contract: Contract { state.contracts[min(index, state.contracts.count - 1)] }
-    /// Remaining cards and the multiplier are only known for the most recently finished hand.
+    /// The cards that were left are only known for the hand that was finished last.
     private var result: HandResult? {
         guard let r = state.lastResult, index == (state.players.first?.handScores.count ?? 0) - 1 else { return nil }
         return r
@@ -137,36 +122,22 @@ struct HandDetailView: View {
     }
 
     var body: some View {
-        ZStack {
-            Theme.canvas.ignoresSafeArea()
-            VStack(alignment: .leading, spacing: Theme.M.m) {
-                HStack(alignment: .top) {
-                    Text(L("score.detailTitle", index + 1)).font(Theme.title).foregroundStyle(Theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Button(L("common.close")) { dismiss() }
-                        .buttonStyle(SecondaryButtonStyle()).frame(width: Theme.buttonWidth(L("common.close"), least: pt(130)))
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.M.m) {
-                        Text(L("game.goal", L10n.contractPhrase(contract))).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                        if let w = winner {
-                            Text(w.id == mySeat ? L("result.winnerYou") : L("result.winner", w.name))
-                                .font(Theme.headline).foregroundStyle(Theme.ink)
-                        }
-                        if let r = result, let m = ScoreText.multiplier(state: state, result: r) {
-                            chip(m)
-                        }
-                        ForEach(state.players) { p in playerBlock(p) }
-                    }
-                }
+        VStack(alignment: .leading, spacing: Theme.M.m) {
+            Text(L("game.goal", L10n.contractPhrase(contract))).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let w = winner {
+                Text(w.id == mySeat ? L("result.winnerYou") : L("result.winner", w.name))
+                    .font(Theme.headline).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(Theme.M.gutter)
+            if let r = result, let m = ScoreText.multiplier(state: state, result: r) { chip(m) }
+            ForEach(state.players) { p in playerBlock(p) }
         }
     }
 
     private func chip(_ text: String) -> some View {
         Text(text).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
             .background(Capsule().fill(Theme.accent))
     }

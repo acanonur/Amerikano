@@ -470,11 +470,16 @@ can. Cards stay in the hand with a gold “tepside” ribbon. The guided path ta
 **Nothing goes to the table by itself.** After opening, the same tray puts down further groups (“Yeni Grup”). Arabitiş: “Tüm
 kartlarınız gruplara girmeli, en fazla 1 kart atabilirsiniz.”
 
-**Lay-off.** Select a card → groups that take it light up, and the first of them rolls into sight if it was not → tap the group. Two possibilities ⇒ a sheet with **two pictures**.
+**Lay-off.** Select a card → groups that take it light up, and the first of them rolls into sight if it was not → tap the group. Two possibilities ⇒ a panel with **two pictures**.
 Joker swap is always announced in the banner.
 
 **Leaving.** `Çık` asks once and says that the game is saved. Android’s back gesture closes the tray first, then asks the same.
 `? Yardım`: what this hand needs, how to play, points, rules, tutorial; online also “Oyuncuyu bildir ve engelle”.
+
+**Panels** (`SheetPanel`: help, what this hand needs, points, all groups, front or back) are drawn by the app in both apps: in the
+middle of the dimmed table, as high as what is in them, the title at the left and `Kapat` always at the right of it. VoiceOver and
+TalkBack read the panel (or the question) and not what lies behind it. No system sheets over the table: they open half-way, are closed
+with a swipe nobody explains, and the script that plays the app could not read what was in them.
 
 ### 4.5 Hand area
 
@@ -511,11 +516,11 @@ En düşük puan kazanır                      body 20 inkSoft
 
         Siz   Ayşe  Mehmet  Zeynep         header row, label 18
 1. el    12     0     34      22           60 pt rows, number 22
-2. el   100    18      0      45           tap a row → detail sheet
+2. el   100    18      0      45           tap a row → that hand in detail
 ─────────────────────────────
 Toplam  112    18     34      67           bold, accent background row
 ```
-Detail sheet for a hand: contract name in plain words, who finished, the multiplier **in words** (“Jokerle
+One hand in detail: contract name in plain words, who finished, the multiplier **in words** (“Jokerle
 bitti — puanlar iki katı”), each player’s remaining cards as real card pictures, and the +100 penalty
 shown as its own line. This is the feature the standalone scoreboard apps exist for; it must be perfect.
 

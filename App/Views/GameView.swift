@@ -35,21 +35,10 @@ struct GameView: View {
 
 // MARK: - Supporting types
 
-private enum GameSheet: Identifiable {
-    case scores, help, goal, table, rules, report
+/// What opens over the table (GameSheets.swift, ScorePanel.swift).
+private enum GameSheet {
+    case scores, help, goal, table, report
     case layOff(PendingLayOff)
-
-    var id: String {
-        switch self {
-        case .scores: return "scores"
-        case .help: return "help"
-        case .goal: return "goal"
-        case .table: return "table"
-        case .rules: return "rules"
-        case .report: return "report"
-        case .layOff(let p): return "layoff-\(p.meld.id)"
-        }
-    }
 }
 
 private struct TableMetrics {
@@ -116,6 +105,7 @@ private struct GameScreen: View {
     @State private var showResult = false
     @State private var trayNotice: String?
     @State private var showTutorial = false
+    @State private var showRules = false
     @State private var turnDone = false
 
     /// The table is measured again when the letters change their size (`Theme.letters`).
@@ -139,12 +129,14 @@ private struct GameScreen: View {
                     let _ = typeSize
                     let scale = tableScale(for: geo.size)
                     let canvas = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
+                    let over = (s.phase == .handOver || s.phase == .gameOver) && showResult
                     content(s, size: canvas, button: buttonHeight(scale))
                         .environment(\.fingerHeight, Theme.M.finger / scale)
                         .frame(width: canvas.width, height: canvas.height, alignment: .top)
                         .scaleEffect(scale, anchor: .top)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                    if (s.phase == .handOver || s.phase == .gameOver) && showResult {
+                        .accessibilityHidden(over)
+                    if over {
                         ResultView(state: s, mySeat: mySeat, isHost: session.isHost,
                                    onNext: { session.submit(.nextHand) },
                                    onScoreboard: { sheet = .scores },
@@ -170,6 +162,9 @@ private struct GameScreen: View {
                 }
             }
         }
+        .covered(sheet != nil) {
+            if let sheet, let s = session.state, s.players.indices.contains(mySeat) { panel(sheet, s) }
+        }
         .onChange(of: session.claimOffer?.id) { id in if id != nil { Feedback.offer() } }
         .onChange(of: arrange.order) { session.updateHandOrder($0) }
         // A message she has tapped away may come again later ("30 seconds left" in her next turn).
@@ -190,6 +185,8 @@ private struct GameScreen: View {
                     openTray(prefill: insight.opening ?? insight.newGroups)
                 } else if ScreenshotMode.screen == .leave {
                     confirmExit = true
+                } else if let panel = photographed(s) {
+                    sheet = panel
                 } else if let move = ScreenshotMode.flight(me: s.players[mySeat], opening: insight.opening) {
                     after(1.5) { session.submit(move) }
                 }
@@ -210,7 +207,9 @@ private struct GameScreen: View {
         // The host left (or closed) the table while the game was running: nothing more will happen, say so and go home.
         .message(L("online.hostLeftTitle"), L("online.hostLeftBody"),
                  isPresented: Binding(get: { session.tableProblem == .hostLeft }, set: { if !$0 { session.close(); onExit() } }))
-        .sheet(item: $sheet) { sh in sheetContent(sh).preferredColorScheme(.light) }
+        .fullScreenCover(isPresented: $showRules) {
+            RulesView(onBack: { showRules = false }).environmentObject(AppSettings.shared).preferredColorScheme(.light)
+        }
         // The tutorial runs on its own scripted state; the live session is never touched.
         .fullScreenCover(isPresented: $showTutorial) {
             TutorialView { _ in showTutorial = false }
@@ -748,130 +747,68 @@ private struct GameScreen: View {
         session.answerClaim(take: take)
     }
 
-    // MARK: Sheets
+    // MARK: Panels
 
     @ViewBuilder
-    private func sheetContent(_ sh: GameSheet) -> some View {
+    private func panel(_ sh: GameSheet, _ s: GameState) -> some View {
+        let close = { sheet = nil }
         switch sh {
-        case .scores:
-            if let s = session.state { ScoreboardView(state: s, mySeat: mySeat) }
-        case .help:
-            helpSheet
-        case .goal:
-            if let s = session.state { goalSheet(s) }
-        case .table:
-            if let s = session.state { tableSheet(s) }
-        case .rules:
-            RulesView(onBack: { sheet = nil }).environmentObject(AppSettings.shared)
+        case .help: helpPanel
+        case .goal: GoalPanel(state: s, mySeat: mySeat, onClose: close)
+        case .scores: ScorePanel(state: s, mySeat: mySeat, onClose: close)
+        case .table: tablePanel(s)
         case .report:
-            if let s = session.state {
-                ReportSheet(players: s.players.filter { $0.id != mySeat && !$0.isBot && $0.uid != nil },
-                            onReport: { session.report(seat: $0.id) },
-                            onClose: { sheet = nil })
-            }
+            ReportFlow(players: s.players.filter { $0.id != mySeat && !$0.isBot && $0.uid != nil },
+                       onReport: { session.report(seat: $0.id) }, onClose: close)
         case .layOff(let p):
-            LayOffSheet(pending: p,
-                        onPick: { opt in
-                            sheet = nil
-                            performLayOff(card: p.card, meld: p.meld, option: opt)
-                        },
-                        onCancel: { sheet = nil })
+            LayOffPanel(pending: p,
+                        onPick: { sheet = nil; performLayOff(card: p.card, meld: p.meld, option: $0) },
+                        onClose: close)
         }
     }
 
-    private var helpSheet: some View {
-        // Scrollable: at a table with other people there is one more button (report a player), and the sheet opens half-height.
-        ScrollView {
-            helpButtons
-                .padding(Theme.M.l)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.canvas.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
-    }
-
-    private var helpButtons: some View {
-        VStack(spacing: Theme.M.m) {
-            Text(L("game.help")).font(Theme.title).foregroundStyle(Theme.ink)
-            Button(L("game.helpThisHand")) { switchSheet(.goal) }.buttonStyle(SecondaryButtonStyle())
-            Button(L("game.scoreboard")) { switchSheet(.scores) }.buttonStyle(SecondaryButtonStyle())
-            Button(L("game.helpHowTo")) { switchSheet(.rules) }.buttonStyle(SecondaryButtonStyle())
+    private var helpPanel: some View {
+        SheetPanel(L("game.help"), onClose: { sheet = nil }) {
+            Button(L("game.helpThisHand")) { sheet = .goal }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.scoreboard")) { sheet = .scores }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.helpHowTo")) { sheet = nil; showRules = true }.buttonStyle(SecondaryButtonStyle())
             // At a table with other people (maybe strangers) a player can be reported from here as well as from the lobby.
             if session.canReport {
-                Button(L("game.reportPlayer")) { switchSheet(.report) }.buttonStyle(SecondaryButtonStyle())
+                Button(L("game.reportPlayer")) { sheet = .report }.buttonStyle(SecondaryButtonStyle())
             }
-            Button(L("game.helpTutorial")) {
-                sheet = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showTutorial = true }
-            }.buttonStyle(SecondaryButtonStyle())
-            Button(L("common.close")) { sheet = nil }.buttonStyle(QuietButtonStyle())
+            Button(L("game.helpTutorial")) { sheet = nil; showTutorial = true }.buttonStyle(SecondaryButtonStyle())
         }
     }
 
-    private func switchSheet(_ next: GameSheet) {
-        sheet = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { sheet = next }
-    }
-
-    private func goalSheet(_ s: GameState) -> some View {
-        let items = Advisor.contractProgress(state: s, seat: mySeat)
-        let byID = Dictionary(s.players[mySeat].hand.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return VStack(alignment: .leading, spacing: Theme.M.m) {
-            Text(L("game.helpThisHand")).font(Theme.title).foregroundStyle(Theme.ink)
-            Text(L("game.goal", L10n.contractPhrase(s.contract))).font(Theme.headline).foregroundStyle(Theme.ink)
-            if s.contract.goOutFromHand {
-                Text(L("tray.goOutRule")).font(Theme.body).foregroundStyle(Theme.ink)
-            }
-            ForEach(Array(items.enumerated()), id: \.offset) { _, it in
-                HStack(spacing: pt(8)) {
-                    Image(systemName: it.satisfied ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .font(.system(size: pt(28))).foregroundStyle(it.satisfied ? Theme.success : Theme.warning)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(it.satisfied ? L("tray.ok", L10n.groupName(kind: it.kind, size: it.size))
-                                          : L10n.groupName(kind: it.kind, size: it.size))
-                            .font(Theme.bodyStrong).foregroundStyle(it.satisfied ? Theme.success : Theme.warning)
-                        if it.satisfied {
-                            Text(it.cardIDs.compactMap { byID[$0]?.label }.joined(separator: " "))
-                                .font(Theme.body).foregroundStyle(Theme.ink)
-                        } else if it.size - it.have == 1 {
-                            Text(L("group.missingOne")).font(Theme.body).foregroundStyle(Theme.warning)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-            }
-            Spacer(minLength: 0)
-            Button(L("common.close")) { sheet = nil }.buttonStyle(SecondaryButtonStyle())
-        }
-        .padding(Theme.M.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.canvas.ignoresSafeArea())
-    }
-
-    private func tableSheet(_ s: GameState) -> some View {
-        let me = s.players[mySeat]
+    /// All groups, for the moments in which the table has only room for one line about them.
+    private func tablePanel(_ s: GameState) -> some View {
+        let card = s.players[mySeat].hand.first { $0.id == selectedID }
         let playing = s.current == mySeat && s.phase == .play
-        let card = me.hand.first { $0.id == selectedID }
         let ids = Set(targetsFor(s, card: card, allowed: playing && s.canLayOff(seat: mySeat)).map { $0.meld })
-        return VStack(spacing: Theme.M.m) {
-            HStack {
-                Text(L("table.title")).font(Theme.title).foregroundStyle(Theme.onFelt)
-                Spacer()
-                Button(L("common.close")) { sheet = nil }.buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("common.close"), least: pt(130)))
+        return ScrollViewReader { reader in
+            SheetPanel(L("table.title"), dark: true, onClose: { sheet = nil }) {
+                meldsList(s, targetIDs: ids, width: pt(320), onTap: { if card != nil { sheet = nil; tapMeld($0, s) } })
             }
-            ScrollViewReader { reader in
-                ScrollView {
-                    meldsList(s, targetIDs: ids, width: pt(340), onTap: { tapMeld($0, s) })
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .onAppear { if let id = firstTarget(ids, s) { reader.scrollTo(id, anchor: .center) } }
+            .onAppear {
+                guard let id = firstTarget(ids, s) else { return }
+                DispatchQueue.main.async { reader.scrollTo(id, anchor: .center) }
             }
         }
-        .padding(Theme.M.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.felt.ignoresSafeArea())
     }
+
+    #if DEBUG
+    /// Photographs of the panels (`ScreenshotMode`).
+    private func photographed(_ s: GameState) -> GameSheet? {
+        switch ScreenshotMode.screen {
+        case .help: return .help
+        case .goal: return .goal
+        case .scores: return .scores
+        case .groups: return .table
+        case .layOff: return ScreenshotMode.layOff(in: s).map { .layOff($0) }
+        default: return nil
+        }
+    }
+    #endif
 
     // MARK: Actions
 

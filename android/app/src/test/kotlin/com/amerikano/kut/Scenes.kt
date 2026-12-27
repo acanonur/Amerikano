@@ -52,6 +52,7 @@ import com.amerikano.core.Card
 import com.amerikano.core.GameState
 import com.amerikano.core.GroupKind
 import com.amerikano.core.LobbyPolicy
+import com.amerikano.core.Phase
 import com.amerikano.core.Tutorial
 import com.amerikano.kut.demo.DemoScenes
 import com.amerikano.kut.game.BANNER
@@ -315,8 +316,15 @@ class Scenes {
         table("32-game-over") { demo.finishedGame() },
         table("33-help", { press(L("game.help")) }) { demo.table() },
         table("34-goal", { press(L("game.help")); press(L("game.helpThisHand")) }) { demo.opening() },
-        table("35-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { demo.finishedHand().let { s -> s.copy(phase = com.amerikano.core.Phase.play) } },
+        table("35-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { demo.finishedHand().copy(phase = Phase.play) },
         table("36-score-detail", { press(L("game.scoreboard")); press(L("score.hand", 2)) }) { demo.finishedHand() },
+        // Her card fits a group in two ways: next to the joker or in its place.
+        demo.table().let { s ->
+            val card = s.players[0].hand.first { c -> s.melds.any { it.options(c, s.config).size > 1 } }
+            table("37-where", { touch(card); press(L10n.cardName(s.melds.first { it.options(card, s.config).size > 1 }.cards[0])) }) { s }
+        },
+        // On a small phone there is only one line for the table while she draws. A tap on it shows all groups.
+        table("37-groups", { L("table.summary", demo.table().melds.size).let { if (offers(it)) press(it) } }) { demo.table().copy(phase = Phase.draw) },
         table("37-sort", { press(L("hand.sort")) }) { demo.firstTurn() },
         table("38-exit", { press(L("game.exit")) }) { demo.firstTurn() },
         coach("39-coach"),

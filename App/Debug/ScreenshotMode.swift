@@ -30,6 +30,9 @@ enum ScreenshotMode {
         case arrange
         case newGroup = "new-group"
         case leave
+        // The panels over the table: help, what this hand needs, the scores, all groups, and "where should it go?".
+        case help, goal, scores, groups
+        case layOff = "lay-off"
         // A card on its way, in slow motion: from the deck to her hand, her groups to the table, her thrown card to the pile.
         case flightDraw = "flight-draw", flightOpen = "flight-open", flightThrow = "flight-throw"
         case result
@@ -126,9 +129,13 @@ enum ScreenshotMode {
             var s = scenes.firstTurn()
             try? s.apply(.drawDeck, by: 0)          // she has drawn: the "meld / discard" part of her turn
             return game(s)
-        case .table, .newGroup, .leave: return game(scenes.table())
+        case .table, .newGroup, .leave, .help, .groups, .layOff: return game(scenes.table())
         case .question: return game(scenes.question())
-        case .opening, .arrange, .flightOpen: return game(scenes.opening())
+        case .opening, .arrange, .flightOpen, .goal: return game(scenes.opening())
+        case .scores:
+            var s = scenes.finishedHand()
+            s?.phase = .play                        // without the panel at the end of a hand
+            return game(s)
         case .result: return game(scenes.finishedHand())
         case .gameOver: return game(scenes.finishedGame())
         }
@@ -153,6 +160,17 @@ enum ScreenshotMode {
         case .flightThrow: return .discard(card: me.hand[5].id)
         default: return nil
         }
+    }
+
+    /// The first card of hers that a group takes in more than one way.
+    static func layOff(in s: GameState) -> PendingLayOff? {
+        for card in s.players[0].hand {
+            for m in s.melds {
+                let options = m.options(for: card, config: s.config)
+                if options.count > 1 { return PendingLayOff(card: card, meld: m, options: options) }
+            }
+        }
+        return nil
     }
 
     /// How far the lesson plays by itself.

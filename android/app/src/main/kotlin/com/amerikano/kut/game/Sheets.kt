@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -71,7 +72,7 @@ fun TableSheets(table: TableState, s: GameState, onExit: () -> Unit) {
         Sheet.Goal -> SheetPanel(L("game.helpThisHand"), close) { Goal(s, table.seat) }
         Sheet.Scores -> ScoreSheet(s, table.seat, close)
         Sheet.Table -> SheetPanel(L("table.title"), close, dark = true) {
-            Melds(s, table.seat, table.targets(s).mapTo(HashSet()) { it.meld }, 340.dp, table.selected) { close(); table.tapGroup(it) }
+            Melds(s, table.seat, table.targets(s).mapTo(HashSet()) { it.meld }, 320.dp, table.selected) { if (table.selected != null) { close(); table.tapGroup(it) } }
         }
         Sheet.Rules -> Overlay { BackHandler(onBack = close); RulesScreen(close) }
         // The tutorial runs on a deal of its own; the game is never touched.
@@ -106,7 +107,7 @@ private fun ColumnScope.Goal(s: GameState, seat: Int) {
             val name = L10n.groupName(item.kind, item.size)
             Txt(if (item.satisfied) L("tray.ok", name) else name, Theme.bodyStrong, color)
             val cards = item.cardIDs.mapNotNull { hand[it] }
-            if (item.satisfied && cards.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (c in cards) CardChip(c) }
+            if (item.satisfied && cards.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (c in cards) CardChip(c) }
             else if (!item.satisfied && item.size - item.have == 1) Txt(L("group.missingOne"), Theme.body, Theme.warning)
         }
     }

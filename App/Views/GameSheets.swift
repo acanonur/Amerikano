@@ -1,49 +1,38 @@
 import SwiftUI
 import AmerikanoCore
 
-// The sheets that open over the table. The table itself is in GameView.swift.
+// The panels that open over the table. The table itself is in GameView.swift.
 
-struct PendingLayOff: Identifiable {
+struct PendingLayOff {
     var card: Card
     var meld: Meld
     var options: [LayOffOption]
-    var id: Int { meld.id }
 }
 
-// MARK: - Lay-off choice: two pictures first, words second
+// MARK: - The card fits in more than one way: two pictures first, words second
 
-struct LayOffSheet: View {
+struct LayOffPanel: View {
     let pending: PendingLayOff
     let onPick: (LayOffOption) -> Void
-    let onCancel: () -> Void
+    let onClose: () -> Void
 
     var body: some View {
-        VStack(spacing: Theme.M.m) {
-            Text(L("table.frontOrBack")).font(Theme.title).foregroundStyle(Theme.onFelt)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            ScrollView {
-                VStack(spacing: Theme.M.m) {
-                    ForEach(Array(pending.options.enumerated()), id: \.offset) { _, opt in
-                        Button { onPick(opt) } label: {
-                            VStack(spacing: pt(8)) {
-                                MeldView(result(opt), width: pt(56), showCaption: false, maxWidth: pt(320))
-                                Text(caption(opt)).font(Theme.buttonLarge).foregroundStyle(Theme.onAccent)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .padding(Theme.M.m)
-                            .frame(maxWidth: .infinity)
-                            .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.accent))
-                        }
-                        .buttonStyle(PressScaleStyle())
-                        .accessibilityLabel(caption(opt))
+        SheetPanel(L("table.frontOrBack"), dark: true, onClose: onClose) {
+            ForEach(Array(pending.options.enumerated()), id: \.offset) { _, opt in
+                Button { onPick(opt) } label: {
+                    VStack(spacing: pt(8)) {
+                        MeldView(result(opt), width: pt(56), showCaption: false, maxWidth: pt(300))
+                        Text(caption(opt)).font(Theme.buttonLarge).foregroundStyle(Theme.onAccent)
+                            .multilineTextAlignment(.center)
                     }
+                    .padding(Theme.M.m)
+                    .frame(maxWidth: .infinity)
+                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.accent))
                 }
+                .buttonStyle(PressScaleStyle())
+                .accessibilityLabel(caption(opt))
             }
-            Button(L("game.deselect"), action: onCancel).buttonStyle(OnFeltButtonStyle())
         }
-        .padding(Theme.M.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.felt.ignoresSafeArea())
     }
 
     private func result(_ opt: LayOffOption) -> Meld {
@@ -61,11 +50,51 @@ struct LayOffSheet: View {
     }
 }
 
+// MARK: - What this hand asks for, and what she has of it
+
+struct GoalPanel: View {
+    let state: GameState
+    let mySeat: Int
+    let onClose: () -> Void
+
+    var body: some View {
+        let hand = Dictionary(state.players[mySeat].hand.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        SheetPanel(L("game.helpThisHand"), onClose: onClose) {
+            Text(L("game.goal", L10n.contractPhrase(state.contract))).font(Theme.headline).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if state.contract.goOutFromHand {
+                Text(L("tray.goOutRule")).font(Theme.body).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(Advisor.contractProgress(state: state, seat: mySeat).enumerated()), id: \.offset) { _, it in
+                row(it, cards: it.cardIDs.compactMap { hand[$0] })
+            }
+        }
+    }
+
+    private func row(_ it: ContractItem, cards: [Card]) -> some View {
+        let color = it.satisfied ? Theme.success : Theme.warning
+        let name = L10n.groupName(kind: it.kind, size: it.size)
+        return HStack(spacing: Theme.M.m) {
+            Image(systemName: it.satisfied ? "checkmark.circle.fill" : "xmark.circle.fill")
+                .font(.system(size: pt(30))).foregroundStyle(color)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: pt(4)) {
+                Text(it.satisfied ? L("tray.ok", name) : name).font(Theme.bodyStrong).foregroundStyle(color)
+                if it.satisfied {
+                    FlowLayout(spacing: pt(4)) { ForEach(cards) { CardChip(card: $0) } }
+                } else if it.size - it.have == 1 {
+                    Text(L("group.missingOne")).font(Theme.body).foregroundStyle(Theme.warning)
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Reporting a player
 
-/// "Bir oyuncuyu bildir": the people at an online table, one button each. Asks once before anything is sent, and
-/// says thank you afterwards (App Store guideline 1.2).
-struct ReportSheet: View {
+/// "Bir oyuncuyu bildir": asks once before anything is sent, and says thank you afterwards (App Store guideline 1.2).
+struct ReportFlow: View {
     let players: [PlayerState]
     let onReport: (PlayerState) -> Void
     let onClose: () -> Void
@@ -74,34 +103,20 @@ struct ReportSheet: View {
     @State private var thanks = false
 
     var body: some View {
-        VStack(spacing: Theme.M.m) {
-            Text(L("game.reportPlayer")).font(Theme.title).foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            if players.isEmpty {
-                Text(L("game.reportNobody")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                    .multilineTextAlignment(.center)
-            } else {
-                Text(L("game.reportWho")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                    .multilineTextAlignment(.center)
-                ForEach(players) { p in
-                    Button(p.name) { target = p }.buttonStyle(SecondaryButtonStyle())
-                }
+        if thanks {
+            AppDialog(title: L("report.thanksTitle"), text: L("report.thanksBody"), onDismiss: onClose) {
+                Button(L("common.ok"), action: onClose).buttonStyle(PrimaryButtonStyle())
             }
-            Spacer(minLength: 0)
-            Button(L("common.close")) { onClose() }.buttonStyle(QuietButtonStyle())
-        }
-        .padding(Theme.M.l)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.canvas.ignoresSafeArea())
-        .question(L("report.title"), L("report.body", target?.name ?? ""), isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
-            Button(L("report.confirm")) {
-                if let target { onReport(target) }
-                target = nil
-                thanks = true
+        } else if let who = target ?? (players.count == 1 ? players.first : nil) {
+            AppDialog(title: L("report.title"), text: L("report.body", who.name), onDismiss: onClose) {
+                Button(L("report.confirm")) { onReport(who); thanks = true }.buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+                Button(L("common.cancel"), action: onClose).buttonStyle(QuietButtonStyle())
             }
-            .buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
-            Button(L("common.cancel")) { target = nil }.buttonStyle(QuietButtonStyle())
+        } else {
+            AppDialog(title: L("game.reportPlayer"), text: L(players.isEmpty ? "game.reportNobody" : "game.reportWho"), onDismiss: onClose) {
+                ForEach(players) { p in Button(p.name) { target = p }.buttonStyle(SecondaryButtonStyle()) }
+                Button(L("common.close"), action: onClose).buttonStyle(QuietButtonStyle())
+            }
         }
-        .message(L("report.thanksTitle"), L("report.thanksBody"), isPresented: Binding(get: { thanks }, set: { if !$0 { onClose() } }))
     }
 }

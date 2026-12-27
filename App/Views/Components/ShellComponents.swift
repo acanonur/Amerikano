@@ -110,9 +110,9 @@ struct ShellSection<Content: View>: View {
 
 /// A question or a message in the middle of the screen, with its buttons below each other. The system's own boxes are not used:
 /// their letters are small, and in some places they leave out the button for "no". A tap beside it means "no" as well.
-private struct AppDialog<Buttons: View>: View {
+struct AppDialog<Buttons: View>: View {
     let title: String
-    let text: String?
+    var text: String?
     let onDismiss: () -> Void
     @ViewBuilder let buttons: Buttons
 
@@ -144,17 +144,67 @@ private struct AppDialog<Buttons: View>: View {
     }
 }
 
+/// A page over the table, as in the Android app: title and "close" stay in place, the rest scrolls when there is a lot of it.
+/// Not a system sheet: over the table, which fills the screen, the script that plays the app could not read what was in one, and it
+/// reads what VoiceOver reads.
+struct SheetPanel<Content: View, Footer: View>: View {
+    let title: String
+    var dark = false
+    let onClose: () -> Void
+    @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Theme.M.m) {
+                HStack(spacing: Theme.M.s) {
+                    Text(title).font(Theme.title)
+                        .foregroundStyle(dark ? Theme.onFelt : Theme.ink)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    Button(L("common.close"), action: onClose).buttonStyle(QuietButtonStyle())
+                        .frame(width: Theme.buttonWidth(L("common.close"), least: pt(120)))
+                }
+                HuggingScroll {
+                    VStack(alignment: .leading, spacing: Theme.M.m) { content }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                footer
+            }
+            .padding(Theme.M.l)
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(dark ? Theme.felt : Theme.canvas))
+            .frame(maxWidth: pt(620))
+            .padding(Theme.M.m)
+        }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onClose)
+    }
+}
+
+extension SheetPanel where Footer == EmptyView {
+    init(_ title: String, dark: Bool = false, onClose: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.init(title: title, dark: dark, onClose: onClose, content: content, footer: { EmptyView() })
+    }
+}
+
 extension View {
+    /// Lays a panel or a question over this view. VoiceOver then reads that, and not what lies behind it.
+    func covered<Panel: View>(_ shown: Bool, @ViewBuilder by panel: () -> Panel) -> some View {
+        accessibilityHidden(shown).overlay {
+            ZStack { if shown { panel().transition(.opacity) } }
+                .animation(Theme.anim(0.2), value: shown)
+        }
+    }
+
     /// Shows a question over this view while `isPresented` is true. Every button says itself what happens, closing included.
     func question<Buttons: View>(_ title: String, _ text: String? = nil, isPresented: Binding<Bool>,
                                  @ViewBuilder buttons: @escaping () -> Buttons) -> some View {
-        overlay {
-            ZStack {
-                if isPresented.wrappedValue {
-                    AppDialog(title: title, text: text, onDismiss: { isPresented.wrappedValue = false }, buttons: buttons).transition(.opacity)
-                }
-            }
-            .animation(Theme.anim(0.2), value: isPresented.wrappedValue)
+        covered(isPresented.wrappedValue) {
+            AppDialog(title: title, text: text, onDismiss: { isPresented.wrappedValue = false }, buttons: buttons)
         }
     }
 

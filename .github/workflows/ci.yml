@@ -210,6 +210,16 @@ jobs:
           if [ $result = 143 ] && grep -qE "^Test Suite '(Selected|All) tests' passed" "$log"; then result=0; fi
           exit $result
 
+      - name: What SwiftUI complained about while it was played
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          xcrun simctl spawn "$SIMULATOR" log show --last 20m --style compact --predicate 'process == "Amerikano" AND
+            (eventMessage CONTAINS "cycle detected" OR eventMessage CONTAINS "Modifying state during view update" OR
+             eventMessage CONTAINS "Publishing changes from within view updates" OR eventMessage CONTAINS "multiple times per frame")' \
+            | cut -c1-300 | sort -k 3 | uniq -c -f 2 | sort -rn | head -30
+
       - name: Upload the pictures
         if: always()
         uses: actions/upload-artifact@v4

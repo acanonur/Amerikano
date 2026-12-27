@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -204,7 +205,8 @@ fun CardChip(card: Card, modifier: Modifier = Modifier) {
         val grown = LocalDensity.current.fontScale
         if (suit == null) Glyph(Glyph.STAR, 15.dp * grown, color)
         else {
-            Txt(card.sign, Theme.small.copy(fontWeight = FontWeight.Bold), color, maxLines = 1)
+            // The line of this font is a little higher than the card; the letters are not.
+            Txt(card.sign, Theme.small.copy(fontWeight = FontWeight.Bold), color, Modifier.wrapContentHeight(unbounded = true), maxLines = 1)
             SuitIcon(suit, 13.dp * grown, color)
         }
     }
