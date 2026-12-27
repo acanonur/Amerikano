@@ -112,6 +112,7 @@ fun GameScreen(session: GameSession, onExit: () -> Unit, onReplay: (() -> Unit)?
     DisposableEffect(view, session.isOnline) { view.keepScreenOn = session.isOnline; onDispose { view.keepScreenOn = false } }
     LaunchedEffect(session.claimOffer?.id) { if (session.claimOffer != null) Feedback.offer() }
 
+    WhiteClock()
     Box(Modifier.fillMaxSize().felt()) {
         val s = session.state?.takeIf { session.mySeat in it.players.indices }
         if (s == null) {
@@ -355,12 +356,14 @@ private fun Actions(table: TableState, s: GameState, me: PlayerState) {
 
 /**
  * The deck on the left, the thrown cards on the right; always the same two places. When she is asked about the thrown card,
- * the answers take the deck's place. `landing`: the last thrown card is still on its way and not on the pile yet.
+ * the answers take the deck's place. `landing`: the last thrown card is still on its way and not on the pile yet. The words
+ * name it already: it is the one she would get.
  */
 @Composable
 private fun Piles(table: TableState, s: GameState, me: PlayerState, canDraw: Boolean, landing: Boolean) = Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(M.s)) {
     val session = table.session
-    val top = if (landing) s.discard.getOrNull(s.discard.size - 2) else s.discard.lastOrNull()
+    val next = s.discard.lastOrNull()
+    val top = if (landing) s.discard.getOrNull(s.discard.size - 2) else next
     val offer = session.claimOffer
     if (offer != null) ClaimQuestion(
         s.config.outOfTurnPickExtraCard, (s.config.outOfTurnPickLimit - me.claimsUsed).coerceAtLeast(0), Modifier.weight(1f), onTake = { table.answer(true) }, onPass = { table.answer(false) },
@@ -369,9 +372,9 @@ private fun Piles(table: TableState, s: GameState, me: PlayerState, canDraw: Boo
         gold = canDraw, onClick = if (canDraw) ({ table.draw(Action.DrawDeck) }) else null,
     )
     PileTile(
-        top, if (top == null) L("game.pileEmpty") else if (canDraw) L("game.drawDiscard", top.label) else L("game.pile"), pileDetail(s, table.seat), Spot.Discard, Modifier.weight(1f),
-        gold = (canDraw && top != null) || offer != null, ring = offer?.seconds?.let { offer.started to it },
-        onClick = if (canDraw && top != null) ({ table.draw(Action.DrawDiscard) }) else if (offer == null && session.canAskAboutThrownCard) table::askAboutThrownCard else null,
+        top, if (next == null) L("game.pileEmpty") else if (canDraw) L("game.drawDiscard", next.label) else L("game.pile"), pileDetail(s, table.seat), Spot.Discard, Modifier.weight(1f),
+        gold = (canDraw && next != null) || offer != null, ring = offer?.seconds?.let { offer.started to it },
+        onClick = if (canDraw && next != null) ({ table.draw(Action.DrawDiscard) }) else if (offer == null && session.canAskAboutThrownCard) table::askAboutThrownCard else null,
     )
 }
 

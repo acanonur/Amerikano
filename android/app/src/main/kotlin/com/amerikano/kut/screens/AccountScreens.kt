@@ -57,7 +57,7 @@ fun LoginScreen() {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(M.gutter, M.l).widthIn(max = 488.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.m),
         ) {
-            Column(Modifier.semantics(mergeDescendants = true) { }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
+            Column(Modifier.semantics(mergeDescendants = true) { }.padding(bottom = M.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
                 Logo(150.dp)
                 FitText(L("app.name"), Theme.display(), Theme.primary)
                 Txt(L("app.subtitle"), Theme.body, Theme.inkSoft, align = TextAlign.Center)

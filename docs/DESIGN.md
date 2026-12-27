@@ -194,7 +194,7 @@ weight. Contrast ratios below are computed against the stated background.
 **Table**
 | Token | Hex | Use | Contrast |
 |---|---|---|---|
-| `felt` | `#2A6145` | table background | white on it **7.3 : 1** |
+| `felt` | `#2A6145` | table background; the clock and battery of the phone are white above it, dark on every other page | white on it **7.3 : 1** |
 | `feltDeep` | `#1F4A35` | hand rail, piles well | white on it **10.1 : 1** |
 | `feltEdge` | `#17382A` | separators on felt | decorative |
 | `onFelt` | `#FFFFFF` | every piece of text on felt | — |
@@ -281,7 +281,7 @@ that cannot be used is replaced by an explanatory line in the coach banner.
 
 **Questions and messages** open in our own box in the middle of the screen (`question`, `message`; Android `AppDialog`): title 26, text 20,
 the buttons below each other, and “no” is always one of them. The boxes of the system are not used: their letters are small, and in
-some places they leave out the button for “no”. Only the name is typed in a system box on the iPhone.
+some places they leave out the button for “no”.
 
 ### 3.5 Card design
 
@@ -581,7 +581,7 @@ raw sentences:
 
 ```
 Online Oyun     [ Rastgele Masa Bul ]            strangers; computers take the seats nobody takes
-                [ Arkadaşlarla Masa Kur ]        a code of five letters to send
+                [ Arkadaşlarla Masa Kur ]        opens the rules and [ Masayı Kur ]; then a code of five letters to send
                 [ Kodla Katıl ]
 Rastgele Masa   Oyuncular aranıyor · Oyun 14 saniye içinde başlıyor · [ Hemen Başlat ]
 Arkadaş Masası  code + [ Arkadaş Davet Et ], how many computers (1–3), who is there, [ Oyunu Başlat ]
@@ -630,6 +630,10 @@ Worked cases for 14 cards (a turn before she has opened), height without header 
 On phones the table is often drawn smaller than 1:1 (§4.4); the cards then overlap less, not more. `HandLayoutTest` (Android) checks
 that every card stays inside, shows at least 34 pt and does not move when a card is drawn; both apps use the same numbers.
 
+An arranged hand (§5.5) is packed group by group. Every row takes room from the table, so it gets as few rows as possible while at
+least 0.46 of each card shows; only a hand that would need more than three rows goes down to 0.30. After that the cards move apart, up
+to 0.86, as long as no further row is needed.
+
 Rows are **filled left to right, top row first**, and the order is the player’s order — a drag that crosses
 a row boundary is legal and lands where the indicator says.
 
@@ -673,8 +677,8 @@ One tap re-orders the hand into groups with **visible gaps** between them and a 
 [ 7♠ 7♥ 7♣ ]   [ 4♦ 5♦ 6♦ ]   [ 🂿 ]    [ K♠ 9♣ 3♥ ]
   üçlü küt       üçlü seri      joker     tek kartlar
 ```
-* A group that is one card short of what the contract needs shows a **dashed empty slot** captioned
-  `bir kart eksik` — she instantly knows what to look for in the discard pile.
+* A group that is one card short of what the contract needs ends with a **dashed empty slot**, and its caption says
+  `bir kart eksik` instead of the name of the group — she instantly knows what to look for in the discard pile.
 * Gap between groups = `max(14, 0.24 × cardW)`; the caption is `label 18` on the rail.
 * It never changes which cards she holds, and it is always undoable.
 * The room for one more card is kept while she waits, so the cards do not shrink when she draws.

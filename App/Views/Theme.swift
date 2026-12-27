@@ -146,6 +146,12 @@ enum Theme {
     static func person(_ seat: Int) -> Color { people[((seat % people.count) + people.count) % people.count] }
 }
 
+extension View {
+    /// For the pages with the green table: the clock and the battery at the top are white there. Everything the app draws keeps
+    /// its colours. A sheet above such a page says `.preferredColorScheme(.light)`.
+    func whiteClock() -> some View { environment(\.colorScheme, .light).preferredColorScheme(.dark) }
+}
+
 // MARK: - Button styles
 
 /// 48 pt on the glass, measured in the points of the place where it is used. The card table is drawn smaller on a small

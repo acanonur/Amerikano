@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(720).apply {
+    val tr: Map<String, String> = HashMap<String, String>(722).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -155,6 +155,7 @@ internal object L10nTable {
         put("online.quickDetail", "Tanımadığınız oyuncularla oynayın. Gelmeyen oyuncuların yerine bilgisayar oturur.")
         put("online.createDetail", "Kodu arkadaşlarınıza gönderin. Kalan yerleri bilgisayarlar doldurur.")
         put("online.createRoom", "Arkadaşlarla Masa Kur")
+        put("online.openTable", "Masayı Kur")
         put("online.joinRoom", "Kodla Katıl")
         put("online.code", "Masa kodu")
         put("online.share", "Arkadaş Davet Et")
@@ -367,7 +368,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(720).apply {
+    val en: Map<String, String> = HashMap<String, String>(722).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -518,6 +519,7 @@ internal object L10nTable {
         put("online.quickDetail", "Play with people you do not know. Computers sit down in the seats nobody takes.")
         put("online.createDetail", "Send the code to your friends. Computers fill the remaining seats.")
         put("online.createRoom", "Create a Table for Friends")
+        put("online.openTable", "Open the Table")
         put("online.joinRoom", "Join with a Code")
         put("online.code", "Table code")
         put("online.share", "Invite a friend")

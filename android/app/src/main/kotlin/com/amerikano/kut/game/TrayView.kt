@@ -83,7 +83,7 @@ fun TrayView(
             if (rules.mode == TrayRules.Mode.goOut) Column(plateLook(false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Txt(L("tray.discardSlot"), Theme.label, Theme.onFelt)
                 val rest = hand.firstOrNull { it.id == check.left.singleOrNull() }
-                if (rest != null) CardView(rest, cardW) else CardSlot(cardW, null)
+                if (rest != null) CardView(rest, cardW) else CardSlot(cardW)
             }
             if (notice != null) Txt(notice, Theme.bodyStrong, Theme.warning)
             // The opening has a plate for every group from the start, and cards find their own way to an empty one.
@@ -151,7 +151,7 @@ private fun Plate(
     val step = if (ids.size > 1) minOf(cardW * HandLayout.WIDEST, (room - cardW) / (ids.size - 1)) else 0.dp
     Column(plateLook(i == tray.active && tray.plates.size > 1, modifier).tappable(onClick = onSelect).padding(PAD), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Txt(L("tray.groupN", i + 1), Theme.label, Theme.onFelt)
-        if (ids.isEmpty()) CardSlot(cardW, null)
+        if (ids.isEmpty()) CardSlot(cardW)
         else Box(Modifier.size(cardW + step * (ids.size - 1), cardHeight(cardW))) {
             ids.forEachIndexed { k, id -> hand.firstOrNull { it.id == id }?.let { CardView(it, cardW, Modifier.offset(x = step * k).tappable { onCard(id) }) } }
         }

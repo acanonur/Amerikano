@@ -11,15 +11,14 @@ import kotlin.math.floor
  * area; the cards start `LIFT` below the top, so a card that is picked up has room.
  */
 class HandLayout private constructor(val cardW: Float) {
-    /** Cards that belong together, with their name below and, if one is missing, a dashed place for it. `FREE` holds a place for a card still to come. */
-    class Bunch(val ids: List<Int>, val caption: String?, val missing: String?)
+    /** Cards that belong together, with their name below and, if one is `missing`, a dashed place for it. `FREE` holds a place for a card still to come. */
+    class Bunch(val ids: List<Int>, val caption: String?, val missing: Boolean = false)
     class Caption(val text: String, val at: Offset, val width: Float)
-    class Gap(val text: String, val at: Offset)
 
     val cardH = cardW * CARD_ASPECT
     val places = HashMap<Int, Offset>()
     val captions = ArrayList<Caption>()
-    val gaps = ArrayList<Gap>()
+    val gaps = ArrayList<Offset>()
     var height = cardH + LIFT
         private set
     var step = 0f
@@ -88,12 +87,13 @@ class HandLayout private constructor(val cardW: Float) {
         }
 
         /**
-         * Bunches with visible gaps and a name under each. The cards lie as far apart as they can without one more row.
+         * Bunches with visible gaps and a name under each. As few rows as possible while nearly half of every card shows, because
+         * each row takes room from the table. Then the cards lie as far apart as these rows allow.
          */
         fun grouped(bunches: List<Bunch>, width: Float, cardW: Float): HandLayout {
             /** From -8 (0.30 of a card) over 0 (0.62) to 6 (`WIDEST`). */
             fun packed(notch: Int) = pack(bunches, width, cardW, (0.62f + 0.04f * notch) * cardW)
-            var notch = 0
+            var notch = -4
             var best = packed(notch)
             while (best.second > 3 && notch > -8) { notch -= 1; best = packed(notch) }
             while (notch < 6) {
@@ -114,7 +114,7 @@ class HandLayout private constructor(val cardW: Float) {
             var x = 0f
             var row = 0
             for (b in bunches) {
-                val count = b.ids.size + if (b.missing != null) 1 else 0
+                val count = b.ids.size + if (b.missing) 1 else 0
                 if (count == 0) continue
                 val whole = (count - 1) * step + cardW
                 if (x > 0 && (x + whole > width + 0.5f && whole <= width + 0.5f || x + cardW > width + 0.5f)) { row += 1; x = 0f }
@@ -131,7 +131,7 @@ class HandLayout private constructor(val cardW: Float) {
                     val at = Offset(x, rowTop(row))
                     x += step
                     if (b.ids.getOrNull(i) == FREE) continue
-                    if (i < b.ids.size) out.places[b.ids[i]] = at else out.gaps.add(Gap(b.missing!!, at))
+                    if (i < b.ids.size) out.places[b.ids[i]] = at else out.gaps.add(at)
                     inRow += 1
                 }
                 nameIt()

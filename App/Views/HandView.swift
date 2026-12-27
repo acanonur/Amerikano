@@ -9,14 +9,13 @@ struct HandLayout {
     struct GroupSpec {
         var ids: [Int]                // `free` holds a place for a card that is still to come
         var caption: String?
-        var missingSlot: String?      // dashed slot after the cards, e.g. "bir kart eksik"
+        var missing = false           // one card is missing: a dashed place after the others
     }
     struct Caption { var text: String; var frame: CGRect }
-    struct Slot { var id: Int; var text: String; var frame: CGRect }
 
     var frames: [Int: CGRect] = [:]
     var captions: [Caption] = []
-    var missingSlots: [Slot] = []
+    var gaps: [CGRect] = []
     var size: CGSize = .zero
     var step: CGFloat = 0
     var rowStepY: CGFloat = 0
@@ -60,8 +59,8 @@ struct HandLayout {
         return out
     }
 
-    /// Groups with visible gaps and a caption under each (Otomatik Diz). The cards lie as far apart as they can without one more
-    /// row.
+    /// Groups with visible gaps and a caption under each (Otomatik Diz). As few rows as possible while nearly half of every card
+    /// shows, because each row takes room from the table. Then the cards lie as far apart as these rows allow.
     static func grouped(groups: [GroupSpec], width W: CGFloat, cardW: CGFloat) -> HandLayout {
         let cardH = CardView.height(forWidth: cardW)
         /// From -8 (0.30 of a card) over 0 (0.62) to 6 (`widest`).
@@ -69,7 +68,7 @@ struct HandLayout {
             pack(groups: groups, W: W, cardW: cardW, cardH: cardH, step: (0.62 + 0.04 * CGFloat(notch)) * cardW,
                  gap: max(pt(14), 0.24 * cardW), rowStepY: 0.62 * cardH + captionBand)
         }
-        var notch = 0
+        var notch = -4
         var best = packed(notch)
         while best.rows > 3 && notch > -8 { notch -= 1; best = packed(notch) }
         while notch < 6 {
@@ -89,7 +88,7 @@ struct HandLayout {
         var x: CGFloat = 0
         var row = 0
         for g in groups {
-            let k = g.ids.count + (g.missingSlot != nil ? 1 : 0)
+            let k = g.ids.count + (g.missing ? 1 : 0)
             guard k > 0 else { continue }
             let gw = CGFloat(k - 1) * step + cardW
             if x > 0 && (x + gw > W + 0.5 && gw <= W + 0.5 || x + cardW > W + 0.5) { row += 1; x = 0 }
@@ -114,7 +113,7 @@ struct HandLayout {
                 if i < g.ids.count {
                     if g.ids[i] == Self.free { continue }
                     out.frames[g.ids[i]] = f
-                } else if let t = g.missingSlot { out.missingSlots.append(Slot(id: out.missingSlots.count, text: t, frame: f)) }
+                } else { out.gaps.append(f) }
                 segCount += 1
             }
             closeSegment()
@@ -317,8 +316,7 @@ struct HandView: View {
             return HandLayout.plain(ids: arrange.ordered(hand).map { $0.id }, room: room, width: inner, cardW: cardW)
         }
         var specs = groups.map { g in
-            HandLayout.GroupSpec(ids: g.cardIDs, caption: caption(for: g, cards: hand),
-                                 missingSlot: (!g.complete && g.missing == 1 && g.kind != nil) ? L("group.missingOne") : nil)
+            HandLayout.GroupSpec(ids: g.cardIDs, caption: caption(for: g, cards: hand), missing: isOneShort(g))
         }
         // A card that is still to come goes to the loose cards at the end. Its place is kept free, so it moves no other card.
         let free = Array(repeating: HandLayout.free, count: max(0, room - hand.count))
@@ -338,7 +336,10 @@ struct HandView: View {
             + headerHeight + 2 * railPad
     }
 
+    private static func isOneShort(_ g: HandGroup) -> Bool { !g.complete && g.missing == 1 && g.kind != nil }
+
     private static func caption(for g: HandGroup, cards: [Card]) -> String? {
+        if isOneShort(g) { return L("group.missingOne") }
         if g.kind == nil {
             if g.cardIDs.count == 1, cards.first(where: { $0.id == g.cardIDs[0] })?.isJoker == true { return L("group.joker") }
             return g.id == HandArrangeState.later && g.cardIDs.count == 1 ? nil : L("group.loose")
@@ -362,9 +363,9 @@ struct HandView: View {
                 .frame(height: Self.headerHeight - 4, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             ZStack(alignment: .topLeading) {
-                ForEach(display.missingSlots, id: \.id) { s in
-                    CardSlotView(width: cardW, caption: s.text)
-                        .position(x: s.frame.midX, y: s.frame.midY)
+                ForEach(Array(display.gaps.enumerated()), id: \.offset) { _, f in
+                    CardSlotView(width: cardW, plus: false)
+                        .position(x: f.midX, y: f.midY)
                         .allowsHitTesting(false)
                 }
                 ForEach(Array(cards.enumerated()), id: \.element.id) { i, c in
@@ -374,7 +375,7 @@ struct HandView: View {
                     Text(cap.text)
                         .font(Theme.label)
                         .foregroundStyle(Theme.onFelt)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, pt(6))
                         .frame(width: cap.frame.width, height: cap.frame.height)
                         .background(Capsule().fill(Theme.feltEdge))

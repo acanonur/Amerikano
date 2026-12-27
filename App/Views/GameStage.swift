@@ -71,7 +71,7 @@ struct PileTile: View {
                 if let card {
                     CardView(card, width: Self.cardW, faceDown: faceDown)
                 } else {
-                    CardSlotView(width: Self.cardW, caption: nil)
+                    CardSlotView(width: Self.cardW)
                 }
             }
             .spot(spot)
@@ -110,7 +110,7 @@ struct PileStrip: View {
     private func half(_ card: Card?, title: String, detail: String, spot: TableSpot) -> some View {
         HStack(spacing: pt(10)) {
             Group {
-                if let card { CardView(card, width: pt(42), faceDown: card.isHidden) } else { CardSlotView(width: pt(42), caption: nil) }
+                if let card { CardView(card, width: pt(42), faceDown: card.isHidden) } else { CardSlotView(width: pt(42)) }
             }
             .spot(spot)
             VStack(alignment: .leading, spacing: 0) {

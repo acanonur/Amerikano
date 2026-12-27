@@ -63,10 +63,11 @@ struct HomeView: View {
             }
         }
         .fullScreenCover(item: $game) { g in GameView(session: g) { game = nil } }
-        .alert(L("home.rename"), isPresented: $renaming) {
-            TextField(L("login.namePlaceholder"), text: $newName)
-            Button(L("common.ok")) { auth.rename(newName) }
-            Button(L("common.cancel"), role: .cancel) {}
+        .question(L("home.rename"), isPresented: $renaming) {
+            NameField(name: $newName, asksAtOnce: true)
+                .onSubmit { auth.rename(newName); renaming = false }
+            Button(L("common.ok")) { auth.rename(newName); renaming = false }.buttonStyle(PrimaryButtonStyle())
+            Button(L("common.cancel")) { renaming = false }.buttonStyle(QuietButtonStyle())
         }
         .question(L("home.discardSaveTitle"), L("home.discardSaveBody"), isPresented: $confirmNewGame) {
             Button(L("home.newGame")) { confirmNewGame = false; sheet = .newGame }.buttonStyle(PrimaryButtonStyle(tint: Theme.danger))

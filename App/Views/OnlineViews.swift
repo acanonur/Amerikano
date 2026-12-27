@@ -99,7 +99,7 @@ struct OnlineMenuView: View {
             if mode == .create {
                 ShellSection(title: L("newgame.length")) { GameLengthRow(config: $config) }
                 RuleOptionsSection(config: $config)
-                Button { run { try await create() } } label: { Text(L("online.createRoom")) }
+                Button { run { try await create() } } label: { Text(L("online.openTable")) }
                     .buttonStyle(PrimaryButtonStyle())
             }
 

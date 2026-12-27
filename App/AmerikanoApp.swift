@@ -26,7 +26,6 @@ struct AmerikanoApp: App {
                 .environmentObject(auth)
                 .environmentObject(settings)
                 .environment(\.locale, settings.locale)
-                .preferredColorScheme(.light)
                 .tint(Theme.primary)
         }
     }
@@ -48,6 +47,7 @@ struct RootView: View {
     }
 
     @ViewBuilder private var normal: some View {
-        if auth.user == nil { LoginView() } else { HomeView() }
+        Group { if auth.user == nil { LoginView() } else { HomeView() } }
+            .preferredColorScheme(.light)
     }
 }

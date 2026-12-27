@@ -13,12 +13,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
@@ -29,6 +32,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import com.amerikano.core.Card
 import com.amerikano.core.GameState
 import com.amerikano.core.LobbyPolicy
@@ -57,11 +63,12 @@ import com.amerikano.kut.session.HostSession
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import com.amerikano.kut.ui.AppScale
+import com.amerikano.kut.ui.OverlayHost
 import com.amerikano.kut.ui.onCutText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 
 private fun says(text: String) = SemanticsMatcher("says '$text'") { node ->
     val words = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
@@ -121,13 +128,19 @@ class Scene(val name: String, val show: @Composable () -> Unit, val act: Compose
  * Goes to every scene and takes a picture of it. Whatever goes wrong on the way is noted with the name of the scene:
  * a text that is cut off, a button that is not there, and what `inspect` finds.
  */
-fun photograph(scenes: List<Scene>, complaints: MutableCollection<String>, inspect: ComposeUiTest.() -> List<String> = { emptyList() }, keep: (String, Bitmap) -> Unit) =
+fun photograph(scenes: List<Scene>, complaints: MutableCollection<String>, bars: Pair<Int, Int> = 24 to 24, inspect: ComposeUiTest.() -> List<String> = { emptyList() }, keep: (String, Bitmap) -> Unit) =
     runAndroidComposeUiTest<ComponentActivity> {
         var scene by mutableStateOf(scenes.first())
         var name = ""
         onCutText = { complaints += "$name: the text $it" }
         mainClock.autoAdvance = false
-        setContent { AppScale { key(scene) { scene.show() } } }
+        setContent {
+            val around = with(LocalDensity.current) {
+                WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, bars.first.dp.roundToPx(), 0, 0))
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bars.second.dp.roundToPx())).build()
+            }
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(around)) { AppScale { key(scene) { OverlayHost { scene.show() } } } }
+        }
         for (next in scenes) {
             name = next.name
             scene = next
@@ -202,7 +215,7 @@ class Scenes {
     val game = listOf(
         table("20-first-turn") { demo.firstTurn() },
         table("21-first-play") { demo.firstPlay() },
-        table("22-first-play-card", { press("10") }) { demo.firstPlay() },
+        table("22-first-play-card", { press(L10n.cardName(demo.firstPlay().players[0].hand.maxBy { it.rank })) }) { demo.firstPlay() },
         asking("23-question"),
         table("24-opening-ready") { demo.opening() },
         table("25-tray", { press(L("game.showOpening")) }) { demo.opening() },

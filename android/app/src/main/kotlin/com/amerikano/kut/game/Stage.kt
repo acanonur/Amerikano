@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,11 +34,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -59,11 +61,18 @@ import com.amerikano.kut.ui.MeldView
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 import com.amerikano.kut.ui.tappable
-import kotlinx.coroutines.delay
 import kotlin.math.ceil
+import kotlinx.coroutines.delay
 
 // The stage: the one place on the table with something to press. While somebody draws it shows the two piles; when she is
 // asked about a thrown card the question takes the deck's place and the card itself stays where it is.
+
+/** How many pages with the green table are open: the clock, the battery and the buttons of the phone are white above them (`MainActivity`). */
+var tablesInSight by mutableIntStateOf(0)
+    private set
+
+@Composable
+fun WhiteClock() = DisposableEffect(Unit) { tablesInSight += 1; onDispose { tablesInSight -= 1 } }
 
 /** Green cloth with a soft light above the table. */
 fun Modifier.felt(): Modifier = drawWithCache {
@@ -103,7 +112,7 @@ fun PileTile(
                     CardView(Card.hidden, width, Modifier.offset(5.dp, 4.dp))
                     CardView(Card.hidden, width, Modifier.offset(2.5.dp, 2.dp))
                 }
-                if (card != null) CardView(card, width, faceDown = faceDown) else CardSlot(width, null)
+                if (card != null) CardView(card, width, faceDown = faceDown) else CardSlot(width)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 FitText(title, Theme.bodyStrong, ink, least = 0.7f)
@@ -131,7 +140,7 @@ private fun SmallPile(card: Card?, title: String, detail: String, spot: Spot, mo
         modifier.fillMaxHeight().background(Theme.feltDeep, RoundedCornerShape(M.radiusChip)).clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.spot(spot)) { if (card != null) CardView(card, 42.dp, faceDown = card.isHidden) else CardSlot(42.dp, null) }
+        Box(Modifier.spot(spot)) { if (card != null) CardView(card, 42.dp, faceDown = card.isHidden) else CardSlot(42.dp) }
         Column(Modifier.weight(1f)) {
             FitText(title, Theme.label, Theme.onFelt, align = TextAlign.Start, least = 0.7f)
             FitText(detail, Theme.small, Theme.onFelt, align = TextAlign.Start, least = 0.7f)

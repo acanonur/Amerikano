@@ -171,7 +171,7 @@ private fun PlayerRow(p: PlayerState, mySeat: Int, numbers: List<String>, titles
         Avatar(p, 34.dp)
         Column(Modifier.weight(1f)) {
             FitText(name, Theme.bodyStrong, ink, align = TextAlign.Start, least = 0.75f)
-            if (note != null) FitText(note, Theme.small, if (leads) Theme.onAccent else if (warning) Theme.warning else Theme.inkSoft, align = TextAlign.Start, least = 0.75f)
+            if (note != null) FitText(note, Theme.small, if (leads) Theme.onAccent else if (warning) Theme.warning else Theme.inkSoft, align = TextAlign.Start, maxLines = 2, least = 0.75f)
         }
         numbers.forEachIndexed { i, n ->
             FitText(n, if (i == numbers.lastIndex) Theme.number.copy(fontWeight = FontWeight.ExtraBold) else Theme.number, ink, Modifier.width(68.dp), TextAlign.End, least = 0.7f)

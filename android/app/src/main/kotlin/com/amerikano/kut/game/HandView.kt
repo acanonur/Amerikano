@@ -77,7 +77,10 @@ private const val RAIL = 8f
 /** The line above the cards, for letters of normal size. */
 private const val HEADER = 28f
 
+private fun isOneShort(g: HandGroup) = !g.complete && g.missing == 1 && g.kind != null
+
 private fun captionOf(g: HandGroup, hand: List<Card>): String? {
+    if (isOneShort(g)) return L("group.missingOne")
     val kind = g.kind
     if (kind == null) {
         if (g.cardIDs.size == 1 && hand.firstOrNull { it.id == g.cardIDs[0] }?.isJoker == true) return L("group.joker")
@@ -90,10 +93,8 @@ private fun layoutOf(hand: List<Card>, state: HandState, room: Int, width: Float
     val groups = state.shownGroups(hand) ?: return HandLayout.plain(state.ordered(hand).map { it.id }, room, width - 2 * RAIL, cardW)
     // A card that is still to come goes to the loose cards at the end. Its place is kept free, so it moves no other card.
     val free = List(maxOf(0, room - hand.size)) { HandLayout.FREE }
-    val bunches = groups.map { g ->
-        HandLayout.Bunch(if (g.id == HandState.LATER) g.cardIDs + free else g.cardIDs, captionOf(g, hand), if (!g.complete && g.missing == 1 && g.kind != null) L("group.missingOne") else null)
-    }
-    return HandLayout.grouped(if (groups.lastOrNull()?.id == HandState.LATER) bunches else bunches + HandLayout.Bunch(free, null, null), width - 2 * RAIL, cardW)
+    val bunches = groups.map { g -> HandLayout.Bunch(if (g.id == HandState.LATER) g.cardIDs + free else g.cardIDs, captionOf(g, hand), isOneShort(g)) }
+    return HandLayout.grouped(if (groups.lastOrNull()?.id == HandState.LATER) bunches else bunches + HandLayout.Bunch(free, null), width - 2 * RAIL, cardW)
 }
 
 /** Height of the hand once it holds `room` cards, whether they are arranged in groups or not. `font`: the letter size of this phone. */
@@ -163,7 +164,7 @@ fun HandView(
                 }
             },
         ) {
-            for (g in shown.gaps) CardSlot(cardW, g.text, Modifier.offset(g.at.x.dp, g.at.y.dp))
+            for (at in shown.gaps) CardSlot(cardW, Modifier.offset(at.x.dp, at.y.dp)) { }
             cards.forEachIndexed { i, card ->
                 key(card.id) {
                     val at = shown.places[card.id] ?: Offset.Zero

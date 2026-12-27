@@ -19,6 +19,7 @@ struct LoginView: View {
                             .multilineTextAlignment(.center)
                     }
                     .padding(.top, Theme.M.l)
+                    .padding(.bottom, Theme.M.s)
                     .accessibilityElement(children: .combine)
 
                     VStack(spacing: Theme.M.m) {
@@ -35,16 +36,7 @@ struct LoginView: View {
                             .accessibilityHidden(true)
                         }
 
-                        TextField(L("login.namePlaceholder"), text: $guestName)
-                            .font(Theme.body)
-                            .foregroundStyle(Theme.ink)
-                            .textInputAutocapitalization(.words)
-                            .submitLabel(.done)
-                            .padding(.horizontal, Theme.M.l)
-                            .frame(minHeight: Theme.M.buttonSecondary)
-                            .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.surface))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
-                                .strokeBorder(Theme.ink, lineWidth: 2))
+                        NameField(name: $guestName)
 
                         Button { auth.continueAsGuest(name: guestName) } label: { Text(L("login.guest")) }
                             .buttonStyle(QuietButtonStyle())
@@ -65,6 +57,29 @@ struct LoginView: View {
             }
         }
         .signInErrors(auth)
+    }
+}
+
+/// Where she types her name: large letters, a clear frame.
+struct NameField: View {
+    @Binding var name: String
+    /// Ready to type as soon as it is shown.
+    var asksAtOnce = false
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        TextField(L("login.namePlaceholder"), text: $name)
+            .font(Theme.body)
+            .foregroundStyle(Theme.ink)
+            .textInputAutocapitalization(.words)
+            .submitLabel(.done)
+            .focused($typing)
+            .padding(.horizontal, Theme.M.l)
+            .frame(minHeight: Theme.M.buttonSecondary)
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
+                .strokeBorder(Theme.ink, lineWidth: 2))
+            .onAppear { if asksAtOnce { typing = true } }
     }
 }
 

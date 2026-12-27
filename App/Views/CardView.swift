@@ -188,9 +188,7 @@ private struct CrownShape: Shape {
 /// Kesikli çizgili boş yuva ("bir kart eksik").
 struct CardSlotView: View {
     let width: CGFloat
-    let caption: String?
-
-    init(width: CGFloat, caption: String?) { self.width = width; self.caption = caption }
+    var plus = true
 
     var body: some View {
         let h = CardView.height(forWidth: width)
@@ -198,16 +196,8 @@ struct CardSlotView: View {
             .strokeBorder(Theme.onFelt, style: StrokeStyle(lineWidth: 3, dash: [9, 6]))
             .frame(width: width, height: h)
             .overlay {
-                VStack(spacing: pt(4)) {
-                    Text("+").font(.system(size: width * 0.40, weight: .bold, design: .rounded))
-                    if let caption {
-                        Text(caption).font(Theme.label).multilineTextAlignment(.center)
-                            .minimumScaleFactor(0.85).padding(.horizontal, pt(4))
-                    }
-                }
-                .foregroundStyle(Theme.onFelt)
+                if plus { Text("+").font(.system(size: width * 0.40, weight: .bold, design: .rounded)).foregroundStyle(Theme.onFelt) }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(caption ?? "")
+            .accessibilityHidden(true)
     }
 }

@@ -28,7 +28,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-abstract class PicturesTest(private val device: String, private val qualifiers: String, private val fontScale: Float = 1f) {
+abstract class PicturesTest(private val device: String, private val qualifiers: String, private val fontScale: Float = 1f, private val bars: Pair<Int, Int> = 24 to 24) {
     @Test fun turkish() = draw(AppLanguage.tr)
     @Test fun english() = draw(AppLanguage.en)
 
@@ -43,7 +43,7 @@ abstract class PicturesTest(private val device: String, private val qualifiers: 
         val folder = File("build/pictures/$device-${language.name}").apply { mkdirs() }
         val complaints = LinkedHashSet<String>()
         val scenes = Scenes().run { shell + online + game }.filter { s -> only == null || only.any { s.name.startsWith(it) } }
-        photograph(scenes, complaints, { buttons() }) { name, picture ->
+        photograph(scenes, complaints, bars, { buttons() }) { name, picture ->
             File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         check(complaints.isEmpty()) { complaints.joinToString("\n", "$device ${language.name}:\n") }
@@ -66,8 +66,8 @@ abstract class PicturesTest(private val device: String, private val qualifiers: 
     }
 }
 
-/** A small, older phone. */
-class SmallPhoneTest : PicturesTest("small", "w360dp-h640dp-port-xhdpi")
+/** A small, older phone: three buttons at the bottom take away even more of its height. */
+class SmallPhoneTest : PicturesTest("small", "w360dp-h640dp-port-xhdpi", bars = 24 to 48)
 /** Today's usual phone. */
 class PhoneTest : PicturesTest("phone", "w411dp-h891dp-port-420dpi")
 /** The setting many older people use: large letters. */

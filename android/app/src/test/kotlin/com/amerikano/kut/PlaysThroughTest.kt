@@ -25,6 +25,7 @@ import com.amerikano.kut.settings.AppSettings
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import com.amerikano.kut.ui.AppScale
+import com.amerikano.kut.ui.OverlayHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -51,7 +52,7 @@ class PlaysThroughTest {
         mainClock.autoAdvance = false
         Clock.now = { 800_000_000 + mainClock.currentTime / 1000.0 }
         val session = HostSession(state, 0, scope = CoroutineScope(StandardTestDispatcher(mainClock.scheduler) + Job()))
-        setContent { AppScale { GameScreen(session, {}, {}) } }
+        setContent { AppScale { OverlayHost { GameScreen(session, {}, {}) } } }
         return session
     }
 
@@ -173,7 +174,7 @@ class PlaysThroughTest {
         assertFalse("now she has to draw", offers(L("common.next")))
         touch(L("game.drawDeck")); next()
         touch(L("hand.autoArrange")); next()
-        touch(L("game.showOpening")); pass(1_000)
+        touch(L("coach.openReady")); pass(1_000)                      // the banner is what this step is about
         touch(L("tray.put")); next()
         touch(L10n.cardName(lessonCard(13)), corner = true)
         touch(L("game.discardCard", ""))

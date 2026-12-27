@@ -110,7 +110,7 @@ fun OnlineScreen(onBack: () -> Unit, onLobby: (Lobby) -> Unit) {
             ShellSection(L("newgame.length")) { GameLength(config) { config = it } }
             RuleOptions(config) { config = it }
             // Four seats to begin with; in the lobby the host decides how many computers sit with them.
-            AppButton(L("online.createRoom"), ButtonKind.PRIMARY) { goTo { createRoom(it, config, LobbyPolicy.quickTableSize, isPublic = false, quick = false) } }
+            AppButton(L("online.openTable"), ButtonKind.PRIMARY) { goTo { createRoom(it, config, LobbyPolicy.quickTableSize, isPublic = false, quick = false) } }
         }
         Way(L("online.joinRoom"), ButtonKind.SECONDARY, null) { way = if (way == Way.JOIN) null else Way.JOIN }
         if (way == Way.JOIN) ShellSection(L("online.code")) {

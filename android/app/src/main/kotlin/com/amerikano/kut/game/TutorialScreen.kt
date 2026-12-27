@@ -161,6 +161,7 @@ fun TutorialScreen(onEnd: (TutorialEnd) -> Unit) {
     val places = remember { mutableStateMapOf<Aim, Rect>() }
     val skip = { AppSettings.hasSeenTutorial = true; onEnd(TutorialEnd.SKIPPED) }
     BackHandler { if (lesson.finished) onEnd(TutorialEnd.CLOSED) else skip() }
+    WhiteClock()
     Box(Modifier.fillMaxSize().felt().catchTouches()) {
         if (lesson.finished) Finished(onEnd) else {
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {

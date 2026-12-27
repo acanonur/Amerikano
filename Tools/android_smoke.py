@@ -16,9 +16,8 @@ import xml.etree.ElementTree as ET
 APP = "com.amerikano.kut"
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 TABLE = open(os.path.join(ROOT, "android/app/src/main/kotlin/com/amerikano/kut/text/L10nTable.kt"), encoding="utf8").read()
-ENGLISH = {}
-for key, value in re.findall(r'put\("([^"]+)", "(.*)"\)', TABLE):
-    ENGLISH[key] = value.replace("\\$", "$")               # the English texts come second
+ENGLISH = {key: value.replace("\\$", "$") for key, value in
+           re.findall(r'put\("([^"]+)", "(.*)"\)', TABLE[TABLE.index("val en:"):TABLE.index("val enOne:")])}
 
 
 def text(key):
@@ -55,7 +54,10 @@ def look():
 
 
 def find(words, items=None):
-    return next((i for i in (items or look()) if words in i.words), None)
+    """What begins with these words, or else what has them somewhere inside. A button comes first."""
+    items = items or look()
+    found = [i for i in items if i.words.startswith(words)] or [i for i in items if words in i.words]
+    return next((i for i in found if i.clickable), found[0] if found else None)
 
 
 def wait(words, seconds=30):
@@ -91,24 +93,30 @@ def cards(items=None):
     return [i for i in items if re.search(r"\b(spades|hearts|diamonds|clubs)\b", i.words, re.I) and i.clickable and hand and i.top > hand.top]
 
 
+def number_of_cards(items):
+    title = find(text("hand.title"), items)
+    return int(re.search(r"\d+", title.words).group()) if title else 0
+
+
 def play(turns):
     thrown, end = 0, time.time() + 300
+    held = 13                                                # she never opens here, so this many cards stay in her hand
     while thrown < turns and time.time() < end:
         items = look()
         no = find(text("claim.pass"), items)
-        throw = next((i for i in items if i.words.startswith(text("game.discardCard"))), None)
+        throw = next((i for i in items if i.clickable and re.match(text("game.discardCard") + r" \S", i.words)), None)
         if no:
             no.tap()
         elif throw:
             throw.tap()
             thrown += 1
             print("turn", thrown, "->", throw.words)
-        elif find(text("coach.yourTurnDraw").split(".")[0], items) and find(text("game.drawDeck"), items):
-            find(text("game.drawDeck"), items).tap()
-        else:
+        elif number_of_cards(items) > held:                  # she has drawn: a card is picked, then thrown
             hers = cards(items)
-            if hers and find(text("coach.discardPrompt").split(".")[0], items):
+            if hers:
                 hers[-1].tap()
+        elif find(text("coach.yourTurnDraw"), items) and find(text("game.drawDeck"), items):
+            find(text("game.drawDeck"), items).tap()
         time.sleep(0.7)
     if thrown < turns:
         shot("stuck")
@@ -124,7 +132,7 @@ def lesson():
     press("common.next")
     press("hand.autoArrange")
     press("common.next")
-    press("game.showOpening")
+    press("coach.openReady")
     press("tray.put")
     press("common.next")
     cards()[-1].tap()

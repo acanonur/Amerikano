@@ -16,6 +16,7 @@ struct GameView: View {
     var body: some View {
         GameScreen(session: current, onExit: onExit, onReplay: replayAction)
             .id(current.id)
+            .whiteClock()
     }
 
     /// Offline games can start again with the same players and rules.
@@ -207,7 +208,7 @@ private struct GameScreen: View {
         // The host left (or closed) the table while the game was running: nothing more will happen, say so and go home.
         .message(L("online.hostLeftTitle"), L("online.hostLeftBody"),
                  isPresented: Binding(get: { session.tableProblem == .hostLeft }, set: { if !$0 { session.close(); onExit() } }))
-        .sheet(item: $sheet) { sh in sheetContent(sh) }
+        .sheet(item: $sheet) { sh in sheetContent(sh).preferredColorScheme(.light) }
         // The tutorial runs on its own scripted state; the live session is never touched.
         .fullScreenCover(isPresented: $showTutorial) {
             TutorialView { _ in showTutorial = false }
@@ -705,7 +706,7 @@ private struct GameScreen: View {
     /// The deck on the left, the thrown cards on the right; always the same two places. When she is asked about the
     /// thrown card, the answers take the deck's place.
     private func pilesStage(_ s: GameState, canDraw: Bool, me: PlayerState, discardInFlight: Bool) -> some View {
-        // A card that is still flying to the pile is not on it yet.
+        // A card that is still flying to the pile is not on it yet. The words name it already: it is the one she would get.
         let top = discardInFlight ? s.discard.dropLast().last : s.discard.last
         let offer = session.claimOffer
         let quiet = !canDraw && offer == nil && session.canAskAboutThrownCard
@@ -720,17 +721,17 @@ private struct GameScreen: View {
                          detail: L("game.drawDeckCount", s.deck.count),
                          enabled: canDraw, spot: .deck) { drawAction(.drawDeck) }
             }
-            PileTile(card: top, title: pileTitle(s, top: top, canDraw: canDraw), detail: pileDetail(s),
-                     enabled: (canDraw && top != nil) || offer != nil, quietAction: quiet,
+            PileTile(card: top, title: pileTitle(s, canDraw: canDraw), detail: pileDetail(s),
+                     enabled: (canDraw && !s.discard.isEmpty) || offer != nil, quietAction: quiet,
                      ring: offer.flatMap { o in o.seconds.map { (o.started, $0) } }, spot: .discard) {
                 if canDraw { drawAction(.drawDiscard) } else if quiet { session.askAboutThrownCard() }
             }
         }
     }
 
-    private func pileTitle(_ s: GameState, top: Card?, canDraw: Bool) -> String {
-        guard let top else { return L("game.pileEmpty") }
-        return canDraw ? L("game.drawDiscard", top.label) : L("game.pile")
+    private func pileTitle(_ s: GameState, canDraw: Bool) -> String {
+        guard let next = s.discard.last else { return L("game.pileEmpty") }
+        return canDraw ? L("game.drawDiscard", next.label) : L("game.pile")
     }
 
     /// Who threw the card on top.

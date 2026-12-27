@@ -16,7 +16,7 @@ class HandLayoutTest {
     private fun bunches(vararg sizes: Int, missing: Int = -1, free: Int = 0): List<HandLayout.Bunch> {
         var id = 0
         return sizes.mapIndexed { i, n ->
-            HandLayout.Bunch(List(n) { id++ } + List(if (i == sizes.size - 1) free else 0) { HandLayout.FREE }, "group $i", if (i == missing) "one missing" else null)
+            HandLayout.Bunch(List(n) { id++ } + List(if (i == sizes.size - 1) free else 0) { HandLayout.FREE }, "group $i", i == missing)
         }
     }
 
@@ -46,6 +46,16 @@ class HandLayoutTest {
             val layout = HandLayout.grouped(hand, width, card)
             assertEquals(14, layout.places.size)
             assertTrue(layout.places.values.all { it.x >= 0 && it.x + card <= width + 0.5f && it.y + layout.cardH <= layout.height + 0.5f })
+        }
+    }
+
+    /** Every row takes room from the table: eight arranged cards and the one she will draw need two rows, not three. */
+    @Test fun `arranged cards take few rows`() {
+        for ((width, card) in listOf(327f to 78f, 345f to 78f, 364f to 82f, 392f to 96f, 672f to 96f)) {
+            val hand = HandLayout.grouped(bunches(3, 3, 2, 0, missing = 2, free = 1), width, card)
+            assertEquals("rows, $card wide, in $width", 2, Math.round((hand.height - hand.cardH - HandLayout.LIFT) / hand.rowStep) + 1)
+            assertTrue("$card wide, in $width: only ${hand.step} dp of a card to tap", hand.step >= 34f)
+            assertEquals("the place of the missing card", 1, hand.gaps.size)
         }
     }
 

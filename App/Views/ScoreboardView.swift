@@ -57,7 +57,7 @@ struct ScoreboardView: View {
             .padding(Theme.M.gutter)
         }
         .sheet(item: Binding(get: { detail.map { HandIndex(value: $0) } }, set: { detail = $0?.value })) { h in
-            HandDetailView(state: state, index: h.value, mySeat: mySeat)
+            HandDetailView(state: state, index: h.value, mySeat: mySeat).preferredColorScheme(.light)
         }
     }
 

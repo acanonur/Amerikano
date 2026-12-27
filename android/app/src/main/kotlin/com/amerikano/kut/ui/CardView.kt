@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -171,22 +172,19 @@ private fun Badge(text: String, width: Dp, modifier: Modifier) {
         modifier.clearAndSetSemantics { }.background(Theme.accent, shape).border(1.5.dp, Theme.cardEdge, shape).padding(horizontal = 8.dp, vertical = 1.dp), maxLines = 1)
 }
 
-/** An empty place with a dashed line ("one card is missing"). */
+/** An empty place with a dashed line: here a card can come, or one is missing. */
 @Composable
-fun CardSlot(width: Dp, caption: String?, modifier: Modifier = Modifier) {
+fun CardSlot(width: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit = { Glyph(Glyph.HAND, width * 0.34f, Theme.onFelt) }) {
     Box(
-        modifier.size(width, cardHeight(width)).semantics { if (caption != null) contentDescription = caption }.drawWithCache {
+        modifier.size(width, cardHeight(width)).drawWithCache {
             val stroke = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 6.dp.toPx())))
             val half = 1.5.dp.toPx()
             onDrawBehind {
                 drawRoundRect(Theme.onFelt, Offset(half, half), Size(size.width - 2 * half, size.height - 2 * half), CornerRadius(width.toPx() * 0.10f), stroke)
             }
         },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (caption != null) FitText(caption, Theme.label, Theme.onFelt, Modifier.clearAndSetSemantics { }.padding(4.dp), maxLines = 3, least = 0.7f)
-        else Glyph(Glyph.HAND, width * 0.34f, Theme.onFelt)
-    }
+        contentAlignment = Alignment.Center, content = content,
+    )
 }
 
 /** One line of small text, as high as the font needs it, at the letter size of this phone. */

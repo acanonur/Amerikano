@@ -94,6 +94,7 @@ struct TutorialView: View {
         .overlayPreferenceValue(TutorialTargetKey.self) { anchors in spotlight(anchors) }
         .animation(Theme.anim(0.25), value: step)
         .onAppear(perform: setup)
+        .whiteClock()
     }
 
     // MARK: Setup

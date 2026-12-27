@@ -143,7 +143,7 @@ struct OpeningTrayView: View {
         return VStack(alignment: .leading, spacing: pt(6)) {
             Text(L("tray.groupN", i + 1)).font(Theme.label).foregroundStyle(Theme.onFelt)
             if ids.isEmpty {
-                CardSlotView(width: cardW, caption: nil)
+                CardSlotView(width: cardW)
             } else {
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(ids.enumerated()), id: \.element) { k, id in
@@ -198,7 +198,7 @@ struct OpeningTrayView: View {
             if check.left.count == 1, let c = hand.first(where: { $0.id == check.left[0] }) {
                 CardView(c, width: cardW)
             } else {
-                CardSlotView(width: cardW, caption: nil)
+                CardSlotView(width: cardW)
             }
         }
         .padding(pad)
