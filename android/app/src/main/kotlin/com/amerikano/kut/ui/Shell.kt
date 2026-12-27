@@ -364,7 +364,10 @@ fun SheetPanel(
                     FitText(title, Theme.title, if (dark) Theme.onFelt else Theme.ink, Modifier.weight(1f).semantics { heading() }, TextAlign.Start, maxLines = 2)
                     AppButton(L("common.close"), ButtonKind.QUIET, Modifier.width(120.dp), onClick = onClose)
                 }
-                if (hurry != null) AppButton(hurry.text, ButtonKind.READY, Modifier.matchParentSize().semantics { liveRegion = LiveRegionMode.Assertive }, style = Theme.button, onClick = hurry.onBack)
+                // (With large letters it has room for one line only, and those may get smaller than on other buttons.)
+                if (hurry != null) AppButton(ButtonKind.READY, Modifier.matchParentSize().semantics { liveRegion = LiveRegionMode.Assertive }, side = M.s, onClick = hurry.onBack) {
+                    FitText(hurry.text, Theme.button, it, maxLines = 2, least = 0.6f)
+                }
             }
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(M.m), content = content)
             if (footer != null) footer()

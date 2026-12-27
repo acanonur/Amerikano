@@ -228,7 +228,9 @@ struct SheetPanel<Content: View, Footer: View>: View {
                 .notRead(when: hurry != nil)
                 .overlay {
                     if let hurry {
-                        Button(hurry.text, action: hurry.onBack).buttonStyle(ReadyButtonStyle(fills: true, low: true))
+                        // With large letters it has room for one line only, and those may get smaller than on other buttons.
+                        Button(action: hurry.onBack) { Text(hurry.text).minimumScaleFactor(0.6) }
+                            .buttonStyle(ReadyButtonStyle(fills: true, low: true, side: Theme.M.s))
                             .onAppear { UIAccessibility.post(notification: .announcement, argument: hurry.text) }
                     }
                 }

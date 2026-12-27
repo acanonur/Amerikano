@@ -227,9 +227,10 @@ struct ReadyButtonStyle: ButtonStyle {
     var fills = false
     /// In the place of a quiet button.
     var low = false
+    var side: CGFloat = Theme.M.l
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration, fill: Theme.accent, text: Theme.onAccent,
-                   font: low ? Theme.button : Theme.buttonLarge, height: low ? Theme.M.buttonQuiet : Theme.M.buttonPrimary, fills: fills)
+                   font: low ? Theme.button : Theme.buttonLarge, height: low ? Theme.M.buttonQuiet : Theme.M.buttonPrimary, fills: fills, side: side)
             .brightness(configuration.isPressed ? -0.1 : 0)
     }
 }
