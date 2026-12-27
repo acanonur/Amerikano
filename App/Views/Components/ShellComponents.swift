@@ -182,6 +182,19 @@ struct AppDialog<Buttons: View>: View {
     }
 }
 
+/// Something on the table behind a page cannot wait: what the button in the place of the title says, and what it does.
+struct Hurry {
+    let text: String
+    let onBack: () -> Void
+}
+private struct HurryKey: EnvironmentKey { static let defaultValue: Hurry? = nil }
+extension EnvironmentValues {
+    var hurry: Hurry? {
+        get { self[HurryKey.self] }
+        set { self[HurryKey.self] = newValue }
+    }
+}
+
 /// A page over the table, as in the Android app: title and "close" stay in place, the rest scrolls when there is a lot of it.
 /// Not a system sheet: over the table, which fills the screen, the script that plays the app could not read what was in one, and it
 /// reads what VoiceOver reads.
@@ -191,6 +204,7 @@ struct SheetPanel<Content: View, Footer: View>: View {
     let onClose: () -> Void
     @ViewBuilder let content: Content
     @ViewBuilder let footer: Footer
+    @Environment(\.hurry) private var hurry
 
     var body: some View {
         ZStack {
@@ -206,6 +220,15 @@ struct SheetPanel<Content: View, Footer: View>: View {
                         .accessibilityAddTraits(.isHeader)
                     Button(L("common.close"), action: onClose).buttonStyle(QuietButtonStyle())
                         .frame(width: Theme.buttonWidth(L("common.close"), least: pt(120)))
+                }
+                // The button takes the place of the title and "close", so nothing below it moves.
+                .opacity(hurry == nil ? 1 : 0)
+                .accessibilityHidden(hurry != nil)
+                .overlay {
+                    if let hurry {
+                        Button(hurry.text, action: hurry.onBack).buttonStyle(ReadyButtonStyle(fills: true, low: true))
+                            .onAppear { UIAccessibility.post(notification: .announcement, argument: hurry.text) }
+                    }
                 }
                 HuggingScroll {
                     VStack(alignment: .leading, spacing: Theme.M.m) { content }

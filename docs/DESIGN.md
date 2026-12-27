@@ -30,7 +30,7 @@ Background: `docs/UX_AUDIT.md`, `amerikano_kut_kurallar.md`.
 | Asked about a thrown card | Offline: only when the card helps her, or when she taps the pile; no clock. “Her seferinde sor” in Settings. Online: 8 s. |
 | Undo | Unlimited local arrangement undo; full turn undo offline |
 | Autosave | Every state change, offline games. “Devam Et” on Home. |
-| Timers | None offline. Online: 180 s a turn among friends, 90 s at a random table, 30 s after a missed turn; “Biraz daha zaman ver” +60 s, twice. Two missed turns: the computer plays the seat until she is back. |
+| Timers | None offline. Online: 180 s a turn among friends, 90 s at a random table, and twice 60 s more for whoever is doing something, without a question (§4.11). Only who does nothing is reminded. After a missed turn the next one has 30 s until the first move. Two missed turns: the computer plays the seat until she is back. |
 | Random tables | 4 seats, 4 hands; the table waits 20 s (10 s more when somebody joins), then computers sit down |
 | Strangers | Only names are visible, no chat. One button reports **and** blocks. Rude names are never shown (§4.11). |
 | Sizes | A button is never lower than **48 pt on the glass**, also when the table is drawn smaller (§4.4). Lines of text grow with the letters of the phone, up to ×1.35. |
@@ -657,6 +657,14 @@ Misafir         “Online oynamak için bir kez giriş yapmanız gerekir.” + t
   code. Its button appears when the code is complete, above the keyboard; the key of the keyboard does the same.
 * A table for friends that is closed takes its code with it. So the host who is still alone there is asked first (“Masa kapatılsın mı?
   Gönderdiğiniz kod artık çalışmaz.”), and the page cannot be pulled down by accident. Everybody else can come back with the same code.
+* **Nobody who is doing something is hurried** (`TurnWatch`). The others must not wait for ever for a phone that lies on a table, but a
+  slow player is not an absent one. So as long as she touches her cards, her phone asks the referee for more time by itself, twice 60 s,
+  and she sees nothing of it. Whoever looks at the tray or at a panel is given longer between two touches. Only somebody who does
+  nothing is reminded, with the signal of her turn and a number that is true: “30 saniye kaldı — Biraz daha zaman ver”. Any touch is
+  the answer. The tray and the panels cover the banner; there the same sentence takes the place of the top row, and nothing else moves.
+  A turn that ran out makes only the *beginning* of the next one short: with her first move it is a normal turn again. (Before, one slow
+  turn made all the following ones 30 s long, and the banner said so instead of what to do.) When the computer has thrown a card for her,
+  the banner says which one until her next turn.
 * When somebody leaves or stays away, a computer plays their seat; nobody waits. The others are told who has left, once, while it
   is not their own turn ("Ayşe ayrıldı. Yerine bilgisayar oynuyor."). When the referee leaves, the table closes and
   everybody is told.
@@ -864,7 +872,7 @@ no key is missing. New texts follow §1.2.
 | fading 2.5 s toast | persistent message in the coach banner |
 | “Nereye işlensin?” verb dialog | two pictures (§4.4) |
 | 1.8 s “Ortadan Al” that shifts the layout, later 8 s of waiting for every card | a question only when the card helps her, no clock offline (§4.4) |
-| 75 s auto-play of a human turn | no offline timer; online clock with more time on request (§0) |
+| 75 s auto-play of a human turn | no offline timer; online a clock that waits for whoever is busy (§4.11) |
 | `xmark.circle.fill` exit, `list.number` scoreboard | labelled `Çık` and `Puan Tablosu` buttons |
 | horizontal scrolling hand | 2–3 row grid, everything visible (§5.1) |
 | boxes with only a name and “13 kart” | plates that say what the player did last (§4.4) |

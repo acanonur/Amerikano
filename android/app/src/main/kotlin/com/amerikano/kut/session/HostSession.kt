@@ -11,6 +11,7 @@ import com.amerikano.core.LobbyPolicy
 import com.amerikano.core.Phase
 import com.amerikano.core.afterTimeout
 import com.amerikano.core.applying
+import com.amerikano.core.turnName
 import com.amerikano.core.withAway
 import com.amerikano.core.withBotAt
 import com.amerikano.kut.online.TableService
@@ -40,8 +41,10 @@ class HostSession(
     /** The person in turn wants to draw from the deck, but somebody else may still want the thrown card first. */
     private var heldDraw: Int? = null
     private val history = ArrayDeque<Snapshot>()
-    private var turnKey: String? = null
+    /** The turn that has got its time, how often it was made longer, and what was held back from somebody who had missed the one before. */
+    private var timedTurn: String? = null
     private var extensionsUsed = 0
+    private var heldBack = 0.0
     /** Who ran out of time how often in a row (online). Never sent to anybody. */
     private val away = AwayTracker()
     /** When this phone was last seen awake (see `noticeSleep`). */
@@ -117,8 +120,7 @@ class HostSession(
         if (history.size > HISTORY) history.removeFirst()
         if (seat == before.current) heldDraw = null
         // A person made a real move: they are here, so the computer gives the seat back.
-        if (person && isOnline) away.acted(seat)
-        state = if (person && isOnline) after.withAway(seat, false) else after
+        state = if (person && isOnline) after.withAway(seat, false).withThemHere(seat) else after
         changed()
     }
 
@@ -241,31 +243,42 @@ class HostSession(
 
     // MARK: Online turn clock
 
+    override val fullTurn get() = LobbyPolicy.turnLimit(quick)
+
     /** Sets (once per turn) the deadline everyone sees, and returns it. */
-    private fun ensureDeadline(seat: Int): Double {
+    private fun ensureDeadline(): Double {
         val s = state ?: return Double.MAX_VALUE
-        val key = "${s.handIndex}-$seat-${s.players[seat].turnsTaken - if (s.phase == Phase.play) 1 else 0}"
-        s.turnDeadline?.let { if (turnKey == key) return it }
-        turnKey = key
+        s.turnDeadline?.let { if (timedTurn == s.turnName) return it }
+        val limit = LobbyPolicy.turnLimit(quick, away.missedTurns(s.current))
+        timedTurn = s.turnName
         extensionsUsed = 0
-        val deadline = Clock.now() + LobbyPolicy.turnLimit(quick, away.missedTurns(seat))
+        heldBack = fullTurn - limit
+        val deadline = Clock.now() + limit
         state = s.copy(turnDeadline = deadline)
         publish()
         return deadline
     }
 
+    /** This person is at the table. After a missed turn the next one is short: they get the rest of a normal one now. */
+    private fun GameState.withThemHere(seat: Int): GameState {
+        away.acted(seat)
+        val deadline = turnDeadline
+        if (seat != current || deadline == null || timedTurn != turnName) return this
+        return copy(turnDeadline = deadline + heldBack).also { heldBack = 0.0 }
+    }
+
+    /** Whoever asks for more time is there (their phone asks by itself while they are busy, see `TurnWatch`). */
     private fun grantMoreTime(seat: Int) {
         val s = state ?: return
         val deadline = s.turnDeadline ?: return
-        if (!isOnline || s.current != seat || extensionsUsed >= MAX_EXTENSIONS || deadline - Clock.now() > WARNING_SECONDS + 1) return
+        if (!isOnline || s.current != seat || extensionsUsed >= LobbyPolicy.extensions) return
         extensionsUsed += 1
-        banner = null
-        state = s.copy(turnDeadline = deadline + EXTENSION_SECONDS)
+        state = s.copy(turnDeadline = deadline + LobbyPolicy.extraTime).withThemHere(seat)
         publish()
         drive()
     }
 
-    override fun requestMoreTime() = handle(Action.MoreTime, mySeat)
+    override fun askForTime() = handle(Action.MoreTime, mySeat)
 
     /**
      * This phone is the referee: while it sleeps (a call, the app in the background) nobody can play, so that time belongs to
@@ -327,7 +340,7 @@ class HostSession(
                 hurrying = false
                 if (isOnline) {
                     val ends = openWindow(id)
-                    if (!computer) ensureDeadline(seat)                      // the clock of the person in turn runs on
+                    if (!computer) ensureDeadline()                          // the clock of the person in turn runs on
                     publishAsking(step.seats)
                     if (mySeat in step.seats) offer(card, id, s.lastDiscardBy, LobbyPolicy.claimWindow) else claimOffer = null
                     delay(millis(ends - Clock.now() + 0.1))
@@ -346,7 +359,7 @@ class HostSession(
                 // Somebody said yes while the person in turn is still deciding: they get the card when the time is over.
                 if (isOnline && !computer && desk.somebodyWants && !windowIsOver(s)) {
                     val ends = openWindow(id)
-                    ensureDeadline(seat)
+                    ensureDeadline()
                     delay(millis(ends - Clock.now() + 0.1))
                     drive()
                     return false
@@ -377,7 +390,7 @@ class HostSession(
         }
         if (!isOnline) return
         while (true) {
-            val left = ensureDeadline(seat) - Clock.now()
+            val left = ensureDeadline() - Clock.now()
             if (left <= 0) break
             delay(millis(left) + 1)
             noticeSleep()                                                   // then there is some time left

@@ -89,7 +89,7 @@ def plate(name, items):
 
 def play(phones, enough, seconds=300):
     """They play in turn, doing what "Hint" says, until it is enough. What one throws has to arrive on the other's phone.
-    These phones are slow: when a turn with many cards to add takes longer than the 90 seconds there are, the computer finishes it."""
+    These phones are slow. Whoever is busy gets more time without asking, 90 + 2 × 60 seconds; only after that the computer finishes the turn."""
     end = time.time() + seconds
     threw, drawing = text("move.discard"), {p.name: time.time() for p in phones}
     while time.time() < end:
@@ -104,7 +104,7 @@ def play(phones, enough, seconds=300):
             one_tap(items, me.done)
             if me.done["turns"] == turns:
                 continue
-            card, late = spoken(me.done["thrown"]), time.time() - drawing[me.name] > 75
+            card, late = spoken(me.done["thrown"]), time.time() - drawing[me.name] > 190
 
             def arrived(_):
                 seen = look()

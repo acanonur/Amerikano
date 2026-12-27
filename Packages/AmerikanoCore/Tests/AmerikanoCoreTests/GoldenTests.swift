@@ -193,6 +193,22 @@ final class GoldenTests: XCTestCase {
         for name in ["Hatice Yılmaz", "Dr. Ayşe Yılmaz", "Fatma\u{00A0}Nur Kaya", "  Ali  ", "Ömer", "", "53 Ömer Kaya", "...", "J. R. Smith"] {
             lines.append("first \(name) > \(NameRules.firstName(name))")
         }
+        // The clock of a turn: 400 steps with touches, questions and turns at random moments. Written in thousandths of a second.
+        var watch = TurnWatch(), random = SeededRNG(seed: 7), now = 1000.0, deadline = 1090.0, turn = 0
+        func whole(_ x: Double) -> Int { Int((x * 1000).rounded()) }
+        for _ in 0..<400 {
+            now += Double(random.next() % 120) / 8
+            switch random.next() % 20 {
+            case 0: turn += 1; deadline = now + [30, 90, 180, 5000, -40][Int(random.next() % 5)]
+            case 1...5: watch.touched(at: now, reading: random.next() % 3 == 0)
+            default: break
+            }
+            switch watch.step(turn: "\(turn)", deadline: deadline, full: turn % 2 == 0 ? 90 : 180, drawing: random.next() % 2 == 0, now: now) {
+            case .wait(let s): lines.append("watch \(whole(now)) \(turn) wait \(whole(s))")
+            case .ask: if random.next() % 4 > 0 { deadline += 60 }; lines.append("watch \(whole(now)) \(turn) ask \(watch.canAsk)")
+            case .remind(let n, let s): lines.append("watch \(whole(now)) \(turn) remind \(n) \(whole(s))")
+            }
+        }
         try check(lines, "lobby.txt")
     }
 }

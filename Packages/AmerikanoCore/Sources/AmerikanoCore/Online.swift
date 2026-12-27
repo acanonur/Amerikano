@@ -94,8 +94,12 @@ public enum LobbyPolicy {
 
     /// Seconds a person may take for a turn: shorter at a table of strangers, where the others should not wait long.
     public static func turnLimit(quick: Bool) -> TimeInterval { quick ? 90 : 180 }
-    /// After a turn ran out of time the next one is short, because the person is probably gone.
+    /// After a turn ran out of time the next one is short, because the person is probably gone. With their first move they get the
+    /// rest of the normal time.
     public static let turnLimitAfterMiss: TimeInterval = 30
+    /// What "more time" adds, and how often in one turn.
+    public static let extraTime: TimeInterval = 60
+    public static let extensions = 2
 
     /// The time allowed for a turn of a person who has already missed `missedTurns` turns in a row.
     public static func turnLimit(quick: Bool, missedTurns: Int) -> TimeInterval {
@@ -127,7 +131,64 @@ public struct AwayTracker: Equatable, Sendable {
     public mutating func acted(_ seat: Int) { missed[seat] = nil }
 }
 
+/// The clock of her own turn, as her phone watches it. Nobody who is doing something is hurried: the phone then asks for more time
+/// by itself. Only somebody who does nothing is reminded, in steps of ten seconds. Must match `TurnWatch` in Kotlin.
+public struct TurnWatch: Equatable, Sendable {
+    public enum Step: Equatable, Sendable {
+        /// Nothing to do for so many seconds.
+        case wait(TimeInterval)
+        /// She is busy: ask the referee for more time, once.
+        case ask
+        /// She does nothing: say how many seconds are left. After `wait` seconds that is no longer true.
+        case remind(seconds: Int, wait: TimeInterval)
+    }
+
+    /// From here on she is reminded. A turn after a missed one has only 30 seconds: she first reads that it is her turn.
+    static let warning: TimeInterval = 30, warningToDraw: TimeInterval = 20
+
+    private var turn = ""
+    private var asked = 0
+    private var askedAt: TimeInterval?
+    private var busyUntil: TimeInterval?
+    /// How wrong this phone's clock is, when that can be seen.
+    private var wrong: TimeInterval = 0
+
+    public init() {}
+
+    /// She can still get more time in this turn.
+    public var canAsk: Bool { asked < LobbyPolicy.extensions }
+
+    /// She did something. Whoever looks at the tray or at a panel does not touch anything for a while (`reading`).
+    public mutating func touched(at now: TimeInterval, reading: Bool = false) {
+        busyUntil = max(busyUntil ?? 0, now + (reading ? 60 : 20))
+    }
+
+    /// What to do now. `turn` names the turn, `full` is the longest time a turn can begin with at this table.
+    public mutating func step(turn: String, deadline: TimeInterval, full: TimeInterval, drawing: Bool, now: TimeInterval) -> Step {
+        if turn != self.turn {
+            let left = deadline - now
+            // A turn that has just begun has some time left, and never more than `full`: or else this phone's clock is wrong.
+            self = TurnWatch()
+            self.turn = turn
+            wrong = left > 0 && left < full + 5 ? 0 : left - full
+        }
+        let left = deadline - now - wrong, limit = drawing ? Self.warningToDraw : Self.warning
+        if left > limit { return .wait(left - limit) }
+        if let askedAt, now < askedAt + 8 { return .wait(askedAt + 8 - now) }          // the answer is on its way
+        if canAsk, let busyUntil, now <= busyUntil {
+            asked += 1
+            askedAt = now
+            return .ask
+        }
+        let tens = max(1, (left / 10).rounded(.up))                   // when the time is over, the referee's answer is already on its way
+        return .remind(seconds: Int(tens) * 10, wait: left > 0 ? left - (tens - 1) * 10 : 10)
+    }
+}
+
 extension GameState {
+    /// Another turn, another name.
+    public var turnName: String { "\(handIndex)-\(current)-\(players[current].turnsTaken - (phase == .play ? 1 : 0))" }
+
     /// A person left the table: the computer takes the seat, with their name, and plays on. Their account is
     /// detached, so nothing they send afterwards is accepted for this seat.
     public mutating func replaceWithBot(seat: Int, level: BotLevel = .normal) {

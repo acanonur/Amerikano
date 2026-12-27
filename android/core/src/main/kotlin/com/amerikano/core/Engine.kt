@@ -222,6 +222,7 @@ private fun GameState.discardCard(seat: Int, cardID: Int) {
     }
     current = (current + 1) % players.size
     phase = Phase.draw
+    turnDeadline = null
 }
 
 private fun GameState.finishHand(winner: Int?, reason: String, goOut: Boolean = false) {

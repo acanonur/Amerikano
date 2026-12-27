@@ -44,14 +44,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -333,9 +336,14 @@ fun ModalPanel(title: String, onDismiss: () -> Unit, content: @Composable Column
     }
 }
 
+/** Something on the table behind a page cannot wait: what the button in the place of the title says, and what it does. */
+class Hurry(val text: String, val onBack: () -> Unit)
+
 /** A page over the table: title and "close" stay in place, the rest scrolls when there is a lot of it. */
 @Composable
-fun SheetPanel(title: String, onClose: () -> Unit, dark: Boolean = false, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Overlay {
+fun SheetPanel(
+    title: String, onClose: () -> Unit, dark: Boolean = false, hurry: Hurry? = null, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+) = Overlay {
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(scrim).catchTouches(onClose).safeDrawingPadding().padding(M.m), contentAlignment = Alignment.Center) {
         Column(
@@ -343,9 +351,16 @@ fun SheetPanel(title: String, onClose: () -> Unit, dark: Boolean = false, footer
                 .background(if (dark) Color(0xFF2A6145) else Theme.canvas, RoundedCornerShape(M.radiusTray)).padding(M.l),
             verticalArrangement = Arrangement.spacedBy(M.m),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
-                FitText(title, Theme.title, if (dark) Theme.onFelt else Theme.ink, Modifier.weight(1f).semantics { heading() }, TextAlign.Start, maxLines = 2)
-                AppButton(L("common.close"), ButtonKind.QUIET, Modifier.width(120.dp), onClick = onClose)
+            Box {
+                // The button takes the place of the title and "close", so nothing below it moves.
+                Row(
+                    if (hurry != null) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier,
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
+                ) {
+                    FitText(title, Theme.title, if (dark) Theme.onFelt else Theme.ink, Modifier.weight(1f).semantics { heading() }, TextAlign.Start, maxLines = 2)
+                    AppButton(L("common.close"), ButtonKind.QUIET, Modifier.width(120.dp), onClick = onClose)
+                }
+                if (hurry != null) AppButton(hurry.text, ButtonKind.READY, Modifier.matchParentSize().semantics { liveRegion = LiveRegionMode.Assertive }, style = Theme.button, onClick = hurry.onBack)
             }
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(M.m), content = content)
             if (footer != null) footer()

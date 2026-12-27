@@ -222,9 +222,11 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 struct ReadyButtonStyle: ButtonStyle {
     var fills = false
+    /// In the place of a quiet button.
+    var low = false
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration, fill: Theme.accent, text: Theme.onAccent,
-                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary, fills: fills)
+                   font: low ? Theme.button : Theme.buttonLarge, height: low ? Theme.M.buttonQuiet : Theme.M.buttonPrimary, fills: fills)
             .brightness(configuration.isPressed ? -0.1 : 0)
     }
 }

@@ -250,6 +250,7 @@ extension GameState {
         }
         current = (current + 1) % players.count
         phase = .draw
+        turnDeadline = nil
     }
 
     // MARK: El sonu

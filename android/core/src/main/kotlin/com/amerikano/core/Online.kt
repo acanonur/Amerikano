@@ -2,6 +2,7 @@ package com.amerikano.core
 
 import java.text.Normalizer
 import java.util.Locale
+import kotlin.math.ceil
 
 /** How a table is put together and when it starts. Times are in seconds. Must match `LobbyPolicy` in Swift. */
 object LobbyPolicy {
@@ -16,7 +17,11 @@ object LobbyPolicy {
     /** How long a person has to say whether they want the thrown card. Offline there is no clock. */
     const val claimWindow = 8.0
     const val quickHands = 4
+    /** After a turn ran out of time the next one is short: the person is probably gone. With their first move they get the rest of the normal time. */
     const val turnLimitAfterMiss = 30.0
+    /** What "more time" adds, and how often in one turn. */
+    const val extraTime = 60.0
+    const val extensions = 2
     val quickConfig = RuleConfig(handsToPlay = quickHands)
 
     fun startAfterJoin(now: Double, current: Double): Double = maxOf(current, now + quickWaitAfterJoin)
@@ -73,6 +78,63 @@ class AwayTracker {
     fun acted(seat: Int) { missed.remove(seat) }
     companion object { const val autopilotAfter = 2 }
 }
+
+/**
+ * The clock of her own turn, as her phone watches it. Nobody who is doing something is hurried: the phone then asks for more time
+ * by itself. Only somebody who does nothing is reminded, in steps of ten seconds. Must match `TurnWatch` in Swift.
+ */
+class TurnWatch {
+    sealed interface Step {
+        /** Nothing to do for so many seconds. */
+        data class Wait(val seconds: Double) : Step
+        /** She is busy: ask the referee for more time, once. */
+        data object Ask : Step
+        /** She does nothing: say how many seconds are left. After `wait` seconds that is no longer true. */
+        data class Remind(val seconds: Int, val wait: Double) : Step
+    }
+
+    private var turn = ""
+    private var asked = 0
+    private var askedAt: Double? = null
+    private var busyUntil: Double? = null
+    /** How wrong this phone's clock is, when that can be seen. */
+    private var wrong = 0.0
+
+    /** She can still get more time in this turn. */
+    val canAsk: Boolean get() = asked < LobbyPolicy.extensions
+
+    /** She did something. Whoever looks at the tray or at a panel does not touch anything for a while (`reading`). */
+    fun touched(now: Double, reading: Boolean = false) { busyUntil = maxOf(busyUntil ?: 0.0, now + if (reading) 60 else 20) }
+
+    /** What to do now. `turn` names the turn, `full` is the longest time a turn can begin with at this table. */
+    fun step(turn: String, deadline: Double, full: Double, drawing: Boolean, now: Double): Step {
+        if (turn != this.turn) {
+            val left = deadline - now
+            this.turn = turn
+            asked = 0
+            askedAt = null
+            busyUntil = null
+            // A turn that has just begun has some time left, and never more than `full`: or else this phone's clock is wrong.
+            wrong = if (left > 0 && left < full + 5) 0.0 else left - full
+        }
+        val left = deadline - now - wrong
+        val limit = if (drawing) WARNING_TO_DRAW else WARNING
+        if (left > limit) return Step.Wait(left - limit)
+        askedAt?.let { if (now < it + 8) return Step.Wait(it + 8 - now) }       // the answer is on its way
+        if (canAsk && busyUntil.let { it != null && now <= it }) { asked += 1; askedAt = now; return Step.Ask }
+        val tens = maxOf(1.0, ceil(left / 10))                                // when the time is over, the referee's answer is already on its way
+        return Step.Remind(tens.toInt() * 10, if (left > 0) left - (tens - 1) * 10 else 10.0)
+    }
+
+    private companion object {
+        /** From here on she is reminded. A turn after a missed one has only 30 seconds: she first reads that it is her turn. */
+        const val WARNING = 30.0
+        const val WARNING_TO_DRAW = 20.0
+    }
+}
+
+/** Another turn, another name. */
+val GameState.turnName: String get() = "$handIndex-$current-${players[current].turnsTaken - if (phase == Phase.play) 1 else 0}"
 
 /** A person left: the computer takes the seat with their name, and their account is no longer accepted for it. */
 fun GameState.withBotAt(seat: Int, level: BotLevel = BotLevel.normal): GameState {

@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * Replays the games recorded by the Swift engine (Packages/AmerikanoCore/Golden, written by GoldenTests.swift). A failure
@@ -137,6 +138,23 @@ class GoldenTest {
         for (name in listOf("Ayşe", "Göktuğ", "Nigâr", "Nazife", "Amina", "Musiker", "Pınar Işık", "Dick Got", "GÖT", "S1KTİR git", "Orospuçocuğu",
             "ｆｕｃｋ you", "a.q", "A Q", "Pic\u200D", "çok \$hit")) out.add("name $name ${NameRules.isPolite(name)}")
         for (name in listOf("Hatice Yılmaz", "Dr. Ayşe Yılmaz", "Fatma\u00A0Nur Kaya", "  Ali  ", "Ömer", "", "53 Ömer Kaya", "...", "J. R. Smith")) out.add("first $name > ${NameRules.firstName(name)}")
+        // The clock of a turn: 400 steps with touches, questions and turns at random moments. Written in thousandths of a second.
+        val watch = TurnWatch(); val random = SeededBits(7u)
+        var now = 1000.0; var deadline = 1090.0; var turn = 0
+        fun random(below: Int) = (random.next() % below.toULong()).toInt()
+        fun whole(x: Double) = (x * 1000).roundToInt()
+        repeat(400) {
+            now += random(120) / 8.0
+            when (random(20)) {
+                0 -> { turn += 1; deadline = now + listOf(30, 90, 180, 5000, -40)[random(5)] }
+                in 1..5 -> watch.touched(now, reading = random(3) == 0)
+            }
+            when (val step = watch.step("$turn", deadline, if (turn % 2 == 0) 90.0 else 180.0, drawing = random(2) == 0, now = now)) {
+                is TurnWatch.Step.Wait -> out.add("watch ${whole(now)} $turn wait ${whole(step.seconds)}")
+                TurnWatch.Step.Ask -> { if (random(4) > 0) deadline += 60; out.add("watch ${whole(now)} $turn ask ${watch.canAsk}") }
+                is TurnWatch.Step.Remind -> out.add("watch ${whole(now)} $turn remind ${step.seconds} ${whole(step.wait)}")
+            }
+        }
         assertEquals(lines("lobby.txt").joinToString("\n"), out.joinToString("\n"))
     }
 

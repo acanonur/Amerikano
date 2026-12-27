@@ -10,15 +10,18 @@ import com.amerikano.core.Card
 import com.amerikano.core.ClaimDesk
 import com.amerikano.core.GameState
 import com.amerikano.core.Hint
+import com.amerikano.core.LobbyPolicy
 import com.amerikano.core.Phase
+import com.amerikano.core.TurnWatch
+import com.amerikano.core.turnName
 import com.amerikano.kut.online.Blocked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** Seconds since 1 January 2001: how an iPhone writes a date, so the times in a shared game mean the same everywhere. */
 object Clock {
@@ -29,7 +32,10 @@ object Clock {
 enum class Tone { INFO, READY, WARNING }
 
 /** A sentence for the banner: a text key and its values. */
-data class CoachMessage(val key: String, val args: List<Any> = emptyList(), val tone: Tone = Tone.INFO)
+data class CoachMessage(val key: String, val args: List<Any> = emptyList(), val tone: Tone = Tone.INFO) {
+    /** The clock of her turn speaks. */
+    val isClock get() = key == GameSession.TIME_LEFT || key == GameSession.TIME_ENDS
+}
 
 /** "Do you want this card?": somebody threw a card that this player may take out of turn. */
 data class ClaimOffer(
@@ -113,7 +119,6 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
     open val canPlayExtraHand get() = false
     open fun playExtraHand() {}
 
-    open fun requestMoreTime() {}
     /** Online: the people at the table can be reported, which also blocks them. */
     open val canReport get() = false
     open fun report(seat: Int) {}
@@ -179,34 +184,59 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
 
     private fun isHers(s: GameState) = s.current == mySeat && (s.phase == Phase.draw || s.phase == Phase.play)
 
-    // MARK: "Your time is running out"
-
-    private var warning: Job? = null
-
     private fun stateChanged() {
-        warning?.cancel()
         val s = state
         if (claimPending != null && claimPending != s?.let { ClaimDesk.throwID(it) }) claimPending = null
+        watchTheClock()
+    }
+
+    // MARK: The clock of her turn (online)
+
+    private val watch = TurnWatch()
+    private var clock: Job? = null
+    /** The longest time a turn can begin with at this table. */
+    protected open val fullTurn: Double get() = LobbyPolicy.turnLimit(quick = false)
+    /** Asks the referee for more time. */
+    protected open fun askForTime() {}
+
+    /**
+     * She did something. Nobody who is busy is hurried: when the time gets short, this phone asks for more by itself, and at once when
+     * she is being reminded. `reading`: she looks at the tray or at a panel, where people think longer before the next tap.
+     */
+    fun touched(reading: Boolean = false) {
+        watch.touched(Clock.now(), reading)
+        if (reminded) watchTheClock()
+    }
+
+    private val reminded get() = banner.let { it != null && it.isClock }
+
+    private fun watchTheClock() {
+        clock?.cancel()
+        val s = state
         val deadline = s?.turnDeadline
-        if (!isOnline || s == null || deadline == null || s.current != mySeat || (s.phase != Phase.draw && s.phase != Phase.play)) {
-            if (banner?.key == TIME_LEFT) banner = null
-            return
+        if (!isOnline || s == null || deadline == null || !isHers(s)) return remind(null)
+        clock = scope.launch {
+            while (isActive) when (val step = watch.step(s.turnName, deadline, fullTurn, drawing = s.phase == Phase.draw, now = Clock.now())) {
+                is TurnWatch.Step.Wait -> { remind(null); delay(millis(step.seconds) + 1) }
+                TurnWatch.Step.Ask -> { remind(null); askForTime() }
+                is TurnWatch.Step.Remind -> { remind(CoachMessage(if (watch.canAsk) TIME_LEFT else TIME_ENDS, listOf(step.seconds), Tone.WARNING)); delay(millis(step.wait) + 1) }
+            }
         }
-        val early = deadline - Clock.now() - WARNING_SECONDS
-        if (early > 0 && banner?.key == TIME_LEFT) banner = null          // more time was asked for: the old warning is no longer true
-        warning = scope.launch {
-            delay(millis(early))
-            banner = CoachMessage(TIME_LEFT, listOf((deadline - Clock.now()).roundToInt().coerceAtLeast(0)), Tone.WARNING)
-        }
+    }
+
+    private fun remind(message: CoachMessage?) {
+        if (message == null) { if (reminded) banner = null; return }
+        if (!reminded) Feedback.yourTurn()
+        if (banner != message) banner = message
     }
 
     protected fun stop() = scope.cancel()
 
     companion object {
+        /** So many seconds are left, and she can have more. */
         const val TIME_LEFT = "online.timeLeft"
-        const val WARNING_SECONDS = 30.0
-        const val EXTENSION_SECONDS = 60.0
-        const val MAX_EXTENSIONS = 2
+        /** She has had more time twice: after so many seconds the computer plays for her. */
+        const val TIME_ENDS = "online.timeEnds"
         fun millis(seconds: Double): Long = (seconds * 1000).toLong().coerceAtLeast(0)
     }
 }

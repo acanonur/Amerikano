@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(774).apply {
+    val tr: Map<String, String> = HashMap<String, String>(778).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -184,7 +184,9 @@ internal object L10nTable {
         put("online.close", "Masayı kapat")
         put("online.host", "masa sahibi")
         put("online.moreTime", "Biraz daha zaman ver")
-        put("online.timeLeft", "%d saniye")
+        put("online.timeLeft", "%d saniye kaldı")
+        put("online.timeEnds", "%d saniye sonra bilgisayar sizin için oynar.")
+        put("online.timeUp", "Süreniz doldu. Bilgisayar sizin için %s attı.")
         put("online.hostSilent", "Masa sahibine ulaşılamıyor. Bekleyin ya da çıkın.")
         put("online.hostLeftTitle", "Masa kapandı")
         put("online.hostLeftBody", "Masa sahibi oyundan ayrıldı, oyun sona erdi.")
@@ -394,7 +396,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(774).apply {
+    val en: Map<String, String> = HashMap<String, String>(778).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -574,7 +576,9 @@ internal object L10nTable {
         put("online.close", "Close the table")
         put("online.host", "host")
         put("online.moreTime", "Give me more time")
-        put("online.timeLeft", "%d seconds")
+        put("online.timeLeft", "%d seconds left")
+        put("online.timeEnds", "In %d seconds the computer plays for you.")
+        put("online.timeUp", "Your time was up. The computer threw %s for you.")
         put("online.hostSilent", "Cannot reach the host of this table. Wait, or leave.")
         put("online.hostLeftTitle", "The table has closed")
         put("online.hostLeftBody", "The host left the game, so it has ended.")
@@ -784,11 +788,12 @@ internal object L10nTable {
         put("report.thanksBody", "We received your report and will look into it. You can unblock the player in Settings.")
     }
 
-    val enOne: Map<String, String> = HashMap<String, String>(18).apply {
+    val enOne: Map<String, String> = HashMap<String, String>(20).apply {
         put("common.points", "1 point")
         put("common.cards", "1 card")
         put("online.startsIn", "The game starts in 1 second")
-        put("online.timeLeft", "1 second")
+        put("online.timeLeft", "1 second left")
+        put("online.timeEnds", "In 1 second the computer plays for you.")
         put("game.drawDeckCount", "1 card left")
         put("game.claimLeft", "1 chance left")
         put("coach.missingToFinish", "1 card short of going out. Tap a card to throw it.")

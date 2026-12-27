@@ -48,13 +48,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import com.amerikano.core.Action
 import com.amerikano.core.Advisor
+import com.amerikano.core.AwayTracker
 import com.amerikano.core.Card
 import com.amerikano.core.GameState
 import com.amerikano.core.GroupKind
 import com.amerikano.core.LobbyPolicy
 import com.amerikano.core.Phase
 import com.amerikano.core.Tutorial
+import com.amerikano.core.afterTimeout
 import com.amerikano.kut.demo.DemoScenes
 import com.amerikano.kut.game.BANNER
 import com.amerikano.kut.game.Coach
@@ -81,8 +84,11 @@ import com.amerikano.kut.screens.OnlineScreen
 import com.amerikano.kut.screens.RulesScreen
 import com.amerikano.kut.screens.SettingsScreen
 import com.amerikano.kut.session.Clock
+import com.amerikano.kut.session.CoachMessage
+import com.amerikano.kut.session.GameSession
 import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.session.HostSession
+import com.amerikano.kut.session.Tone
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import com.amerikano.kut.text.L10nTable
@@ -227,6 +233,25 @@ class Scenes {
     private fun flight(name: String, vararg before: String, last: String, state: () -> GameState) =
         table(name, { before.forEach(::press); onAllNodes(hasClickAction() and says(last))[0].performSemanticsAction(SemanticsActions.OnClick) }, FlightBoard.duration / 2L, state)
 
+    /** A seat at an online table in which nothing happens by itself. */
+    private inner class OnlineTable(s: GameState) : GameSession(frozen) {
+        override val isOnline get() = true
+        override val roomCode get() = "K7M2P"
+        init { state = s }
+        fun timeRunsOut(key: String) { banner = CoachMessage(key, listOf(30), Tone.WARNING) }
+        fun timeIsUp() { state = state!!.afterTimeout(0, AwayTracker()) }
+        override fun submit(action: Action) {}
+        override fun undo() {}
+        override fun close() {}
+        override fun answerClaim(take: Boolean) {}
+    }
+
+    /** Her time runs out, or has run out, after these taps. */
+    private fun clock(name: String, vararg taps: String, state: () -> GameState, then: OnlineTable.() -> Unit): Scene {
+        val session by lazy { OnlineTable(state()) }
+        return Scene(name, { GameScreen(session, {}, {}) }) { taps.forEach(::press); runOnIdle { session.then() }; pass(1_500) }
+    }
+
     /** Here the game is alive: it asks her about the thrown card and waits for the answer. */
     private fun asking(name: String) = Scene(name, {
         val scope = rememberCoroutineScope()
@@ -243,15 +268,16 @@ class Scenes {
     }
 
     /** Everything the coach can say, each time with long words in it. */
-    private fun sentences(): List<String> = L10nTable.tr.keys.filter { it.startsWith("coach.") || it == "online.hostSilent" || it == "online.awayBack" }.sorted().map { key ->
+    private fun sentences(): List<String> = L10nTable.tr.keys.filter { it.startsWith("coach.") || it in listOf("online.hostSilent", "online.awayBack", "online.timeEnds", "online.timeUp") }.sorted().map { key ->
         when (key) {
             "coach.claimAsk" -> L(key, "Abdurrahman", "10♠")
             "coach.otherTurn", "coach.turnDone" -> L(key, "Abdurrahman")
             "coach.openMissingOne" -> L(key, L10n.groupName(GroupKind.run, 7))
             "coach.missingToOpen", "coach.missingToFinish" -> L(key, 12)
+            "online.timeEnds" -> L(key, 30)
             else -> if ("%" in L10n.string(key)) L(key, "10♠") else L(key)
         }
-    }
+    } + (L("online.timeLeft", 30) + " — " + L("online.moreTime"))
 
     /** All these sentences in banners of the size they have at the table: a sentence that cannot be read in full is a complaint. */
     private fun coach(name: String) = Scene(name, {
@@ -347,6 +373,12 @@ class Scenes {
         table("32-five-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { five.thirdHand(1uL) },
         table("32-three") { DemoScenes(her, listOf("Ayşe", "Mehmet")).table(1uL) },
         table("33-help", { press(L("game.help")) }) { demo.table() },
+        // Online: her time runs out while the banner is covered by the tray or a panel, and the computer has thrown a card for her.
+        clock("33-time-left", state = { demo.firstPlay() }) { timeRunsOut(GameSession.TIME_LEFT) },
+        clock("33-time-tray", L("game.showOpening"), state = { demo.opening() }) { timeRunsOut(GameSession.TIME_LEFT) },
+        clock("33-time-tray-ends", L("game.showOpening"), state = { demo.opening() }) { timeRunsOut(GameSession.TIME_ENDS) },
+        clock("33-time-panel", L("game.help"), state = { demo.table() }) { timeRunsOut(GameSession.TIME_LEFT) },
+        clock("33-time-up", state = { demo.table() }) { timeIsUp() },
         table("34-goal", { press(L("game.help")); press(L("game.helpThisHand")) }) { demo.opening() },
         table("35-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { demo.thirdHand() },
         table("36-score-detail", { press(L("game.scoreboard")); press(L("score.hand", 2)) }) { demo.finishedHand() },

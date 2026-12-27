@@ -76,7 +76,7 @@ sealed interface Sheet {
  * cards are still travelling. The rules live in the session; here is what her taps mean.
  */
 class TableState(val session: GameSession, private val scope: CoroutineScope, /** The phone asks for less movement. */ private val still: Boolean = false) {
-    val hand = HandState(scope, session::updateHandOrder)
+    val hand = HandState(scope) { session.updateHandOrder(it); touched() }
     val board = FlightBoard()
 
     var selected by mutableStateOf<Int?>(null)
@@ -88,13 +88,18 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
     /** Cards with a gold frame: the answer to "Hint". */
     var hinted by mutableStateOf<Set<Int>>(emptySet())
         private set
-    var sheet by mutableStateOf<Sheet?>(null)
+    private var over by mutableStateOf<Sheet?>(null)
+    var sheet: Sheet?
+        get() = over
+        set(value) { over = value; touched() }
     /** The panel at the end of a hand waits until the last card has been seen on the pile. */
     var showResult by mutableStateOf(false)
         private set
     private var said by mutableStateOf<CoachMessage?>(null)
     private var dismissed by mutableStateOf<CoachMessage?>(null)
     private var turnDone by mutableStateOf(false)
+    /** The card she threw in her last turn. */
+    private var thrown by mutableStateOf<Int?>(null)
     private val trayHistory = ArrayList<Tray>()
     private var last: GameState? = null
 
@@ -139,6 +144,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
             hand.sync(me.hand)
             board.begin(s.handIndex, newest?.seq ?: 0)
             showResult = over
+            thrown = lastThrown(s)?.id
             return
         }
         if (s.handIndex != old.handIndex) {
@@ -154,9 +160,10 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
             if (newest?.seq != old.moves?.lastOrNull()?.seq) moved(s, newest)
         }
         // Her turn is over (she played, or online the clock did it for her): nothing stays selected or on the tray.
-        if (s.current != old.current && s.current != seat) { selected = null; clearTray() }
+        if (s.current != old.current && s.current != seat) { selected = null; clearTray(); if (sheet is Sheet.LayOff) this.over = null }
         if (isMyTurn(s) && !(isMyTurn(old) && s.handIndex == old.handIndex)) {
             turnDone = false
+            thrown = null
             if (s.phase == Phase.draw) after(cardTime) { Feedback.yourTurn() }
         }
         if (over && s.phase != old.phase) {
@@ -189,7 +196,13 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
     private fun forget() { selected = null; clearTray(); said = null; hinted = emptySet() }
 
     /** Any action of hers takes away the last hint and the message of the session. */
-    private fun clearMessages() { said = null; hinted = emptySet(); dismissed = session.banner }
+    private fun clearMessages() { said = null; hinted = emptySet(); dismissed = session.banner; touched() }
+
+    /** Online nobody who is doing something is hurried (see `TurnWatch`). */
+    private fun touched() = session.touched(reading = tray != null || sheet != null)
+
+    /** The card that was thrown from her seat last, as long as she has done nothing else since. */
+    private fun lastThrown(s: GameState): Card? = s.lastMove(seat)?.takeIf { it.kind == Move.Kind.discard }?.card
 
     // MARK: What the banner says
 
@@ -216,14 +229,13 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
             return say(CoachMessage("coach.claimAsk", listOf(s.players.getOrNull(it.from)?.name ?: "", it.card.label), Tone.READY), L("game.claimLeft", left))
         }
         said?.let { return say(it) }
-        session.banner?.takeIf { it !== dismissed }?.let { b ->
-            val text = say(b)
-            return if (b.key == GameSession.TIME_LEFT) Coach(text.text + " — " + L("online.moreTime"), Tone.WARNING) { session.requestMoreTime() } else text
-        }
+        session.banner?.takeIf { it !== dismissed }?.let { return clock() ?: say(it) }
         if (!isMyTurn(s)) {
             if (s.phase != Phase.draw && s.phase != Phase.play) return say("coach.arrange")
             if (session.claimPending != null) return say("coach.claimPending")
             session.whoLeft?.let { return say("online.someoneLeft", it) }
+            // Online her time was up and the computer has thrown a card for her. She may not have seen it.
+            lastThrown(s)?.let { if (session.isOnline && it.id != thrown) return say("online.timeUp", it.label, tone = Tone.WARNING) }
             val hurry = session.canHurry
             return say(CoachMessage(if (turnDone) "coach.turnDone" else "coach.otherTurn", listOf(s.players[s.current].name)),
                 if (hurry) L("coach.hurry") else null, if (hurry) session::hurry else null)
@@ -252,6 +264,16 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
             else -> say("coach.discardPrompt")
         }
     }
+
+    /** The clock of her turn, when she has done nothing for a while (online). Whatever she touches then gives her more time. */
+    fun clock(): Coach? {
+        val message = session.banner?.takeIf { it.isClock } ?: return null
+        val text = L(message.key, *message.args.toTypedArray())
+        return if (message.key == GameSession.TIME_LEFT) Coach(text + " — " + L("online.moreTime"), Tone.WARNING, action = ::clearMessages) else Coach(text, Tone.WARNING)
+    }
+
+    /** The same on a page that covers the banner: back to the table. */
+    fun hurry(): String? = session.banner?.takeIf { it.isClock }?.let { L(GameSession.TIME_LEFT, *it.args.toTypedArray()) + " — " + L("home.backToTable") }
 
     /** She only has to throw this card to win the hand. Also when it is a joker: then the points of the others even count twice. */
     private fun lastCard(s: GameState): Int? = s.players[seat].hand.singleOrNull()?.id.takeIf { s.current == seat && s.phase == Phase.play }
@@ -289,6 +311,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         clearMessages()
         selected = null
         turnDone = true
+        thrown = card.id
         session.submit(Action.Discard(card.id))
         Feedback.move()
     }
@@ -324,6 +347,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         said = null
         hinted = emptySet()
         Feedback.tap()
+        touched()
         if (tray != null && trayHistory.isNotEmpty()) { tray = trayHistory.removeAt(trayHistory.size - 1); trayNotice = null; return }
         selected = null
         if (hand.undo(s.players[seat].hand)) return
@@ -378,6 +402,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         if (old.plates != new.plates) trayHistory.add(old)
         trayNotice = null
         tray = new
+        touched()
     }
 
     /** `groups`: worked out by the coach; null = an empty tray for her own ideas. */
@@ -387,10 +412,11 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         clearTray()
         selected = null
         tray = if (groups != null) Tray.of(groups) else trayRules(s).emptyTray
+        touched()
     }
 
     fun closeTray() { clearMessages(); clearTray() }
-    fun trayIsNotReady(reason: String) { trayNotice = reason; Feedback.tap() }
+    fun trayIsNotReady(reason: String) { trayNotice = reason; touched(); Feedback.tap() }
 
     /** "Help me": the coach fills the tray, or says what is missing. */
     fun fillTray() {
@@ -409,6 +435,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         clearMessages()
         clearTray()
         selected = null
+        if (discard != null) thrown = discard
         Feedback.move()
         if (s.players[seat].opened) for (g in groups) session.submit(Action.NewGroup(g)) else session.submit(Action.Open(groups, discard))
     }

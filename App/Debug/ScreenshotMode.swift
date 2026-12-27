@@ -47,6 +47,8 @@ enum ScreenshotMode {
         // The same for a table of five, one of them with a long name, and the table for three.
         case table5 = "table-5", result5 = "result-5", scores5 = "scores-5", hand5 = "hand-5", over5 = "over-5"
         case table3 = "table-3"
+        // Online: her time runs out while the banner is covered by the tray or by a panel, and the computer has thrown a card for her.
+        case timeTray = "time-tray", timePanel = "time-panel", timeUp = "time-up"
         case delete
         case deleteVerify = "delete-verify"
         // The online lobbies, with made-up people (nothing talks to Firebase). The random table is also a store picture.
@@ -157,6 +159,8 @@ enum ScreenshotMode {
         case .scores5: return game(five.thirdHand(seed: 1))
         case .over5: return game(five.finishedGame(seed: 4))
         case .table3: return game(DemoScenes(playerName: playerName, botNames: ["Ayşe", "Mehmet"]).table(seed: 1))
+        case .timeTray: return online(scenes.opening())
+        case .timePanel, .timeUp: return online(scenes.table())
         }
     }
 
@@ -175,6 +179,30 @@ enum ScreenshotMode {
 
     @MainActor private static func game(_ state: GameState?) -> AnyView {
         AnyView(GameView(session: HostSession(state: state ?? scenes.firstTurn(), mySeat: 0), onExit: {}))
+    }
+
+    /// A seat at an online table in which nothing happens by itself.
+    @MainActor private final class OnlineTable: GameSession {
+        override var isOnline: Bool { true }
+        override var roomCode: String? { "K7M2P" }
+    }
+
+    @MainActor private static func online(_ state: GameState?) -> AnyView {
+        let session = OnlineTable()
+        session.state = state ?? scenes.firstTurn()
+        return AnyView(GameView(session: session, onExit: {}))
+    }
+
+    /// What happens to her time as soon as the table can be seen.
+    @MainActor static func letTimePass(_ session: GameSession) {
+        switch screen {
+        case .timeTray: session.banner = BannerMessage(key: BannerMessage.timeEnds, args: ["30"], tone: .warning)
+        case .timePanel: session.banner = BannerMessage(key: BannerMessage.timeLeft, args: ["30"], tone: .warning)
+        case .timeUp:
+            var tracker = AwayTracker()
+            session.state?.playTimeout(seat: 0, tracker: &tracker)
+        default: break
+        }
     }
 
     /// How long a card is on its way in a picture of it; nothing else happens in the meantime (`GameSpeed.pause`).
@@ -219,7 +247,7 @@ enum ScreenshotMode {
     }
 
     /// The tray screens open the tray by themselves.
-    static var opensTray: Bool { screen == .opening || screen == .newGroup || fillsTray }
+    static var opensTray: Bool { screen == .opening || screen == .newGroup || screen == .timeTray || fillsTray }
     /// … and in this one three of her cards are on it: a finished group and the start of the next one.
     static var fillsTray: Bool { screen == .arrange }
 

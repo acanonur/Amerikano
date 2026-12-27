@@ -23,6 +23,8 @@ class ClientSession(
     private var lastBeatArrived = Clock.now()
     /** Until when she has only just sat down. */
     private var arrival = Clock.now() + 15
+    /** A random table: shorter turns. */
+    private var quick = false
     private var answeredThrow: Int? = null
     private var offerTimer: Job? = null
 
@@ -87,6 +89,7 @@ class ClientSession(
         // The room is gone, or the host left while the game was still going: nothing more will happen.
         // ("finished" is the normal end of a game; the host's last move may arrive after the room changed.)
         if (room == null || room.status == "abandoned") { tableProblem = TableProblem.HOST_LEFT; service.memory.forget(); return }
+        quick = room.quick
         if (room.hostSeenAt != lastBeat) {
             lastBeat = room.hostSeenAt
             lastBeatArrived = Clock.now()
@@ -95,7 +98,8 @@ class ClientSession(
     }
 
     override fun submit(action: Action) = service.send(code, uid, action)
-    override fun requestMoreTime() = service.send(code, uid, Action.MoreTime)
+    override val fullTurn get() = LobbyPolicy.turnLimit(quick)
+    override fun askForTime() = service.send(code, uid, Action.MoreTime)
     override fun undo() { banner = CoachMessage("coach.noUndoOnline") }
 
     override fun report(seat: Int) {

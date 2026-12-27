@@ -105,6 +105,8 @@ private struct GameScreen: View {
     @State private var showTutorial = false
     @State private var showRules = false
     @State private var turnDone = false
+    /// The card she threw in her last turn.
+    @State private var thrown: Int?
 
     /// The table is measured again when the letters change their size (`Theme.letters`).
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -137,7 +139,7 @@ private struct GameScreen: View {
                     if over {
                         ResultView(state: s, mySeat: mySeat, isHost: session.isHost,
                                    onNext: { session.submit(.nextHand) },
-                                   onScoreboard: { sheet = .scores },
+                                   onScoreboard: { show(.scores) },
                                    onHome: { session.close(); onExit() },
                                    onReplay: onReplay,
                                    onExtraHand: session.canPlayExtraHand ? { session.playExtraHand() } : nil)
@@ -161,10 +163,10 @@ private struct GameScreen: View {
             }
         }
         .covered(sheet != nil) {
-            if let sheet, let s = session.state, s.players.indices.contains(mySeat) { panel(sheet, s) }
+            if let sheet, let s = session.state, s.players.indices.contains(mySeat) { panel(sheet, s).environment(\.hurry, hurry) }
         }
         .onNewValue(of: session.claimOffer?.id) { id in if id != nil { Feedback.offer() } }
-        .onNewValue(of: arrange.order) { session.updateHandOrder($0) }
+        .onNewValue(of: arrange.order) { session.updateHandOrder($0); touched() }
         // A message she has tapped away may come again later ("30 seconds left" in her next turn).
         .onNewValue(of: session.banner) { if $0 == nil { dismissedBanner = nil } }
         .onAppear {
@@ -175,6 +177,7 @@ private struct GameScreen: View {
                 arrange.sync(hand: s.players[mySeat].hand)
                 board.begin(hand: s.handIndex, seq: s.moves?.last?.seq ?? 0)
                 showResult = s.phase == .handOver || s.phase == .gameOver
+                thrown = lastThrown(s)?.id
                 #if DEBUG
                 if ScreenshotMode.fillsTray {
                     openTray(prefill: nil)
@@ -184,7 +187,7 @@ private struct GameScreen: View {
                 } else if ScreenshotMode.screen == .leave {
                     confirmExit = true
                 } else if let panel = photographed(s) {
-                    sheet = panel
+                    show(panel)
                 } else if ScreenshotMode.screen == .hint {
                     after(1) { showHint() }
                 } else if ScreenshotMode.screen == .marked, let card = ScreenshotMode.fitting(in: s) {
@@ -192,6 +195,7 @@ private struct GameScreen: View {
                 } else if let move = ScreenshotMode.flight(me: s.players[mySeat], opening: insight.opening) {
                     after(1.5) { session.submit(move) }
                 }
+                after(1) { ScreenshotMode.letTimePass(session) }
                 #endif
             }
         }
@@ -292,14 +296,21 @@ private struct GameScreen: View {
         let toTable = FlightBoard.hiddenOnTable(moving, state: s)
 
         VStack(spacing: Theme.M.s) {
-            topBar(s, button: button)
+            // The tray covers the banner. When her time runs out, the clock speaks in the place of the top bar.
+            if trayOpen, let clock {
+                CoachBanner(text: clock.text, myTurn: true, tone: clock.tone, step: nil, actionable: clock.action != nil, onTap: clock.action)
+                    .frame(height: button + goalHeight + codeHeight)
+                    .onAppear { UIAccessibility.post(notification: .announcement, argument: clock.text) }
+            } else {
+                topBar(s, button: button)
+            }
             if trayOpen {
                 OpeningTrayView(hand: me.hand, rules: TrayRules(state: s, opened: me.opened), tray: trayBinding,
                                 width: handWidth, cardW: settings.cardScale.trayWidth,
                                 notice: trayNotice,
                                 onHelp: { helpFillTray(me) },
                                 onOpen: { groups, discard in commitTray(groups, discard, me: me) },
-                                onNotReady: { reason in trayNotice = reason; Feedback.tap() },
+                                onNotReady: { reason in trayNotice = reason; touched(); Feedback.tap() },
                                 onClose: closeTray)
                     .frame(maxHeight: .infinity)
             } else {
@@ -314,7 +325,7 @@ private struct GameScreen: View {
                     .frame(height: stageH)
             }
             HandToolbar(hasSelection: selectedID != nil && !trayOpen, wide: wide, twoRows: narrow, button: button,
-                        onSort: { showSort = true },
+                        onSort: { showSort = true; touched() },
                         onAuto: { autoArrange(s, me: me) },
                         onLeft: { nudge(-1, me: me) },
                         onRight: { nudge(1, me: me) },
@@ -346,11 +357,14 @@ private struct GameScreen: View {
         .onNewValue(of: myTurn) { now in
             guard now else { return }
             turnDone = false
+            thrown = nil
             if s.phase == .draw { after(cardTime) { Feedback.yourTurn() } }
         }
         // Her turn is over (she played, or the clock did it for her online): nothing stays selected or on the tray.
         .onNewValue(of: s.current) { now in
-            if now != mySeat { selectedID = nil; tray = nil; trayHistory = [] }
+            guard now != mySeat else { return }
+            selectedID = nil; tray = nil; trayHistory = []
+            if case .layOff? = sheet { sheet = nil }
         }
         .onNewValue(of: s.moves?.last?.seq ?? 0) { _ in movesChanged(s) }
         .onNewValue(of: s.phase) { phase in
@@ -428,7 +442,7 @@ private struct GameScreen: View {
         let exit = L("game.exit"), help = "?\u{00A0}" + L("game.help")          // the question mark stays with its word
         return VStack(spacing: 0) {
             HStack(spacing: Theme.M.s) {
-                Button(exit) { confirmExit = true }
+                Button(exit) { confirmExit = true; touched() }
                     .buttonStyle(QuietButtonStyle())
                     .frame(width: Theme.buttonWidth(exit, least: pt(96)))
                 Spacer(minLength: 0)
@@ -436,7 +450,7 @@ private struct GameScreen: View {
                     .font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
-                Button(help) { sheet = .help }
+                Button(help) { show(.help) }
                     .buttonStyle(QuietButtonStyle())
                     .frame(width: Theme.buttonWidth(help, least: pt(132)))
             }
@@ -515,7 +529,7 @@ private struct GameScreen: View {
         let cards = SmallLayout.arrange(melds, width: width - 42, height: height - 2 * air)
         let marksTable = cards == nil && !targetIDs.isEmpty
         return ZStack(alignment: .leading) {
-            Button { sheet = .table } label: {
+            Button { show(.table) } label: {
                 Image(systemName: "chevron.right").font(.system(size: pt(20), weight: .bold)).foregroundStyle(Theme.onFelt)
                     .padding(.trailing, pt(8))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
@@ -612,11 +626,7 @@ private struct GameScreen: View {
         if let local { return CoachState(local, action: nil) }
         // 3. the session's persistent banner (joker taken, turn clock, undo result)
         if let b = session.banner, b != dismissedBanner {
-            if b.key == "online.timeLeft" {
-                let left = CoachMessage(key: b.key, args: b.args, tone: .warning).text
-                return CoachState(text: left + " — " + L("online.moreTime"), tone: .warning,
-                                  action: { session.requestMoreTime() })
-            }
+            if let clock { return clock }
             let tone: CoachMessage.Tone = b.tone == .ready ? .ready : (b.tone == .warning ? .warning : .info)
             return CoachState(CoachMessage(key: b.key, args: b.args, tone: tone), action: nil)
         }
@@ -625,6 +635,10 @@ private struct GameScreen: View {
         if !myTurn {
             if session.claimPending != nil { return CoachState(CoachMessage(key: "coach.claimPending"), action: nil) }
             if let name = session.whoLeft.first { return CoachState(CoachMessage(key: "online.someoneLeft", args: [name]), action: nil) }
+            // Online her time was up and the computer has thrown a card for her. She may not have seen it.
+            if session.isOnline, let card = lastThrown(s), card.id != thrown {
+                return CoachState(CoachMessage(key: "online.timeUp", args: [card.label], tone: .warning), action: nil)
+            }
             let key = turnDone ? "coach.turnDone" : "coach.otherTurn"
             let hurry = session.canHurry
             return CoachState(CoachMessage(key: key, args: [s.players[s.current].name]),
@@ -660,6 +674,20 @@ private struct GameScreen: View {
             return CoachState(CoachMessage(key: "coach.layOffAvailable", tone: .ready), action: { clearMessages(); Feedback.tap(); selectedID = card })
         }
         return CoachState(CoachMessage(key: "coach.discardPrompt"), action: nil)
+    }
+
+    /// The clock of her turn, when she has done nothing for a while (online). Whatever she touches then gives her more time.
+    private var clock: CoachState? {
+        guard let b = session.banner, b.isClock else { return nil }
+        let text = CoachMessage(key: b.key, args: b.args).text
+        return b.key == BannerMessage.timeLeft ? CoachState(text: text + " — " + L("online.moreTime"), tone: .warning, action: { clearMessages() })
+            : CoachState(text: text, tone: .warning)
+    }
+
+    /// The same on a page that covers the banner: back to the table.
+    private var hurry: Hurry? {
+        guard let b = session.banner, b.isClock else { return nil }
+        return Hurry(text: CoachMessage(key: BannerMessage.timeLeft, args: b.args).text + " — " + L("home.backToTable")) { show(nil) }
     }
 
     /// She only has to throw this card to win the hand. Also when it is a joker: then the points of the others even count twice.
@@ -759,7 +787,7 @@ private struct GameScreen: View {
 
     @ViewBuilder
     private func panel(_ sh: GameSheet, _ s: GameState) -> some View {
-        let close = { sheet = nil }
+        let close = { show(nil) }
         switch sh {
         case .help: helpPanel
         case .goal: GoalPanel(state: s, mySeat: mySeat, onClose: close)
@@ -770,21 +798,21 @@ private struct GameScreen: View {
                        onReport: { session.report(seat: $0.id) }, onClose: close)
         case .layOff(let p):
             LayOffPanel(pending: p,
-                        onPick: { sheet = nil; performLayOff(card: p.card, meld: p.meld, option: $0) },
+                        onPick: { show(nil); performLayOff(card: p.card, meld: p.meld, option: $0) },
                         onClose: close)
         }
     }
 
     private var helpPanel: some View {
-        SheetPanel(L("game.help"), onClose: { sheet = nil }) {
-            Button(L("game.helpThisHand")) { sheet = .goal }.buttonStyle(SecondaryButtonStyle())
-            Button(L("game.scoreboard")) { sheet = .scores }.buttonStyle(SecondaryButtonStyle())
-            Button(L("game.helpHowTo")) { sheet = nil; showRules = true }.buttonStyle(SecondaryButtonStyle())
+        SheetPanel(L("game.help"), onClose: { show(nil) }) {
+            Button(L("game.helpThisHand")) { show(.goal) }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.scoreboard")) { show(.scores) }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.helpHowTo")) { showRules = true; show(nil) }.buttonStyle(SecondaryButtonStyle())
             // At a table with other people (maybe strangers) a player can be reported from here as well as from the lobby.
             if session.canReport {
-                Button(L("game.reportPlayer")) { sheet = .report }.buttonStyle(SecondaryButtonStyle())
+                Button(L("game.reportPlayer")) { show(.report) }.buttonStyle(SecondaryButtonStyle())
             }
-            Button(L("game.helpTutorial")) { sheet = nil; showTutorial = true }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.helpTutorial")) { showTutorial = true; show(nil) }.buttonStyle(SecondaryButtonStyle())
         }
     }
 
@@ -794,8 +822,8 @@ private struct GameScreen: View {
         let playing = s.current == mySeat && s.phase == .play
         let ids = Set(targetsFor(s, card: card, allowed: playing && s.canLayOff(seat: mySeat)).map { $0.meld })
         return ScrollViewReader { reader in
-            SheetPanel(L("table.title"), dark: true, onClose: { sheet = nil }) {
-                meldsList(s, targetIDs: ids, width: pt(320), onTap: { if card != nil { sheet = nil; tapMeld($0, s) } })
+            SheetPanel(L("table.title"), dark: true, onClose: { show(nil) }) {
+                meldsList(s, targetIDs: ids, width: pt(320), onTap: { if card != nil { show(nil); tapMeld($0, s) } })
             }
             .onAppear {
                 guard let id = firstTarget(ids, s) else { return }
@@ -808,7 +836,7 @@ private struct GameScreen: View {
     /// Photographs of the panels (`ScreenshotMode`).
     private func photographed(_ s: GameState) -> GameSheet? {
         switch ScreenshotMode.screen {
-        case .help: return .help
+        case .help, .timePanel: return .help
         case .goal: return .goal
         case .scores, .scores5, .hand5: return .scores
         case .groups: return .table
@@ -826,6 +854,7 @@ private struct GameScreen: View {
                     if let old = tray, old.plates != new.plates { trayHistory.append(old) }
                     trayNotice = nil
                     tray = new
+                    touched()
                 })
     }
 
@@ -834,6 +863,22 @@ private struct GameScreen: View {
         local = nil
         hintIDs = []
         dismissedBanner = session.banner
+        touched()
+    }
+
+    /// Online nobody who is doing something is hurried (see `TurnWatch`).
+    private func touched() { session.touched(reading: tray != nil || sheet != nil || showRules || showTutorial) }
+
+    /// Opens a page over the table, or closes it.
+    private func show(_ page: GameSheet?) {
+        sheet = page
+        touched()
+    }
+
+    /// The card that was thrown from her seat last, as long as she has done nothing else since.
+    private func lastThrown(_ s: GameState) -> Card? {
+        guard let move = s.lastMove(of: mySeat), move.kind == .discard else { return nil }
+        return move.card
     }
 
     private func tapCard(_ id: Int, _ s: GameState) {
@@ -861,6 +906,7 @@ private struct GameScreen: View {
         selectedID = nil
         session.submit(.discard(card: c.id))
         turnDone = true
+        thrown = c.id
         Feedback.move()
     }
 
@@ -892,6 +938,7 @@ private struct GameScreen: View {
     private func undo(_ s: GameState) {
         hintIDs = []
         local = nil
+        touched()
         if tray != nil, let prev = trayHistory.popLast() {
             withAnimation(Theme.anim(0.2)) { tray = prev }
             Feedback.tap()
@@ -961,6 +1008,7 @@ private struct GameScreen: View {
         trayHistory = []
         guard let s = session.state, s.players.indices.contains(mySeat) else { return }
         withAnimation(Theme.anim(0.3)) { tray = prefill.map { Tray(groups: $0) } ?? TrayRules(state: s, opened: s.players[mySeat].opened).emptyTray }
+        touched()
     }
 
     private func closeTray() {
@@ -990,6 +1038,7 @@ private struct GameScreen: View {
         selectedID = nil
         withAnimation(Theme.anim(0.3)) { tray = nil }
         trayHistory = []
+        if let discard { thrown = discard }
         Feedback.move()
         if me.opened {
             for g in groups { session.submit(.newGroup(cards: g)) }
@@ -1016,10 +1065,10 @@ private struct GameScreen: View {
             let none = targetsFor(s, card: card, allowed: true).isEmpty
             local = CoachMessage(key: none ? "coach.noTarget" : "coach.pickTarget", tone: .warning)
         case 1:
-            sheet = nil
+            show(nil)
             performLayOff(card: card, meld: m, option: opts[0])
         default:
-            sheet = .layOff(PendingLayOff(card: card, meld: m, options: opts))
+            show(.layOff(PendingLayOff(card: card, meld: m, options: opts)))
         }
     }
 

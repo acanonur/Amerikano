@@ -10,15 +10,19 @@ import com.amerikano.core.Phase
 import com.amerikano.core.PlayerState
 import com.amerikano.core.RuleConfig
 import com.amerikano.core.applying
+import com.amerikano.kut.game.TableState
 import com.amerikano.kut.online.Blocked
 import com.amerikano.kut.online.Lobby
 import com.amerikano.kut.online.Room
 import com.amerikano.kut.online.TableMemory
 import com.amerikano.kut.session.ClientSession
 import com.amerikano.kut.session.Clock
+import com.amerikano.kut.session.CoachMessage
 import com.amerikano.kut.session.GameSession
 import com.amerikano.kut.session.HostSession
 import com.amerikano.kut.session.TableProblem
+import com.amerikano.kut.session.Tone
+import com.amerikano.kut.text.L
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -221,17 +225,119 @@ class OnlineTest {
         waitFor(5, "the seat is given back") { !host.state!!.players[seat].isAway && !guest.state!!.players[seat].isAway }
     }
 
-    @Test fun `more time can be asked for`() = online {
+    private val GameSession.secondsLeft get() = state!!.turnDeadline!! - Clock.now()
+    private suspend fun turnOf(guest: GameSession, phase: Phase = Phase.draw) =
+        waitFor(60, "a turn of the guest") { guest.state!!.let { it.current == guest.mySeat && it.phase == phase && it.turnDeadline != null } }
+
+    @Test fun `whoever does nothing is reminded, and any touch gives more time`() = online {
         val (host, guest) = friendsTable(seats = 3)
         person(host)
-        waitFor(60, "a turn of the guest") { guest.state!!.current == guest.mySeat && guest.state!!.turnDeadline != null }
+        turnOf(guest)
         val end = guest.state!!.turnDeadline!!
-        delay(((end - Clock.now() - 20) * 1000).toLong())
-        assertEquals("a warning in time", GameSession.TIME_LEFT, guest.banner?.key)
-        guest.requestMoreTime()
-        waitFor(3, "the longer time") { guest.state!!.turnDeadline!! > end + 30 }
-        assertNull(guest.banner)
+        delay(((guest.secondsLeft - 21) * 1000).toLong())
+        assertNull("nobody is hurried early", guest.banner)
+        delay(1_500)
+        for (seconds in listOf(20, 10)) {
+            assertEquals("the number is true", CoachMessage(GameSession.TIME_LEFT, listOf(seconds), Tone.WARNING), guest.banner)
+            assertEquals(seconds.toDouble(), guest.secondsLeft, 1.0)
+            if (seconds > 10) delay(10_000)
+        }
+        guest.touched()
+        delay(10)
+        assertNull("the answer is seen at once", guest.banner)
+        waitFor(3, "the longer time") { guest.state!!.turnDeadline!! == end + LobbyPolicy.extraTime }
         assertTrue(host.state!!.current == guest.mySeat)
+    }
+
+    @Test fun `whoever is busy gets more time without asking, twice`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        person(host)
+        turnOf(guest)
+        guest.submit(Action.DrawDeck)
+        turnOf(guest, Phase.play)
+        val end = guest.state!!.turnDeadline!!
+        val busy = scope().launch { while (isActive) { guest.touched(); delay(7_000) } }
+        while (guest.state!!.turnDeadline!! < end + 2 * LobbyPolicy.extraTime) {
+            delay(500)
+            assertNull("nothing disturbs somebody who plays", guest.banner)
+            assertTrue("the time has not run out", guest.secondsLeft > 25)
+        }
+        delay(((guest.secondsLeft - 29) * 1000).toLong())
+        assertEquals("then the others have waited long enough", CoachMessage(GameSession.TIME_ENDS, listOf(30), Tone.WARNING), guest.banner)
+        busy.cancel()
+        waitFor(32, "the end of the turn") { host.state!!.current != guest.mySeat }
+        assertNull(guest.banner)
+    }
+
+    @Test fun `a slow turn makes the next one short only until the person does something`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val seat = guest.mySeat
+        person(host)
+        turnOf(guest)
+        waitFor(200, "the first missed turn") { guest.state!!.current != seat }
+        turnOf(guest)
+        assertEquals("the others do not wait long for somebody who may be gone", LobbyPolicy.turnLimitAfterMiss, guest.secondsLeft, 1.0)
+        assertNull("first she reads that it is her turn", guest.banner)
+        delay(5_000)
+        guest.submit(Action.DrawDeck)
+        turnOf(guest, Phase.play)
+        assertEquals("with the first move the turn is a normal one", LobbyPolicy.turnLimit(quick = false) - 5, guest.secondsLeft, 1.0)
+        guest.submit(Action.Discard(guest.state!!.players[seat].hand.first { !it.isJoker }.id))
+        waitFor(60, "the next player") { guest.state!!.current != seat }
+        turnOf(guest)
+        assertEquals("nothing is remembered", LobbyPolicy.turnLimit(quick = false), guest.secondsLeft, 1.0)
+        assertFalse(host.state!!.players[seat].isAway)
+    }
+
+    @Test fun `whoever thinks through a short turn gets the whole time as well`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val seat = guest.mySeat
+        person(host)
+        turnOf(guest)
+        waitFor(200, "the first missed turn") { guest.state!!.current != seat }
+        turnOf(guest)
+        delay(15_000)
+        guest.touched()                                                 // she only looks at a card
+        waitFor(20, "the whole time") { guest.secondsLeft > LobbyPolicy.turnLimit(quick = false) }
+        waitFor(300, "the end of the time") { host.state!!.current != seat }
+        assertFalse("somebody who was there is not away", host.state!!.players[seat].isAway)
+    }
+
+    @Test fun `a phone whose clock is wrong reminds at the right moment`() = online {
+        for (wrong in listOf(-3_600.0, 7_200.0)) {
+            val a = net.phone("Ayla$wrong"); val b = net.phone("Beren$wrong")
+            val room = a.createRoom(a.user, RuleConfig(), 3, isPublic = false, quick = false)
+            b.joinRoom(room.code, b.user)
+            a.beginPlaying(room.code, a.user.uid)
+            val players = listOf(PlayerState(0, "Ayla", uid = a.user.uid, isBot = false), PlayerState(1, "Beren", uid = b.user.uid, isBot = false), PlayerState(2, "Zeynep", isBot = true))
+            val guest = ClientSession(b, room.code, b.user.uid, scope())
+            // The host's clock is wrong: what counts is the difference between the two.
+            val view = deal(players, contract = 0, deck = "2h", thrown = "13d", hands = mapOf(0 to "7s 1s", 1 to "7h 7c", 2 to "1h 1h")).copy(current = 1)
+            a.publish(room.code, view.copy(turnDeadline = Clock.now() + 180 + wrong))
+            waitFor(3, "the view") { guest.state != null }
+            delay(155_000)
+            assertNull("too early", guest.banner)
+            delay(6_000)
+            assertEquals(CoachMessage(GameSession.TIME_LEFT, listOf(20), Tone.WARNING), guest.banner)
+        }
+    }
+
+    @Test fun `the table says when the computer has thrown a card for her`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val table = TableState(guest, scope()).apply { attach() }
+        person(host)
+        turnOf(guest)
+        table.draw(Action.DrawDeck)
+        turnOf(guest, Phase.play)
+        table.discard(guest.state!!.players[guest.mySeat].hand.first { !it.isJoker })
+        waitFor(60, "the next player") { guest.state!!.current != guest.mySeat }
+        assertFalse("she has thrown it herself", table.coach(guest.state!!).text.contains("Süreniz"))
+        turnOf(guest)
+        waitFor(200, "the missed turn") { guest.state!!.current != guest.mySeat }
+        val card = guest.state!!.lastMove(guest.mySeat)!!.card!!
+        assertEquals(L("online.timeUp", card.label), table.coach(guest.state!!).text)
+        turnOf(guest)
+        assertEquals("in her turn it says what to do", L("coach.yourTurnDraw"), table.coach(guest.state!!).text)
     }
 
     /** Ayla (host) has drawn and holds a seven that Beren needs; a computer that has no use for it sits between them. */

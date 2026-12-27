@@ -222,7 +222,10 @@ private fun Table(table: TableState, s: GameState, width: Float, height: Float) 
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = MAX_WIDTH.dp).fillMaxSize().padding(start = M.gutter, end = M.gutter, bottom = M.s), verticalArrangement = Arrangement.spacedBy(M.s)) {
-            TopBar(s, session.roomCode, h, onExit = { table.sheet = Sheet.Exit }, onHelp = { table.sheet = Sheet.Help })
+            // The tray covers the banner. When her time runs out, the clock speaks in the place of the top bar.
+            val clock = if (tray != null) table.clock() else null
+            if (clock != null) CoachBanner(clock, myTurn = true, step = null, Modifier.height((h.button + h.goal + h.code).dp))
+            else TopBar(s, session.roomCode, h, onExit = { table.sheet = Sheet.Exit }, onHelp = { table.sheet = Sheet.Help })
             if (tray != null) TrayView(
                 me.hand, table.trayRules(s), tray, own, AppSettings.cardScale.tray, table.trayNotice, Modifier.weight(1f),
                 onChange = table::changeTray, onHelp = table::fillTray, onOpen = table::commitTray, onNotReady = table::trayIsNotReady, onClose = table::closeTray,

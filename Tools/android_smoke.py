@@ -179,7 +179,8 @@ def stop(why, picture):
 
 # What the banner says when she has drawn and has to do something with her cards.
 HER_MOVE = ["coach.discardPrompt", "coach.missingToOpen", "coach.missingOneToOpen", "coach.openMissingOne", "coach.missingToFinish",
-            "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.lastCard", "coach.noHint"]
+            "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.lastCard", "coach.noHint",
+            "online.timeLeft", "online.timeEnds"]             # nobody has touched the phone for a while: any touch gives more time
 
 
 def nothing_yet():
@@ -207,7 +208,10 @@ def one_tap(items, done):
     throw = button("game.discardCard", items)
     show = button("game.showOpening", items) or button("game.showNewGroup", items)
     deck = button("game.drawDeck", items) or button("game.endHand", items)
-    if put:
+    back = button("online.awayBack", items)
+    if back:                                                 # nobody has touched this phone for two turns
+        back.tap()
+    elif put:
         shot(f"6-tray-{done['openings'] + 1}")
         put.tap()
         done["openings"] += 1

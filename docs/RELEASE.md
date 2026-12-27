@@ -334,7 +334,8 @@ Android: through the **internal test** in Play Console (section 9.2) or from And
 * [ ] B taps **Bildir / Report** next to A. A's name becomes "Oyuncu 2 / Player 2" on B's phone, the report is in Firestore → `reports`, and in
       B's settings A can be unblocked.
 * [ ] B leaves the running game from the menu: on A a computer takes the seat and the game goes on.
-* [ ] B does nothing for a few minutes: the seat is played for B, and B gets it back with one tap.
+* [ ] B does nothing in a turn: before the end the phone gives a signal and says how many seconds are left. Any touch gives more time.
+* [ ] B does nothing for a few minutes: the seat is played for B, B is told which card was thrown, and B gets the seat back with one tap.
 * [ ] Press the side button on A (the host): after about 45 s B is told that the host cannot be reached. Open the game on A again: it goes on,
   and whoever was in turn still has the time that was left.
 * [ ] Swipe the app away on B in the middle of a hand and open it again: the first page now says **Masaya Dön / Back to the Table**. One tap and

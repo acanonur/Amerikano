@@ -39,6 +39,7 @@ import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.MeldView
 import com.amerikano.kut.ui.Overlay
+import com.amerikano.kut.ui.Hurry
 import com.amerikano.kut.ui.SheetPanel
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
@@ -49,6 +50,7 @@ import com.amerikano.kut.ui.tappable
 fun TableSheets(table: TableState, s: GameState, onExit: () -> Unit) {
     val close = { table.sheet = null }
     val session = table.session
+    val hurry = table.hurry()?.let { Hurry(it, close) }
     when (val sheet = table.sheet) {
         null -> {}
         Sheet.Exit -> AppDialog(L("game.exitTitle"), L(if (!session.isOnline) "game.exitBody" else if (session.isHost) "game.exitBodyHost" else "game.exitBodyGuest"), close) {
@@ -60,7 +62,7 @@ fun TableSheets(table: TableState, s: GameState, onExit: () -> Unit) {
             AppButton(L("hand.sortBySuit"), ButtonKind.SECONDARY) { close(); table.sort(byRank = false) }
             AppButton(L("common.cancel"), ButtonKind.QUIET, onClick = close)
         }
-        Sheet.Help -> SheetPanel(L("game.help"), close) {
+        Sheet.Help -> SheetPanel(L("game.help"), close, hurry = hurry) {
             fun go(to: Sheet) = { table.sheet = to }
             AppButton(L("game.helpThisHand"), ButtonKind.SECONDARY, onClick = go(Sheet.Goal))
             AppButton(L("game.scoreboard"), ButtonKind.SECONDARY, onClick = go(Sheet.Scores))
@@ -69,16 +71,16 @@ fun TableSheets(table: TableState, s: GameState, onExit: () -> Unit) {
             if (session.canReport) AppButton(L("game.reportPlayer"), ButtonKind.SECONDARY, onClick = go(Sheet.Report))
             AppButton(L("game.helpTutorial"), ButtonKind.SECONDARY, onClick = go(Sheet.Tutorial))
         }
-        Sheet.Goal -> SheetPanel(L("game.helpThisHand"), close) { Goal(s, table.seat) }
-        Sheet.Scores -> ScoreSheet(s, table.seat, close)
-        Sheet.Table -> SheetPanel(L("table.title"), close, dark = true) {
+        Sheet.Goal -> SheetPanel(L("game.helpThisHand"), close, hurry = hurry) { Goal(s, table.seat) }
+        Sheet.Scores -> ScoreSheet(s, table.seat, close, hurry)
+        Sheet.Table -> SheetPanel(L("table.title"), close, dark = true, hurry = hurry) {
             Melds(s, table.seat, table.targets(s).mapTo(HashSet()) { it.meld }, 320.dp, table.selected) { if (table.selected != null) { close(); table.tapGroup(it) } }
         }
         Sheet.Rules -> Overlay { BackHandler(onBack = close); RulesScreen(close) }
         // The tutorial runs on a deal of its own; the game is never touched.
         Sheet.Tutorial -> Overlay { TutorialScreen { close() } }
         Sheet.Report -> ReportFlow(s.players.filter { it.id != table.seat && !it.isBot && it.uid != null }, { session.report(it.id) }, close)
-        is Sheet.LayOff -> SheetPanel(L("table.frontOrBack"), close, dark = true) {
+        is Sheet.LayOff -> SheetPanel(L("table.frontOrBack"), close, dark = true, hurry = hurry) {
             for (option in sheet.options) LayOffChoice(sheet, option) { table.layOff(sheet.card, sheet.meld, option) }
         }
     }

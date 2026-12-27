@@ -58,6 +58,7 @@ import com.amerikano.kut.ui.CardView
 import com.amerikano.kut.ui.FitText
 import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.M
+import com.amerikano.kut.ui.Hurry
 import com.amerikano.kut.ui.SheetPanel
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
@@ -224,10 +225,10 @@ private fun PlayerRow(
 // MARK: All hands of the game
 
 @Composable
-fun ScoreSheet(s: GameState, mySeat: Int, onClose: () -> Unit) {
+fun ScoreSheet(s: GameState, mySeat: Int, onClose: () -> Unit, hurry: Hurry? = null) {
     var detail by remember { mutableStateOf<Int?>(null) }
     val shown = detail
-    SheetPanel(if (shown == null) L("score.title") else L("score.detailTitle", shown + 1), { if (shown == null) onClose() else detail = null }, footer = {
+    SheetPanel(if (shown == null) L("score.title") else L("score.detailTitle", shown + 1), { if (shown == null) onClose() else detail = null }, hurry = hurry, footer = {
         if (shown == null) {
             val spoken = spoken(s, mySeat, L("score.total")) { it.totalScore }
             Column(

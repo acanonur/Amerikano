@@ -35,7 +35,9 @@ class PlaysTheApp: XCTestCase {
             played.over = find("result.next", in: seen) != nil || find("result.finish", in: seen) != nil || says("result.waitHost", seen)
             if done || played.over || played.turns >= turns { return played }
 
-            if let put = find("tray.put", in: seen) ?? find("tray.finishHand", in: seen) {
+            if let back = find("online.awayBack", in: seen) {              // nobody has touched it for two turns
+                tap(back)
+            } else if let put = find("tray.put", in: seen) ?? find("tray.finishHand", in: seen) {
                 pause(0.8)
                 picture("tray")
                 tap(put)
@@ -74,7 +76,8 @@ class PlaysTheApp: XCTestCase {
 
     /// What the banner says when she has drawn and has to do something with her cards.
     static let herMove = ["coach.discardPrompt", "coach.missingToOpen", "coach.missingOneToOpen", "coach.openMissingOne", "coach.missingToFinish",
-                                  "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.lastCard", "coach.noHint"]
+                                  "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.lastCard", "coach.noHint",
+                                  "online.timeLeft", "online.timeEnds"]       // nobody has touched it for a while: any touch gives more time
 
     /// As many cards can be seen as the line above them says: a drawn card has arrived in her hand.
     func everyCardIsThere() throws {

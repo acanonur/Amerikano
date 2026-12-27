@@ -8,6 +8,13 @@ struct BannerMessage: Equatable {
     var key: String
     var args: [String] = []
     var tone: Tone = .info
+
+    /// So many seconds are left in her turn, and she can have more.
+    static let timeLeft = "online.timeLeft"
+    /// She has had more time twice: after so many seconds the computer plays for her.
+    static let timeEnds = "online.timeEnds"
+    /// The clock of her turn speaks.
+    var isClock: Bool { key == Self.timeLeft || key == Self.timeEnds }
 }
 
 private extension Array {
@@ -38,12 +45,6 @@ enum TableProblem: Equatable {
 /// Oyun ekranının konuştuğu ortak arayüz.
 @MainActor
 class GameSession: ObservableObject, Identifiable {
-    /// Online turn clock: the limit per turn comes from `LobbyPolicy.turnLimit`, a warning at 30 s,
-    /// "more time" adds 60 s (at most twice).
-    static let warningSeconds: TimeInterval = 30
-    static let extensionSeconds: TimeInterval = 60
-    static let maxExtensions = 2
-
     let id = UUID()
     @Published var state: GameState? { didSet { noticeWhoLeft(oldValue); stateDidChange() } }
     @Published var banner: BannerMessage?
@@ -59,11 +60,6 @@ class GameSession: ObservableObject, Identifiable {
     var isHost: Bool { true }
     var isOnline: Bool { false }
     var roomCode: String? { nil }
-
-    /// When the current online turn ends (nil offline: there is no timer).
-    var turnDeadline: Date? { state?.turnDeadline }
-
-    private var warningTask: Task<Void, Never>?
 
     func submit(_ action: Action) {}
     func undo() {}
@@ -95,8 +91,6 @@ class GameSession: ObservableObject, Identifiable {
     func playExtraHand() {}
     var canPlayExtraHand: Bool { false }
 
-    /// Online: asks for 60 more seconds.
-    func requestMoreTime() {}
     /// Online: the local player can report the people at the table (App Store guideline 1.2).
     var canReport: Bool { false }
     /// Online: reports the person in this seat to the app's owner (see `RoomService.report`) and blocks them.
@@ -178,28 +172,63 @@ class GameSession: ObservableObject, Identifiable {
 
     private func isHers(_ s: GameState) -> Bool { s.current == mySeat && (s.phase == .draw || s.phase == .play) }
 
-    // MARK: Turn warning
-
     private func stateDidChange() {
-        warningTask?.cancel()
-        warningTask = nil
         if claimPending != nil, claimPending != state.flatMap(ClaimDesk.throwID) { claimPending = nil }
-        guard isOnline, let s = state, s.current == mySeat, s.phase == .draw || s.phase == .play,
-              let deadline = s.turnDeadline else {
-            if banner?.key == "online.timeLeft" { banner = nil }
+        watchTheClock()
+    }
+
+    // MARK: The clock of her turn (online)
+
+    private var watch = TurnWatch()
+    private var clock: Task<Void, Never>?
+    /// The longest time a turn can begin with at this table.
+    var fullTurn: TimeInterval { LobbyPolicy.turnLimit(quick: false) }
+    /// Asks the referee for more time.
+    func askForTime() {}
+
+    /// She did something. Nobody who is busy is hurried: when the time gets short, this phone asks for more by itself, and at once
+    /// when she is being reminded. `reading`: she looks at the tray or at a panel, where people think longer before the next tap.
+    func touched(reading: Bool = false) {
+        watch.touched(at: Date().timeIntervalSinceReferenceDate, reading: reading)
+        if banner?.isClock == true { watchTheClock() }
+    }
+
+    private func watchTheClock() {
+        clock?.cancel()
+        guard isOnline, let s = state, isHers(s), s.turnDeadline != nil else { return remind(nil) }
+        clock = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let wait = self?.lookAtTheClock(s) else { return }
+                do { try await Task.sleep(nanoseconds: UInt64(max(0, wait) * 1_000_000_000) + 1_000_000) } catch { return }
+            }
+        }
+    }
+
+    /// Does what the clock says, and returns when to look again.
+    private func lookAtTheClock(_ s: GameState) -> TimeInterval? {
+        guard let deadline = s.turnDeadline?.timeIntervalSinceReferenceDate else { return nil }
+        switch watch.step(turn: s.turnName, deadline: deadline, full: fullTurn, drawing: s.phase == .draw, now: Date().timeIntervalSinceReferenceDate) {
+        case .wait(let seconds):
+            remind(nil)
+            return seconds
+        case .ask:
+            remind(nil)
+            askForTime()
+            return 0
+        case .remind(let seconds, let wait):
+            remind(BannerMessage(key: watch.canAsk ? BannerMessage.timeLeft : BannerMessage.timeEnds, args: [String(seconds)], tone: .warning))
+            return wait
+        }
+    }
+
+    private func remind(_ message: BannerMessage?) {
+        let before = banner?.isClock == true
+        guard let message else {
+            if before { banner = nil }
             return
         }
-        let fireIn = deadline.timeIntervalSinceNow - Self.warningSeconds
-        // She asked for more time and got it: the old warning is no longer true.
-        if fireIn > 0, banner?.key == "online.timeLeft" { banner = nil }
-        warningTask = Task { [weak self] in
-            if fireIn > 0 {
-                do { try await Task.sleep(nanoseconds: UInt64(fireIn * 1_000_000_000)) } catch { return }
-            }
-            guard let self, !Task.isCancelled else { return }
-            let left = max(0, Int(deadline.timeIntervalSinceNow.rounded()))
-            self.banner = BannerMessage(key: "online.timeLeft", args: [String(left)], tone: .warning)
-        }
+        if !before { Feedback.yourTurn() }
+        if banner != message { banner = message }
     }
 }
 
@@ -220,8 +249,10 @@ final class HostSession: GameSession {
     /// The person in turn wants to draw from the deck, but somebody else may still want the thrown card first.
     private var heldDraw: Int?
     private var history: [Snapshot] = []
-    private var turnKey: String?
+    /// The turn that has got its time, how often it was made longer, and what was held back from somebody who had missed the one before.
+    private var timedTurn: String?
     private var extensionsUsed = 0
+    private var heldBack: TimeInterval = 0
     /// A random table ("quick"): shorter turns, because strangers are waiting.
     private let quick: Bool
     /// Who ran out of time how often in a row (online). Never sent to anybody.
@@ -327,7 +358,7 @@ final class HostSession: GameSession {
             pushHistory(before, seat: seat)
             lastError = nil
             heldDraw = seat == before.current ? nil : heldDraw
-            if !auto { personActed(seat) }
+            if !auto { theyAreHere(seat) }
             changed()
         } catch let e as GameError {
             if seat == mySeat { lastError = e }
@@ -397,11 +428,17 @@ final class HostSession: GameSession {
 
     // MARK: People leaving, going away and coming back (online)
 
-    /// A person made a real move: they are here, so the missed-turn count starts again and the computer gives the seat back.
-    private func personActed(_ seat: Int) {
-        guard isOnline, state?.players.indices.contains(seat) == true, state?.players[seat].isBot == false else { return }
+    /// A person made a real move, or asks for more time: the missed turns are forgotten, and the computer gives the seat back.
+    /// After a missed turn the next one is short: they get the rest of a normal one now.
+    private func theyAreHere(_ seat: Int) {
+        guard isOnline, var s = state, s.players.indices.contains(seat), !s.players[seat].isBot else { return }
         away.acted(seat)
-        if state?.players[seat].isAway == true { state?.setAway(seat, false) }
+        s.setAway(seat, false)
+        if seat == s.current, let deadline = s.turnDeadline, timedTurn == s.turnName {
+            s.turnDeadline = deadline.addingTimeInterval(heldBack)
+            heldBack = 0
+        }
+        state = s
     }
 
     /// A person left the table. The computer sits down in their place with their name, so the game goes on for
@@ -487,31 +524,33 @@ final class HostSession: GameSession {
 
     // MARK: Online turn clock
 
-    /// Sets (once per turn) the deadline everyone sees. Returns the deadline for the current human turn.
-    private func ensureDeadline(for seat: Int) -> Date {
+    override var fullTurn: TimeInterval { LobbyPolicy.turnLimit(quick: quick) }
+
+    /// Sets (once per turn) the deadline everyone sees, and returns it.
+    private func ensureDeadline() -> Date {
         guard let s = state else { return .distantFuture }
-        let taken = s.players[seat].turnsTaken - (s.phase == .play ? 1 : 0)
-        let key = "\(s.handIndex)-\(seat)-\(taken)"
-        if turnKey != key || s.turnDeadline == nil {
-            turnKey = key
-            extensionsUsed = 0
-            state!.turnDeadline = Date().addingTimeInterval(LobbyPolicy.turnLimit(quick: quick, missedTurns: away.missedTurns(seat)))
-            publish()
-        }
-        return state!.turnDeadline ?? .distantFuture
+        if let deadline = s.turnDeadline, timedTurn == s.turnName { return deadline }
+        let limit = LobbyPolicy.turnLimit(quick: quick, missedTurns: away.missedTurns(s.current))
+        timedTurn = s.turnName
+        extensionsUsed = 0
+        heldBack = fullTurn - limit
+        let deadline = Date().addingTimeInterval(limit)
+        state!.turnDeadline = deadline
+        publish()
+        return deadline
     }
 
+    /// Whoever asks for more time is there (their phone asks by itself while they are busy, see `TurnWatch`).
     private func grantMoreTime(_ seat: Int) {
-        guard isOnline, let s = state, s.current == seat, extensionsUsed < Self.maxExtensions,
-              let d = s.turnDeadline, d.timeIntervalSinceNow <= Self.warningSeconds + 1 else { return }
+        guard isOnline, let s = state, s.current == seat, let deadline = s.turnDeadline, extensionsUsed < LobbyPolicy.extensions else { return }
         extensionsUsed += 1
-        state!.turnDeadline = d.addingTimeInterval(Self.extensionSeconds)
-        banner = nil
+        state!.turnDeadline = deadline.addingTimeInterval(LobbyPolicy.extraTime)
+        theyAreHere(seat)
         publish()
         drive()
     }
 
-    override func requestMoreTime() { handle(.moreTime, seat: mySeat) }
+    override func askForTime() { handle(.moreTime, seat: mySeat) }
 
     /// This phone is the referee: while it sleeps (a call, the app in the background) nobody can play, so that time belongs to
     /// nobody's turn. A little is added, because moves that were sent in the meantime still have to arrive.
@@ -581,7 +620,7 @@ final class HostSession: GameSession {
             hurrying = false
             if isOnline {
                 let ends = openWindow(id)
-                if !computer { _ = ensureDeadline(for: seat) }        // the clock of the person in turn runs on
+                if !computer { _ = ensureDeadline() }                  // the clock of the person in turn runs on
                 publishAsking(people)
                 if people.contains(mySeat) { offer(card, id: id, from: s.lastDiscardBy, seconds: LobbyPolicy.claimWindow) } else { claimOffer = nil }
                 guard await sleep(ends.timeIntervalSinceNow + 0.1) else { return false }
@@ -601,7 +640,7 @@ final class HostSession: GameSession {
             // Somebody said yes while the person in turn is still deciding: they get the card when the time is over.
             if isOnline, !computer, !desk.wanting.isEmpty, !windowIsOver(s) {
                 let ends = openWindow(id)
-                _ = ensureDeadline(for: seat)
+                _ = ensureDeadline()
                 guard await sleep(ends.timeIntervalSinceNow + 0.1) else { return false }
                 drive()
                 return false
@@ -631,7 +670,7 @@ final class HostSession: GameSession {
             return
         }
         guard isOnline else { return }
-        while case let left = ensureDeadline(for: seat).timeIntervalSinceNow, left > 0 {
+        while case let left = ensureDeadline().timeIntervalSinceNow, left > 0 {
             guard await sleep(left) else { return }
             noticeSleep()                                              // then there is some time left
         }
@@ -666,6 +705,8 @@ final class ClientSession: GameSession {
     private var watchdog: Task<Void, Never>?
     /// Until when she has only just sat down.
     private var arrival = Date().addingTimeInterval(15)
+    /// A random table: shorter turns.
+    private var quick = false
     /// She has left. What still arrives is not for this table any more.
     private var closed = false
 
@@ -748,6 +789,7 @@ final class ClientSession: GameSession {
             TableMemory.phone.forget()
             return
         }
+        quick = room.quick
         if room.hostSeenAt != lastBeat {
             lastBeat = room.hostSeenAt
             lastBeatArrived = Date()
@@ -769,7 +811,8 @@ final class ClientSession: GameSession {
     }
 
     override func submit(_ action: Action) { service.send(code: code, uid: uid, action: action) }
-    override func requestMoreTime() { service.send(code: code, uid: uid, action: .moreTime) }
+    override var fullTurn: TimeInterval { LobbyPolicy.turnLimit(quick: quick) }
+    override func askForTime() { service.send(code: code, uid: uid, action: .moreTime) }
     override func undo() { banner = BannerMessage(key: "coach.noUndoOnline", tone: .info) }
 
     override func close() {

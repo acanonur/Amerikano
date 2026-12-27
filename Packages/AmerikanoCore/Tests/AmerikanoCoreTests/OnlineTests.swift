@@ -96,6 +96,57 @@ final class OnlineTests: XCTestCase {
         XCTAssertEqual(LobbyPolicy.turnLimit(quick: false, missedTurns: 1), LobbyPolicy.turnLimitAfterMiss)
     }
 
+    /// Whoever does something in their turn gets more time without asking, twice. Whoever does nothing is reminded.
+    func testNobodyWhoIsBusyIsHurried() {
+        var watch = TurnWatch()
+        func step(_ now: Double, _ deadline: Double, turn: String = "0-1-1", drawing: Bool = false) -> TurnWatch.Step {
+            watch.step(turn: turn, deadline: deadline, full: 90, drawing: drawing, now: now)
+        }
+        XCTAssertEqual(step(1000, 1090, drawing: true), .wait(70))
+        XCTAssertEqual(step(1010, 1090), .wait(50), "she has drawn a card")
+        watch.touched(at: 1045)
+        XCTAssertEqual(step(1060, 1090), .ask)
+        XCTAssertEqual(step(1061, 1090), .wait(7), "the answer is on its way: do not ask again, and do not frighten her")
+        XCTAssertEqual(step(1062, 1150), .wait(58))
+        XCTAssertEqual(step(1120, 1150), .remind(seconds: 30, wait: 10), "she has done nothing for a while")
+        XCTAssertTrue(watch.canAsk)
+        watch.touched(at: 1125)
+        XCTAssertEqual(step(1125, 1150), .ask, "any touch is an answer to the reminder")
+        watch.touched(at: 1185)
+        XCTAssertEqual(step(1190, 1210), .remind(seconds: 20, wait: 10), "the others have waited long enough")
+        XCTAssertFalse(watch.canAsk)
+        XCTAssertEqual(step(1200.5, 1210), .remind(seconds: 10, wait: 9.5))
+        XCTAssertEqual(step(1211, 1210), .remind(seconds: 10, wait: 10))
+
+        XCTAssertEqual(step(1300, 1330, turn: "0-1-2", drawing: true), .wait(10), "a short turn: first she reads that it is her turn")
+        XCTAssertTrue(watch.canAsk, "another turn, another chance")
+        XCTAssertEqual(step(1310, 1330, turn: "0-1-2", drawing: true), .remind(seconds: 20, wait: 10), "what she did in the turn before does not count")
+        watch.touched(at: 1311, reading: true)
+        XCTAssertEqual(step(1360, 1390, turn: "0-1-2"), .ask, "she is looking at the tray")
+    }
+
+    /// Clocks that somebody has set by hand are often an hour wrong.
+    func testAWrongClockDoesNotFrightenAnybody() {
+        for hours in [-1.0, 1, 24] {
+            var watch = TurnWatch()
+            let now = 5_000_000 + hours * 3_600
+            XCTAssertEqual(watch.step(turn: "a", deadline: 5_000_090, full: 90, drawing: false, now: now), .wait(60))
+            XCTAssertEqual(watch.step(turn: "a", deadline: 5_000_090, full: 90, drawing: false, now: now + 65), .remind(seconds: 30, wait: 5))
+        }
+    }
+
+    func testTheTimeForATurnEndsWithTheTurn() throws {
+        var state = table(humans: 4, seed: 5)
+        let first = state.turnName
+        state.turnDeadline = Date()
+        try state.apply(.drawDeck, by: state.current)
+        XCTAssertEqual(state.turnName, first, "drawing a card is not another turn")
+        XCTAssertNotNil(state.turnDeadline)
+        try state.apply(.discard(card: state.players[state.current].hand[0].id), by: state.current)
+        XCTAssertNotEqual(state.turnName, first)
+        XCTAssertNil(state.turnDeadline, "the next one has a time of their own")
+    }
+
     // MARK: Away tracking
 
     func testSecondMissedTurnPutsTheSeatOnAutopilotAndActingResets() {

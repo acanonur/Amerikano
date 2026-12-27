@@ -60,7 +60,7 @@ jobs:
           SHOT_DEVICES: ${{ matrix.device }}
           SHOT_LANGS: "tr en"
           SHOT_ONCE: "1"
-          SHOT_SCREENS: "login tutorial lesson-2 lesson-3 lesson-4-done lesson-5 lesson-6 lesson-6-done lesson-7 first-turn first-play first-wins question opening arrange new-group leave flight-draw flight-open flight-throw hint marked help goal scores groups lay-off late table table-3 table-5 result result-5 won scores-5 hand-5 game-over over-5 home-continue home-table newgame settings lobby-quick lobby-quick-host lobby-friends-host online-menu online-guest"
+          SHOT_SCREENS: "login tutorial lesson-2 lesson-3 lesson-4-done lesson-5 lesson-6 lesson-6-done lesson-7 first-turn first-play first-wins question opening arrange new-group leave flight-draw flight-open flight-throw hint marked help goal scores groups lay-off late table table-3 table-5 result result-5 won scores-5 hand-5 game-over over-5 time-tray time-panel time-up home-continue home-table newgame settings lobby-quick lobby-quick-host lobby-friends-host online-menu online-guest"
         run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
 
       - name: Upload pictures
