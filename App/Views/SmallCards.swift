@@ -24,7 +24,7 @@ struct SmallCards: View {
                 HStack(spacing: 0) {
                     ForEach(shown.rows[i]) { m in
                         let marked = targetIDs.contains(m.id)
-                        group(m, marked: marked)
+                        group(m, marked: marked, whole: shown.whole.contains(m.id))
                             .spot(.meld(m.id))
                             .padding(gap / 2)
                             .padding(.vertical, marked ? more : 0)
@@ -45,16 +45,16 @@ struct SmallCards: View {
         .padding(-gap / 2)
     }
 
-    private func group(_ m: Meld, marked: Bool) -> some View {
+    private func group(_ m: Meld, marked: Bool, whole: Bool) -> some View {
         let k = shown.scale
         return ZStack(alignment: .topLeading) {
-            ForEach(Array(zip(m.cards, SmallLayout.places(m))), id: \.0.id) { c, place in
+            ForEach(Array(zip(m.cards, SmallLayout.places(m, whole: whole))), id: \.0.id) { c, place in
                 card(c, readable: place.readable, k)
                     .opacity(flyingIDs.contains(c.id) ? 0 : 1)
                     .offset(x: pt(place.x * k))
             }
         }
-        .frame(width: pt(SmallLayout.width(m) * k), height: pt(SmallLayout.height * k), alignment: .topLeading)
+        .frame(width: pt(SmallLayout.width(m, whole: whole) * k), height: pt(SmallLayout.height * k), alignment: .topLeading)
         .overlay {
             if marked {
                 RoundedRectangle(cornerRadius: pt(4 * k) + 4, style: .continuous).strokeBorder(Theme.accent, lineWidth: 5).padding(-4)
@@ -108,13 +108,15 @@ enum SmallLayout {
     struct Shown {
         var rows: [[Meld]]
         var scale: CGFloat
+        /// The long runs that show all their cards.
+        var whole: Set<Int> = []
     }
 
-    /// Where the cards of a group lie. In a long run the ones in the middle only show their edge. Its ends, where cards can be
-    /// added, and its jokers stay readable.
-    static func places(_ m: Meld) -> [(x: CGFloat, readable: Bool)] {
+    /// Where the cards of a group lie. In a long run the ones in the middle only show their edge, unless there is room for the
+    /// `whole` run. Its ends, where cards can be added, and its jokers stay readable.
+    static func places(_ m: Meld, whole: Bool = false) -> [(x: CGFloat, readable: Bool)] {
         let first = m.cards.firstIndex { !$0.isJoker } ?? 0, last = m.cards.lastIndex { !$0.isJoker } ?? 0
-        let long = m.kind == .run && last - first > 3
+        let long = !whole && m.kind == .run && last - first > 3
         var x: CGFloat = 0
         return m.cards.indices.map { i in
             let readable = !long || i <= first || i >= last || m.cards[i].isJoker
@@ -123,22 +125,32 @@ enum SmallLayout {
         }
     }
 
-    static func width(_ m: Meld) -> CGFloat { (places(m).last?.x ?? 0) + card }
+    static func width(_ m: Meld, whole: Bool = false) -> CGFloat { (places(m, whole: whole).last?.x ?? 0) + card }
 
-    /// The largest cards with which all groups are in sight. Nil: they would be too small to read.
+    /// The largest cards with which all groups are in sight, and then as many long runs with all their cards as there is room for.
+    /// Nil: the cards would be too small to read.
     static func arrange(_ melds: [Meld], width: CGFloat, height: CGFloat) -> Shown? {
         for scale in scales {
-            var rows: [[Meld]] = [[]], x: CGFloat = 0
-            for m in melds {
-                let w = Self.width(m) * scale
-                if x > 0, x + w > width { rows.append([]); x = 0 }
-                if w > width { x = .infinity; break }
-                rows[rows.count - 1].append(m)
-                x += w + gap
+            guard var shown = fill(melds, whole: [], scale, width: width, height: height) else { continue }
+            for m in melds where Self.width(m, whole: true) > Self.width(m) {
+                if let more = fill(melds, whole: shown.whole.union([m.id]), scale, width: width, height: height) { shown = more }
             }
-            if x < .infinity, CGFloat(rows.count) * (Self.height * scale + gap) - gap <= height { return Shown(rows: rows, scale: scale) }
+            return shown
         }
         return nil
+    }
+
+    /// One row after the other. Nil: a group is wider than a row, or there are too many rows.
+    private static func fill(_ melds: [Meld], whole: Set<Int>, _ scale: CGFloat, width: CGFloat, height: CGFloat) -> Shown? {
+        var rows: [[Meld]] = [[]], x: CGFloat = 0
+        for m in melds {
+            let w = Self.width(m, whole: whole.contains(m.id)) * scale
+            if w > width { return nil }
+            if x > 0, x + w > width { rows.append([]); x = 0 }
+            rows[rows.count - 1].append(m)
+            x += w + gap
+        }
+        return CGFloat(rows.count) * (Self.height * scale + gap) - gap <= height ? Shown(rows: rows, scale: scale, whole: whole) : nil
     }
 
     /// How high all groups are with whole cards: for every player a line with the name and the groups in rows, each with its name in

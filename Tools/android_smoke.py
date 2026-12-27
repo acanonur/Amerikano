@@ -178,7 +178,7 @@ def stop(why, picture):
 
 # What the banner says when she has drawn and has to do something with her cards.
 HER_MOVE = ["coach.discardPrompt", "coach.missingToOpen", "coach.missingOneToOpen", "coach.openMissingOne", "coach.missingToFinish",
-            "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.noHint"]
+            "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.lastCard", "coach.noHint"]
 
 
 def nothing_yet():

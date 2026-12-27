@@ -31,6 +31,7 @@ struct ResultView: View {
     private var panel: some View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
+            if iWon { Celebration() }
             VStack(spacing: Theme.M.l) {
                 HuggingScroll { content }
                 buttons
@@ -39,7 +40,6 @@ struct ResultView: View {
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.surface))
             .frame(maxWidth: pt(560))
             .padding(Theme.M.m)
-            if iWon { Celebration() }
         }
     }
 
@@ -264,29 +264,37 @@ struct Avatar: View {
     }
 }
 
-/// Suit signs fall over the panel for three seconds when she has won. Not with Reduce Motion.
+/// Suit signs fall for four seconds when she has won: behind the panel, so they never cover her points. Not with Reduce Motion.
 struct Celebration: View {
     @State private var start = Date()
     @State private var over = false
-    private static let pieces: [(x: Double, delay: Double, speed: Double, turn: Double, size: Double, suit: Int)] = (0..<36).map { i in
+    private static let pieces: [(x: Double, delay: Double, speed: Double, turn: Double, size: Double, suit: Int)] = (0..<48).map { i in
         // A fixed scatter (golden-ratio steps), so it looks random and is always the same.
         let r = { (k: Double) in (Double(i) * 0.618_034 * k).truncatingRemainder(dividingBy: 1) }
-        return (r(1), r(1.7) * 0.9, 0.75 + r(2.3) * 0.6, r(3.1) * 360, 20 + r(4.7) * 18, i % 4)
+        return (r(1), r(1.7) * 1.6, 0.75 + r(2.3) * 0.6, r(3.1) * 360, 20 + r(4.7) * 18, i % 4)
+    }
+
+    private var frozen: Double? {
+        #if DEBUG
+        return ScreenshotMode.celebration
+        #else
+        return nil
+        #endif
     }
 
     var body: some View {
         if !reduceMotion, !over {
             TimelineView(.animation) { ctx in
                 Canvas { g, size in
-                    let t = ctx.date.timeIntervalSince(start)
-                    guard t < 3.6 else { return }
+                    let t = frozen ?? ctx.date.timeIntervalSince(start)
+                    guard t < 4.2 else { return }
                     for p in Self.pieces {
                         let age = t - p.delay
                         guard age > 0 else { continue }
                         let y = -40 + age * p.speed * Double(size.height) * 0.42
                         let x = p.x * Double(size.width) + sin(age * 2.2 + p.turn) * 18
                         var c = g
-                        c.opacity = min(1, max(0, (3.4 - t) * 1.5))
+                        c.opacity = min(1, max(0, (4.0 - t) * 1.5))
                         c.translateBy(x: x, y: y)
                         c.rotate(by: .degrees(p.turn + age * 90))
                         let sign = ["♠", "♥", "♦", "♣"][p.suit]
@@ -300,8 +308,8 @@ struct Celebration: View {
             .accessibilityHidden(true)
             // Otherwise it would go on drawing nothing, sixty times a second, for as long as the result is open.
             .task {
-                try? await Task.sleep(nanoseconds: 3_700_000_000)
-                over = true
+                try? await Task.sleep(nanoseconds: 4_300_000_000)
+                over = frozen == nil
             }
         }
     }

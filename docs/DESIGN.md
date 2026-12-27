@@ -315,7 +315,7 @@ lands. What somebody did last stays written on their plate (“attı 9♣”).
 | Her turn begins | the banner turns gold | two soft notes | success |
 | She is asked about a card | the question takes the deck’s place | one note | medium |
 | Tap, sort, undo | cards slide to their place | tick | light |
-| Hand won by her | result panel | short melody | success |
+| Hand won by her | result panel; suit signs fall for four seconds, behind it, so they never cover her points | short melody | success |
 | Something that is not possible | **no motion, no sound**; the coach banner explains | — | — |
 
 The sounds are made by `Tools/make_sounds.py`, respect the silent switch and never stop other music. `Reduce Motion` (on Android:
@@ -441,7 +441,7 @@ They stand in the order of the players, beginning with her. How they look depend
 | There is room for | The groups |
 |---|---|
 | all whole cards | Sorted by owner (“Sizin gruplarınız” / “Ayşe’nin grupları”), each on a plate with its name in plain Turkish. |
-| all small cards (`SmallCards`) | White cards with a large number over the suit, two to four rows of them. With few groups the numbers are as large as in her hand (34 pt), with many never less than 21. In a run of five or more the cards in the middle only show their edge; its ends, where cards can be added, and its jokers can be read. |
+| all small cards (`SmallCards`) | White cards with a large number over the suit, two to four rows of them. With few groups the numbers are as large as in her hand (34 pt), with many never less than 21. A long run shows all its cards as long as no card has to get smaller for it. After that the cards in the middle of a run of five or more only show their edge; its ends, where cards can be added, and its jokers can be read. |
 | neither (`MiniGroups`) | In short, see below: a crowded table while the others play. |
 
 While nobody has opened, the empty table shows what this hand asks for as pictures. Nothing scrolls. When a card of hers is
@@ -466,6 +466,8 @@ most rounds; eight fit on a phone of 360 × 800.
 **Coach banner.** The most important element. Gold when it is her turn, white when it is not. One sentence, at most two lines, and
 the three steps `Çek › Aç / İşle › At`. It says how far she is (“Açmak için 2 kart eksik”), what she could do, and what is not
 possible and why. When it can be pressed it has an arrow. It is an accessibility live region.
+With one card left it says that this card wins the hand (“Son kartınız! Atın ve eli bitirin.”), also when it is a joker: then the
+points of the others count twice, so it does not ask whether she is sure, as it does before.
 
 **Stage** — the only place with something to press:
 

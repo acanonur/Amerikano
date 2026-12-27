@@ -130,13 +130,16 @@ fun GameScreen(session: GameSession, onExit: () -> Unit, onReplay: (() -> Unit)?
             }
             AnimatedVisibility(over, enter = fadeIn(anim(250)), exit = ExitTransition.None) {
                 val won = (if (s.phase == Phase.gameOver) s.standings.first().id else s.lastResult?.winnerSeat) == table.seat
-                Box(Modifier.fillMaxSize().background(scrim).catchTouches().safeDrawingPadding().padding(M.m), contentAlignment = Alignment.Center) {
-                    ResultPanel(
-                        s, table.seat, session.isHost, Modifier.widthIn(max = 560.dp), onNext = { session.submit(Action.NextHand) }, onScores = { table.sheet = Sheet.Scores },
-                        onHome = leave, onReplay = onReplay, onExtraHand = if (session.canPlayExtraHand) session::playExtraHand else null,
-                    )
+                Box(Modifier.fillMaxSize().background(scrim).catchTouches()) {
+                    if (won) Celebration()
+                    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(M.m), contentAlignment = Alignment.Center) {
+                        ResultPanel(
+                            s, table.seat, session.isHost, Modifier.widthIn(max = 560.dp), onNext = { session.submit(Action.NextHand) },
+                            onScores = { table.sheet = Sheet.Scores }, onHome = leave, onReplay = onReplay,
+                            onExtraHand = if (session.canPlayExtraHand) session::playExtraHand else null,
+                        )
+                    }
                 }
-                if (won) Celebration()
             }
             TableSheets(table, s, leave)
         }

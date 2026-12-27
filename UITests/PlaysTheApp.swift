@@ -74,7 +74,7 @@ class PlaysTheApp: XCTestCase {
 
     /// What the banner says when she has drawn and has to do something with her cards.
     static let herMove = ["coach.discardPrompt", "coach.missingToOpen", "coach.missingOneToOpen", "coach.openMissingOne", "coach.missingToFinish",
-                                  "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.noHint"]
+                                  "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.lastCard", "coach.noHint"]
 
     /// As many cards can be seen as the line above them says: a drawn card has arrived in her hand.
     func everyCardIsThere() throws {

@@ -67,7 +67,7 @@ fun SmallCards(shown: SmallLayout.Shown, targets: Set<Int>, flying: Set<Int>, mo
                 Modifier.zIndex(if (marked) 1f else 0f).then(if (marked) Modifier.reachesOut(more).tappable { onTap(m) } else Modifier)
                     .clearAndSetSemantics { contentDescription = spoken; if (marked) stateDescription = L("a11y.meldHint") }
                     .padding(vertical = more).padding((SmallLayout.GAP / 2).dp),
-            ) { SmallGroup(m, shown.scale, marked, flying) }
+            ) { SmallGroup(m, shown.scale, m.id in shown.whole, marked, flying) }
         }
     }
 }
@@ -80,12 +80,12 @@ private fun Modifier.reachesOut(by: Dp) = layout { content, limits ->
 }
 
 @Composable
-private fun SmallGroup(m: Meld, k: Float, marked: Boolean, flying: Set<Int>) {
+private fun SmallGroup(m: Meld, k: Float, whole: Boolean, marked: Boolean, flying: Set<Int>) {
     val measurer = rememberTextMeasurer(16)
     val fourColor = AppSettings.fourColorDeck
     Box(
-        Modifier.spot(Spot.Group(m.id)).size((SmallLayout.width(m) * k).dp, (SmallLayout.HEIGHT * k).dp).drawWithCache {
-            val cards = m.cards.zip(SmallLayout.places(m)).filter { it.first.id !in flying }
+        Modifier.spot(Spot.Group(m.id)).size((SmallLayout.width(m, whole) * k).dp, (SmallLayout.HEIGHT * k).dp).drawWithCache {
+            val cards = m.cards.zip(SmallLayout.places(m, whole)).filter { it.first.id !in flying }
                 .map { (card, place) -> smallCard(card, place, k.dp.toPx(), Theme.suitColor(card.suit, fourColor), measurer) }
             onDrawBehind {
                 for (card in cards) card()
@@ -130,17 +130,18 @@ object SmallLayout {
     /** From numbers as large as on the cards in her hand down to the smallest that are easy to read. */
     private val scales = listOf(2f, 1.75f, 1.5f, 1.25f)
 
-    class Shown(val rows: List<List<Meld>>, val scale: Float)
+    /** `whole`: the long runs that show all their cards. */
+    class Shown(val rows: List<List<Meld>>, val scale: Float, val whole: Set<Int>)
     class Place(val x: Float, val readable: Boolean)
 
     /**
-     * Where the cards of a group lie. In a long run the ones in the middle only show their edge. Its ends, where cards can be
-     * added, and its jokers stay readable.
+     * Where the cards of a group lie. In a long run the ones in the middle only show their edge, unless there is room for the
+     * `whole` run. Its ends, where cards can be added, and its jokers stay readable.
      */
-    fun places(m: Meld): List<Place> {
+    fun places(m: Meld, whole: Boolean = false): List<Place> {
         val first = m.cards.indexOfFirst { !it.isJoker }
         val last = m.cards.indexOfLast { !it.isJoker }
-        val long = m.kind == GroupKind.run && last - first > 3
+        val long = !whole && m.kind == GroupKind.run && last - first > 3
         var x = 0f
         return m.cards.mapIndexed { i, card ->
             val readable = !long || i <= first || i >= last || card.isJoker
@@ -148,13 +149,18 @@ object SmallLayout {
         }
     }
 
-    fun width(m: Meld): Float = places(m).last().x + CARD
+    fun width(m: Meld, whole: Boolean = false): Float = places(m, whole).last().x + CARD
 
-    /** The largest cards with which all groups are in sight. Null: they would be too small to read. */
+    /**
+     * The largest cards with which all groups are in sight, and then as many long runs with all their cards as there is room for.
+     * Null: the cards would be too small to read.
+     */
     fun arrange(melds: List<Meld>, width: Float, height: Float): Shown? = scales.firstNotNullOfOrNull { scale ->
-        val rows = rows(melds.map { width(it) * scale }, width, GAP)
-        val fits = rows != null && rows.size * (HEIGHT * scale + GAP) - GAP <= height
-        if (fits) Shown(rows.map { row -> row.map { melds[it] } }, scale) else null
+        fun fill(whole: Set<Int>): Shown? {
+            val rows = rows(melds.map { width(it, it.id in whole) * scale }, width, GAP) ?: return null
+            return if (rows.size * (HEIGHT * scale + GAP) - GAP <= height) Shown(rows.map { row -> row.map { melds[it] } }, scale, whole) else null
+        }
+        melds.filter { width(it, whole = true) > width(it) }.fold(fill(emptySet())) { shown, m -> shown?.let { fill(it.whole + m.id) ?: it } }
     }
 
     /** Fills one row after the other. Null: something is wider than a row. */

@@ -22,8 +22,8 @@ enum ScreenshotMode {
         case lesson2 = "lesson-2", lesson3 = "lesson-3", lesson4Done = "lesson-4-done", lesson5 = "lesson-5"
         case lesson6 = "lesson-6", lesson6Done = "lesson-6-done", lesson7 = "lesson-7"
         // The table (see DemoScenes): her first turn, in full swing, late in a hand, a question about a thrown card, the opening tray,
-        // the tray while she fills it herself, the tray for a new group, the question before leaving, the end of a hand and
-        // the end of a game.
+        // the tray while she fills it herself, the tray for a new group, the question before leaving, the end of a hand
+        // (one that she has won for the stores) and the end of a game.
         case firstTurn = "first-turn"
         case firstPlay = "first-play"
         case table
@@ -40,7 +40,7 @@ enum ScreenshotMode {
         case layOff = "lay-off"
         // A card on its way, in slow motion: from the deck to her hand, her groups to the table, her thrown card to the pile.
         case flightDraw = "flight-draw", flightOpen = "flight-open", flightThrow = "flight-throw"
-        case result
+        case result, won
         case gameOver = "game-over"
         case delete
         case deleteVerify = "delete-verify"
@@ -144,6 +144,7 @@ enum ScreenshotMode {
         case .opening, .arrange, .flightOpen, .goal: return game(scenes.opening())
         case .scores: return game(scenes.thirdHand())
         case .result: return game(scenes.finishedHand())
+        case .won: return game(scenes.wonHand())
         case .gameOver: return game(scenes.finishedGame())
         }
     }
@@ -175,6 +176,9 @@ enum ScreenshotMode {
         default: return nil
         }
     }
+
+    /// The suit signs that fall when she has won stand still in the picture of it, this many seconds after the start.
+    static var celebration: Double? { screen == .won ? 2.5 : nil }
 
     /// The first card of hers that a group takes.
     static func fitting(in s: GameState) -> Int? {

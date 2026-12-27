@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(744).apply {
+    val tr: Map<String, String> = HashMap<String, String>(746).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -258,6 +258,7 @@ internal object L10nTable {
         put("coach.noTarget", "Bu kart masadaki gruplara uymuyor.")
         put("coach.discardPrompt", "Atacağınız karta dokunun.")
         put("coach.discardConfirm", "%s kartını atmak için düğmeye dokunun.")
+        put("coach.lastCard", "Son kartınız! Atın ve eli bitirin.")
         put("coach.jokerWarning", "Joker atıyorsunuz — emin misiniz?")
         put("coach.jokerFrozen", "Jokeri aldınız. Bu jokeri bu turda kullanamazsınız.")
         put("coach.claimOffer", "%s kartını ortadan alabilirsiniz.")
@@ -379,7 +380,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(744).apply {
+    val en: Map<String, String> = HashMap<String, String>(746).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -633,6 +634,7 @@ internal object L10nTable {
         put("coach.noTarget", "This card does not fit any group on the table.")
         put("coach.discardPrompt", "Tap the card you want to throw.")
         put("coach.discardConfirm", "Tap the button to throw %s.")
+        put("coach.lastCard", "Your last card! Throw it and you go out.")
         put("coach.jokerWarning", "You are throwing a joker — are you sure?")
         put("coach.jokerFrozen", "You took the joker. You cannot use it this turn.")
         put("coach.claimOffer", "You can take %s out of turn.")

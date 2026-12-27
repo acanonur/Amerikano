@@ -152,7 +152,7 @@ See `SCREENSHOTS.md`, “Google Play”. Google also asks for a short descriptio
 | `02-first-turn` | Sıra sizde: desteden çekin ya da yerdeki kartı alın | Your turn: draw from the pile or take the thrown card |
 | `03-opening` | Açılış tepsisi: bir küt ve bir seri masaya açılmaya hazır | The opening tray with a set and a run ready for the table |
 | `04-question` | Oyun, bir oyuncunun attığı kartı isteyip istemediğinizi soruyor | The game asks whether you want the card another player threw |
-| `05-result` | El sonu: herkesin puanı ve sıradaki elin hedefi | End of a hand: everybody’s points and the goal of the next hand |
+| `05-result` | Kazanılan bir elin sonu: herkesin puanı ve sıradaki elin hedefi | The end of a hand you have won: everybody’s points and the goal of the next hand |
 | `06-home` | Ana sayfa: Devam Et, Yeni Oyun, Nasıl Oynanır ve Ayarlar düğmeleri | Home with the buttons Continue, New Game, How to Play and Settings |
 | `07-random-table` | Rastgele masa: oyuncular aranıyor, oyun birkaç saniye içinde başlıyor | A random table: looking for players, the game starts in a few seconds |
 | `08-settings` | Ayarlar: kart boyutu, dört renkli deste ve oyun hızı | Settings: card size, four-colour deck and game speed |

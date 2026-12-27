@@ -329,6 +329,8 @@ Android: through the **internal test** in Play Console (section 9.2) or from And
 * [ ] Random table: A taps *Find a Random Table*, B does the same within 10 s. B lands at A's table, both see two people. Play a hand.
 * [ ] Friends' table: A creates it and sends the invitation with WhatsApp; B copies the whole message, presses **Kodla Katıl / Join with a
   Code** and pastes it: only the code stays in the field. Play a hand. Then the other way round, so that each phone was the host once.
+* [ ] The same once more, but before B arrives, swipe the app away on A and open it again: **Masaya Dön / Back to the Table** leads to the
+  table with the same code. When A starts the game, both get their cards and B can play.
 * [ ] B taps **Bildir / Report** next to A. A's name becomes "Oyuncu 2 / Player 2" on B's phone, the report is in Firestore → `reports`, and in
       B's settings A can be unblocked.
 * [ ] B leaves the running game from the menu: on A a computer takes the seat and the game goes on.

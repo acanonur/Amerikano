@@ -49,7 +49,7 @@ class PlayStoreTest {
 
     private val names = linkedMapOf(
         "27-table" to "01-table", "20-first-turn" to "02-first-turn", "25-tray" to "03-opening", "23-question" to "04-question",
-        "31-result" to "05-result", "03-home-continue" to "06-home", "43-lobby-quick-host" to "07-random-table", "07-settings" to "08-settings",
+        "31-won" to "05-result", "03-home-continue" to "06-home", "43-lobby-quick-host" to "07-random-table", "07-settings" to "08-settings",
     )
 
     private fun screens(device: String, language: AppLanguage) {

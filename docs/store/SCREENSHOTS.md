@@ -34,7 +34,7 @@ box of that device on the version page in App Store Connect. They are already in
 | `02-question` | “Mehmet 4♥ attı. İster misiniz?” |
 | `03-opening` | The opening tray, ready for the table |
 | `04-home` | Home with “Devam Et” and “Online Oyna” |
-| `05-result` | The end of a hand with everybody's points |
+| `05-result` | A hand she has won: everybody's points, and what the next hand needs |
 | `06-new-game` | How many players, how strong, how many hands |
 | `07-random-table` | A random table before the game starts |
 | `08-tutorial` | The lesson |

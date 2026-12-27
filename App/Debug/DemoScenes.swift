@@ -14,6 +14,7 @@ struct DemoScenes {
     static let questionSeed: UInt64 = 6
     static let lateSeed: UInt64 = 24
     static let handSeed: UInt64 = 3
+    static let wonSeed: UInt64 = 323
     static let gameSeed: UInt64 = 2
 
     private func players() -> [PlayerState] {
@@ -87,10 +88,13 @@ struct DemoScenes {
         play(seed) { s in s.current == 0 && s.phase == .draw && s.handIndex == 2 }
     }
 
-    /// A hand that has just ended.
+    /// A hand that has just ended. With this deal every line of the result is needed: for checking the layout.
     func finishedHand(seed: UInt64 = handSeed) -> GameState? {
         play(seed) { s in s.phase == .handOver && s.handIndex == 1 }
     }
+
+    /// The same, but she has won it and leads by two points: for the pictures in the stores.
+    func wonHand() -> GameState? { finishedHand(seed: Self.wonSeed) }
 
     /// The end of a short game.
     func finishedGame(seed: UInt64 = gameSeed) -> GameState? {

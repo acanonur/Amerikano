@@ -198,6 +198,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
     fun step(s: GameState): Int? = when {
         !isMyTurn(s) -> null
         s.phase == Phase.draw -> 0
+        lastCard(s) != null -> 2
         if (selected == null) insight(s).canMeld else targets(s).isNotEmpty() -> 1
         else -> 2
     }
@@ -226,6 +227,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
                 if (hurry) L("coach.hurry") else null, if (hurry) session::hurry else null)
         }
         if (s.phase == Phase.draw) return say("coach.yourTurnDraw")
+        lastCard(s)?.let { last -> return say("coach.lastCard", tone = Tone.READY, action = if (selected == null) ({ clearMessages(); Feedback.tap(); selected = last }) else null) }
         me.hand.firstOrNull { it.id == selected }?.let { c ->
             return when {
                 targets(s).isNotEmpty() -> say("coach.pickTarget", tone = Tone.READY)
@@ -248,6 +250,9 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
             else -> say("coach.discardPrompt")
         }
     }
+
+    /** She only has to throw this card to win the hand. Also when it is a joker: then the points of the others even count twice. */
+    private fun lastCard(s: GameState): Int? = s.players[seat].hand.singleOrNull()?.id.takeIf { s.current == seat && s.phase == Phase.play }
 
     /** How far she is from opening, in cards: the one number everybody at the table is thinking about. */
     private fun distance(s: GameState): CoachMessage {
@@ -329,6 +334,7 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         val s = state ?: return
         clearMessages()
         val me = s.players[seat]
+        lastCard(s)?.let { selected = it; hinted = setOf(it); return }
         val top = s.discard.lastOrNull()?.label ?: ""
         val h = session.hint()
         said = when (h?.kind) {

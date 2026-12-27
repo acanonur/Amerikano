@@ -587,6 +587,7 @@ private struct GameScreen: View {
     private func stepIndex(_ s: GameState, myTurn: Bool, targets: Bool) -> Int? {
         guard myTurn else { return nil }
         if s.phase == .draw { return 0 }
+        if lastCard(s) != nil { return 2 }
         return (selectedID == nil ? insight.canMeld : targets) ? 1 : 2
     }
 
@@ -628,6 +629,10 @@ private struct GameScreen: View {
                               hint: hurry ? L("coach.hurry") : nil, action: hurry ? { session.hurry() } : nil)
         }
         if s.phase == .draw { return CoachState(CoachMessage(key: "coach.yourTurnDraw"), action: nil) }
+        if let last = lastCard(s) {
+            return CoachState(CoachMessage(key: "coach.lastCard", tone: .ready),
+                              action: selected == nil ? { clearMessages(); Feedback.tap(); selectedID = last } : nil)
+        }
         if let c = selected {
             if !targets.isEmpty { return CoachState(CoachMessage(key: "coach.pickTarget", tone: .ready), action: nil) }
             // A joker she has just swapped off the table cannot be played this turn — say so, never stay silent.
@@ -653,6 +658,12 @@ private struct GameScreen: View {
             return CoachState(CoachMessage(key: "coach.layOffAvailable", tone: .ready), action: { clearMessages(); Feedback.tap(); selectedID = card })
         }
         return CoachState(CoachMessage(key: "coach.discardPrompt"), action: nil)
+    }
+
+    /// She only has to throw this card to win the hand. Also when it is a joker: then the points of the others even count twice.
+    private func lastCard(_ s: GameState) -> Int? {
+        let hand = s.players[mySeat].hand
+        return s.current == mySeat && s.phase == .play && hand.count == 1 ? hand[0].id : nil
     }
 
     /// How far she is from opening, in cards: the one number everybody at the table is thinking about.
@@ -902,6 +913,7 @@ private struct GameScreen: View {
         clearMessages()
         dismissedBanner = session.banner
         let me = s.players[mySeat]
+        if let last = lastCard(s) { selectedID = last; hintIDs = [last]; return }
         guard let h = session.hint() else { local = CoachMessage(key: "coach.noHint"); return }
         switch h.kind {
         case .drawDeck:

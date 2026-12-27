@@ -48,7 +48,10 @@ class DemoScenes(private val playerName: String) {
     fun latePlay(): GameState = late().applying(Action.DrawDeck, 0)
     /** Her turn in the third hand: the points of two hands are written down. */
     fun thirdHand(): GameState = play(3uL) { s -> s.current == 0 && s.phase == Phase.draw && s.handIndex == 2 }
-    fun finishedHand(): GameState = play(3uL) { s -> s.phase == Phase.handOver && s.handIndex == 1 }
+    /** A hand that has just ended. With this deal every line of the result is needed: for checking the layout. */
+    fun finishedHand(seed: ULong = 3uL): GameState = play(seed) { s -> s.phase == Phase.handOver && s.handIndex == 1 }
+    /** The same, but she has won it and leads by two points: for the pictures in the stores. */
+    fun wonHand(): GameState = finishedHand(323uL)
     /** The end of a short game. */
     fun finishedGame(): GameState = play(2uL) { s -> s.phase == Phase.handOver && s.handIndex == s.handCount - 1 }.applying(Action.NextHand, 0)
 }

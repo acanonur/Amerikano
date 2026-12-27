@@ -323,6 +323,7 @@ class Scenes {
         table("29-new-group", { press(L("game.showNewGroup")) }) { demo.table() },
         table("30-arranged", { press(L("hand.autoArrange")) }) { demo.table() },
         table("31-result") { demo.finishedHand() },
+        table("31-won", rest = 0) { demo.wonHand() },                       // the suit signs are still falling
         table("32-game-over") { demo.finishedGame() },
         table("33-help", { press(L("game.help")) }) { demo.table() },
         table("34-goal", { press(L("game.help")); press(L("game.helpThisHand")) }) { demo.opening() },
