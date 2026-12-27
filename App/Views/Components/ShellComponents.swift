@@ -44,6 +44,8 @@ struct RollingPage<Content: View>: View {
     var body: some View {
         ScrollViewReader { reader in
             ScrollView { content }
+                // What rolls up does not run into the clock and the battery sign.
+                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.canvas, ignoresSafeAreaEdges: .top) }
                 .environment(\.roll, { id, place in withAnimation(Theme.anim(0.3)) { reader.scrollTo(id, anchor: place) } })
         }
     }

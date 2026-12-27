@@ -23,7 +23,7 @@ struct HomeView: View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
             GeometryReader { geo in
-                ScrollView {
+                RollingPage {
                     VStack(spacing: Theme.M.l) {
                         profile
                         // Smaller on a small phone: then every button is in sight, also with "Continue".
