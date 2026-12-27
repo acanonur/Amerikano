@@ -140,7 +140,7 @@ private struct GameScreen: View {
                     let scale = tableScale(for: geo.size)
                     let canvas = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
                     content(s, size: canvas, button: buttonHeight(scale))
-                        .environment(\.fingerHeight, Self.finger / scale)
+                        .environment(\.fingerHeight, Theme.M.finger / scale)
                         .frame(width: canvas.width, height: canvas.height, alignment: .top)
                         .scaleEffect(scale, anchor: .top)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
@@ -255,10 +255,8 @@ private struct GameScreen: View {
         return top + bannerHeight + pilesStageHeight + toolbar + hand + gaps
     }
 
-    /// The least height of a button on the glass, however small the table is drawn.
-    private static let finger: CGFloat = 48
     /// "Leave", "Help" and the four tools above the hand.
-    private func buttonHeight(_ scale: CGFloat) -> CGFloat { max(Theme.M.buttonQuiet, (Self.finger / scale).rounded(.up)) }
+    private func buttonHeight(_ scale: CGFloat) -> CGFloat { max(Theme.M.buttonQuiet, (Theme.M.finger / scale).rounded(.up)) }
     /// "This hand: …" and, online, the code of the table.
     private var goalHeight: CGFloat { pt(28 * Theme.letters) }
     private var codeHeight: CGFloat { pt(22 * Theme.letters) }
@@ -579,7 +577,7 @@ private struct GameScreen: View {
         var text: String
         var tone: CoachMessage.Tone
         var action: (() -> Void)?
-        /// A small second line that says what a tap does ("dokunun: beklemeden geçin").
+        /// A small second line: what a tap does ("dokunun: beklemeden geçin"), or how often she may still take a card.
         var hint: String?
         init(_ msg: CoachMessage, hint: String? = nil, action: (() -> Void)? = nil) {
             self.text = msg.text; self.tone = msg.tone; self.hint = hint; self.action = action
@@ -608,7 +606,8 @@ private struct GameScreen: View {
         // 1. a question that waits for her answer
         if let o = session.claimOffer {
             let who = s.players.indices.contains(o.from) ? s.players[o.from].name : ""
-            return CoachState(CoachMessage(key: "coach.claimAsk", args: [who, o.card.label], tone: .ready))
+            return CoachState(CoachMessage(key: "coach.claimAsk", args: [who, o.card.label], tone: .ready),
+                              hint: L("game.claimLeft", max(0, s.config.outOfTurnPickLimit - me.claimsUsed)))
         }
         // 2. a message she just caused (hint, undo result, gentle refusal)
         if let local { return CoachState(local, action: nil) }
@@ -713,7 +712,6 @@ private struct GameScreen: View {
         return HStack(spacing: Theme.M.s) {
             if offer != nil {
                 ClaimQuestion(extraCard: s.config.outOfTurnPickExtraCard,
-                              left: max(0, s.config.outOfTurnPickLimit - me.claimsUsed),
                               onTake: { answer(take: true) }, onPass: { answer(take: false) })
             } else {
                 PileTile(card: s.deck.isEmpty ? nil : .hidden, faceDown: true,

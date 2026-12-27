@@ -328,7 +328,8 @@ Android: through the **internal test** in Play Console (section 9.2) or from And
       B's settings A can be unblocked.
 * [ ] B leaves the running game from the menu: on A a computer takes the seat and the game goes on.
 * [ ] B does nothing for a few minutes: the seat is played for B, and B gets it back with one tap.
-* [ ] Press the side button on A (the host): after about 45 s B is told that the host cannot be reached. Open the game on A again: it goes on.
+* [ ] Press the side button on A (the host): after about 45 s B is told that the host cannot be reached. Open the game on A again: it goes on,
+  and whoever was in turn still has the time that was left.
 * [ ] A leaves the game: B is told that the table has closed and goes back to the menu.
 
 If anything fails, fix it before submitting: the reviewers do exactly these things.

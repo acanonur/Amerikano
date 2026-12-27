@@ -19,14 +19,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -128,11 +132,12 @@ private fun ColumnScope.HandOver(s: GameState, mySeat: Int, last: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ColumnTitles(L("result.thisHand"), L("score.total"))
         val ranking = s.standings
+        val hers = rowInSight()
         for (p in ranking) {
             val leads = p.id == ranking.first().id
             val penalty = p.id != winner && !p.opened && s.config.notOpenedPenalty > 0
             PlayerRow(p, mySeat, listOf(L("result.plus", r.points.getOrElse(p.id) { 0 }), "${p.totalScore}"), listOf(L("result.thisHand"), L("score.total")),
-                if (penalty) L("result.notOpened", s.config.notOpenedPenalty) else if (leads) L("result.leads") else null, warning = penalty, leads = leads)
+                if (penalty) L("result.notOpened", s.config.notOpenedPenalty) else if (leads) L("result.leads") else null, if (p.id == mySeat) hers else Modifier, warning = penalty, leads = leads)
         }
     }
     if (last) Txt(L("result.lastHandDone"), Theme.body, Theme.inkSoft)
@@ -143,35 +148,46 @@ private fun ColumnScope.GameOver(s: GameState, mySeat: Int) {
     val ranking = s.standings
     val first = ranking.first()
     Headline(L("result.gameOver"), if (first.id == mySeat) L("result.championYou") else L("result.champion", first.name)) { Glyph(Glyph.TROPHY, 48.dp, Theme.accent) }
-    Txt(L("result.lowestWins"), Theme.body, Theme.inkSoft)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ColumnTitles(L("score.total"))
+        ColumnTitles(L("score.total"), hint = L("result.lowestWins"))
+        val hers = rowInSight()
         ranking.forEachIndexed { i, p ->
-            PlayerRow(p, mySeat, listOf("${p.totalScore}"), listOf(L("score.total")), L("result.handsWon", p.handsWon), leads = i == 0, place = i + 1)
+            PlayerRow(p, mySeat, listOf("${p.totalScore}"), listOf(L("score.total")), L("result.handsWon", p.handsWon), if (p.id == mySeat) hers else Modifier, leads = i == 0, place = i + 1)
         }
     }
 }
 
+/** On a small phone with large letters her own row could be out of sight. */
 @Composable
-private fun ColumnTitles(vararg titles: String) = Row(Modifier.fillMaxWidth().padding(horizontal = M.s).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(M.s, Alignment.End)) {
-    for (t in titles) FitText(t, Theme.label, Theme.inkSoft, Modifier.width(68.dp), TextAlign.End, maxLines = 2, least = 0.8f)
+private fun rowInSight(): Modifier {
+    val sight = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; sight.bringIntoView() }
+    return Modifier.bringIntoViewRequester(sight)
+}
+
+/** What the numbers mean. `hint`: a word about them, at the left where there is room for it. */
+@Composable
+private fun ColumnTitles(vararg titles: String, hint: String? = null) = Row(Modifier.fillMaxWidth().padding(end = M.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
+    if (hint != null) FitText(hint, Theme.body, Theme.inkSoft, Modifier.weight(1f), TextAlign.Start, least = 0.7f) else Spacer(Modifier.weight(1f))
+    for (t in titles) FitText(t, Theme.label, Theme.inkSoft, Modifier.width(68.dp).clearAndSetSemantics { }, TextAlign.End, least = 0.7f)
 }
 
 /** One player: place, badge, name with a short note, and the points. The last number is the one that counts. */
 @Composable
-private fun PlayerRow(p: PlayerState, mySeat: Int, numbers: List<String>, titles: List<String>, note: String?, warning: Boolean = false, leads: Boolean, place: Int? = null) {
+private fun PlayerRow(p: PlayerState, mySeat: Int, numbers: List<String>, titles: List<String>, note: String?, modifier: Modifier = Modifier, warning: Boolean = false, leads: Boolean, place: Int? = null) {
     val ink = if (leads) Theme.onAccent else Theme.ink
     val name = nameOf(p, mySeat)
     val spoken = (listOfNotNull(place?.let { "$it." }, name, note) + titles.zip(numbers) { t, n -> "$t $n" }).joinToString(", ")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).background(if (leads) Theme.accent else Theme.canvas, RoundedCornerShape(M.radiusChip)).clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = M.s, vertical = 4.dp),
+        modifier.fillMaxWidth().heightIn(min = 50.dp).background(if (leads) Theme.accent else Theme.canvas, RoundedCornerShape(M.radiusChip)).clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = M.s, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
     ) {
         if (place != null) Txt("$place.", Theme.number, ink, Modifier.widthIn(min = 26.dp), maxLines = 1)
         Avatar(p, 34.dp)
         Column(Modifier.weight(1f)) {
             FitText(name, Theme.bodyStrong, ink, align = TextAlign.Start, least = 0.75f)
-            if (note != null) FitText(note, Theme.small, if (leads) Theme.onAccent else if (warning) Theme.warning else Theme.inkSoft, align = TextAlign.Start, maxLines = 2, least = 0.75f)
+            // Always one line: then all rows are in sight on a small phone, hers too.
+            if (note != null) FitText(note, Theme.small, if (leads) Theme.onAccent else if (warning) Theme.warning else Theme.inkSoft, align = TextAlign.Start, least = 0.7f)
         }
         numbers.forEachIndexed { i, n ->
             FitText(n, if (i == numbers.lastIndex) Theme.number.copy(fontWeight = FontWeight.ExtraBold) else Theme.number, ink, Modifier.width(68.dp), TextAlign.End, least = 0.7f)
@@ -203,7 +219,7 @@ private fun ColumnScope.AllHands(s: GameState, mySeat: Int, onHand: (Int) -> Uni
     if (played > 0) Txt(L("score.tapRow"), Theme.body, Theme.inkSoft)
     Row(Modifier.fillMaxWidth().padding(horizontal = M.s), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Spacer(Modifier.width(FIRST))
-        for (p in s.players) FitText(nameOf(p, mySeat), Theme.label, Theme.ink, Modifier.weight(1f), least = 0.7f)
+        for (p in s.players) FitText(nameOf(p, mySeat), Theme.label, Theme.ink, Modifier.weight(1f), least = 0.55f)
     }
     for (i in 0 until played) {
         val shape = RoundedCornerShape(M.radiusChip)

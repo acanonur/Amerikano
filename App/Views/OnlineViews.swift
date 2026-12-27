@@ -78,7 +78,7 @@ struct OnlineMenuView: View {
 
             if mode == .join {
                 ShellSection(title: L("online.code")) {
-                    TextField(L("online.code"), text: $code)
+                    TextField(L("online.code"), text: $code, prompt: Text(L("online.code")).foregroundColor(Theme.inkSoft))
                         .font(Theme.display(30))
                         .foregroundStyle(Theme.ink)
                         .textInputAutocapitalization(.characters)
@@ -169,6 +169,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     /// The host's last heartbeat and when it arrived here (by this phone's own clock).
     private var lastBeat: Date?
     private var lastBeatArrived = Date()
+    private var lastTick = Date()
 
     var isHost: Bool { room.hostUid == user.uid }
 
@@ -257,6 +258,9 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     // MARK: Once a second
 
     private func tick() {
+        // This phone was asleep itself: the host was not silent, nobody was listening.
+        if Date().timeIntervalSince(lastTick) > 5 { lastBeatArrived = Date() }
+        lastTick = Date()
         guard started == nil, !closed else { return }
         tickCount += 1
         if room.quick, let at = room.startsAt {
@@ -454,8 +458,11 @@ struct LobbyView: View {
                 ForEach(0..<emptySeats, id: \.self) { _ in emptyRow }
             }
         }
-        Button { dismiss() } label: { Text(L("online.leave")) }
-            .buttonStyle(DestructiveTextButtonStyle())
+        // The host of a random table has "Start Now" pinned here and "Back" above: a third button would only be half hidden.
+        if !(room.quick && model.isHost) {
+            Button { dismiss() } label: { Text(L("online.leave")) }
+                .buttonStyle(DestructiveTextButtonStyle())
+        }
     }
 
     /// Table of friends. The host chooses how many computers sit with the people; the others see what was chosen.

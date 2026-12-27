@@ -20,6 +20,14 @@ struct ResultView: View {
     }
 
     var body: some View {
+        ScrollViewReader { page in
+            panel
+                // On a small phone with large letters her own row could be out of sight.
+                .onAppear { DispatchQueue.main.async { page.scrollTo(rowID(mySeat)) } }
+        }
+    }
+
+    private var panel: some View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: Theme.M.l) {
@@ -100,9 +108,8 @@ struct ResultView: View {
                      text: first.id == mySeat ? L("result.championYou") : L("result.champion", first.name),
                      person: first.id, trophy: true)
         }
-        Text(L("result.lowestWins")).font(Theme.body).foregroundStyle(Theme.inkSoft)
         VStack(spacing: pt(6)) {
-            columns([L("score.total")])
+            columns([L("score.total")], hint: L("result.lowestWins"))
             ForEach(Array(ranking.enumerated()), id: \.element.id) { i, p in
                 row(p, numbers: ["\(p.totalScore)"], note: L("result.handsWon", p.handsWon), leader: i == 0, place: i + 1)
             }
@@ -129,18 +136,19 @@ struct ResultView: View {
     }
 
     private var numberWidth: CGFloat { pt(64) }
+    private func rowID(_ seat: Int) -> String { "row \(seat)" }
 
-    private func columns(_ titles: [String]) -> some View {
+    /// What the numbers mean. `hint`: a word about them, at the left where there is room for it.
+    private func columns(_ titles: [String], hint: String? = nil) -> some View {
         HStack(spacing: Theme.M.s) {
-            Spacer(minLength: 0)
+            Text(hint ?? "").font(Theme.body).frame(maxWidth: .infinity, alignment: .leading).accessibilityHidden(hint == nil)
             ForEach(titles, id: \.self) { t in
-                Text(t).multilineTextAlignment(.trailing).frame(width: numberWidth, alignment: .trailing)
+                Text(t).font(Theme.label).frame(width: numberWidth, alignment: .trailing).accessibilityHidden(true)
             }
         }
-        .font(Theme.label).foregroundStyle(Theme.inkSoft)
-        .lineLimit(2).minimumScaleFactor(0.8)
-        .padding(.horizontal, Theme.M.s)
-        .accessibilityHidden(true)
+        .foregroundStyle(Theme.inkSoft)
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .padding(.trailing, Theme.M.s)
     }
 
     /// One player: place, badge, name with a short note, and the points. The last number is the one that counts.
@@ -151,11 +159,12 @@ struct ResultView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).lineLimit(1).minimumScaleFactor(0.7)
                 if let note {
+                    // Always one line: then all rows are in sight on a small phone, hers too.
                     Text(note).font(Theme.small).foregroundStyle(leader ? Theme.onAccent : (warning ? Theme.warning : Theme.inkSoft))
-                        .fixedSize(horizontal: false, vertical: true)          // with large letters it takes a second line
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
-            .padding(.vertical, pt(4))
+            .padding(.vertical, pt(2))
             Spacer(minLength: 0)
             ForEach(Array(numbers.enumerated()), id: \.offset) { i, n in
                 Text(n).font(i == numbers.count - 1 ? Theme.number.weight(.bold) : Theme.number)
@@ -165,9 +174,10 @@ struct ResultView: View {
         }
         .foregroundStyle(leader ? Theme.onAccent : Theme.ink)
         .padding(.horizontal, Theme.M.s)
-        .frame(minHeight: pt(56))
+        .frame(minHeight: pt(50))
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
             .fill(leader ? Theme.accent : Theme.canvas))
+        .id(rowID(p.id))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(([place.map { "\($0)." }, ScoreText.name(p, mySeat: mySeat), note].compactMap { $0 }
                              + (over ? [L("score.total") + " " + numbers[0]]

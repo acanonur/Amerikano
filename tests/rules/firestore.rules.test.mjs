@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
-  Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp,
+  Timestamp, addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp,
   setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 
@@ -338,9 +338,8 @@ describe('a random table from start to finish, as the app plays it', () => {
       await assertSucceeds(addDoc(collection(burak, 'rooms/QKTBL/actions'),
         { uid: 'burak', action, createdAt: serverTimestamp(), expireAt: inHours(48) }));
     }
-    const moves = await assertSucceeds(getDocs(query(collection(ayse, 'rooms/QKTBL/actions'),
-      where('createdAt', '>', Timestamp.fromMillis(Date.now() - 5_000)))));
-    assert.equal(moves.size, 2);
+    const moves = await assertSucceeds(getDocs(query(collection(ayse, 'rooms/QKTBL/actions'), orderBy('createdAt'))));
+    assert.deepEqual(moves.docs.map((m) => m.data().action), ['{"drawDeck":{}}', '{"leaveTable":{}}']);
     for (const m of moves.docs) await assertSucceeds(deleteDoc(m.ref));
 
     // the guest watches the room (heartbeat, "abandoned") but cannot change it

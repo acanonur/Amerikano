@@ -80,7 +80,7 @@ private const val MAX_WIDTH = 720f
 /** "This hand: …" and the code of the table, for letters of normal size. */
 private const val GOAL = 28f
 private const val CODE = 22f
-private const val BANNER = 104f
+internal const val BANNER = 104f
 /** The two piles while somebody draws, and the row that takes their place while she plays. */
 private const val PILES = 190f
 private const val ACTIONS = 76f
@@ -164,7 +164,7 @@ private fun Waiting(silent: Boolean, onExit: () -> Unit) = Column(
  * The table never scrolls. The size depends only on the screen, the card size and the text size, never on the game, so
  * nothing jumps while she plays. Big phones and tablets get 1.
  */
-private fun tableScale(width: Float, height: Float, font: Float, finger: Float): Float {
+internal fun tableScale(width: Float, height: Float, font: Float, finger: Float): Float {
     var scale = 1f
     while (scale > 0.56f) {
         if (worstCase(width / scale, Heights(font, maxOf(M.buttonQuiet.value, finger / scale))) <= height / scale) return scale
@@ -228,7 +228,7 @@ private fun Table(table: TableState, s: GameState, width: Float, height: Float) 
                 TableSection(table, s, size.oneLineTable, own, FlightBoard.hiddenOnTable(moving, s), Modifier.weight(1f).spot(Spot.Table))
                 CoachBanner(table.coach(s), myTurn, table.step(s), Modifier.height(h.banner.dp))
                 Box(Modifier.fillMaxWidth().height(stage.dp)) {
-                    if (playing) Actions(table, s, me) else Piles(table, s, me, canDraw = myTurn, landing = moving.any { it.kind == Move.Kind.discard })
+                    if (playing) Actions(table, s, me) else Piles(table, s, canDraw = myTurn, landing = moving.any { it.kind == Move.Kind.discard })
                 }
             }
             HandToolbar(
@@ -360,14 +360,12 @@ private fun Actions(table: TableState, s: GameState, me: PlayerState) {
  * name it already: it is the one she would get.
  */
 @Composable
-private fun Piles(table: TableState, s: GameState, me: PlayerState, canDraw: Boolean, landing: Boolean) = Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(M.s)) {
+private fun Piles(table: TableState, s: GameState, canDraw: Boolean, landing: Boolean) = Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(M.s)) {
     val session = table.session
     val next = s.discard.lastOrNull()
     val top = if (landing) s.discard.getOrNull(s.discard.size - 2) else next
     val offer = session.claimOffer
-    if (offer != null) ClaimQuestion(
-        s.config.outOfTurnPickExtraCard, (s.config.outOfTurnPickLimit - me.claimsUsed).coerceAtLeast(0), Modifier.weight(1f), onTake = { table.answer(true) }, onPass = { table.answer(false) },
-    ) else PileTile(
+    if (offer != null) ClaimQuestion(s.config.outOfTurnPickExtraCard, Modifier.weight(1f), onTake = { table.answer(true) }, onPass = { table.answer(false) }) else PileTile(
         if (s.deck.isEmpty()) null else Card.hidden, L(if (canDraw) "game.drawDeck" else "game.deck"), L("game.drawDeckCount", s.deck.size), Spot.Deck, Modifier.weight(1f), faceDown = true,
         gold = canDraw, onClick = if (canDraw) ({ table.draw(Action.DrawDeck) }) else null,
     )

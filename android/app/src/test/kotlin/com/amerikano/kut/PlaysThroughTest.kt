@@ -75,7 +75,7 @@ class PlaysThroughTest {
             offers(L("game.showNewGroup")) -> { touch(L("game.showNewGroup")); played.groups += 1 }
             else -> {
                 val card = s.players[0].hand.let { hand -> Advisor.hint(s, 0).discardID?.let { id -> hand.first { it.id == id } } ?: hand.last() }
-                touch(L10n.cardName(card), corner = true)
+                touch(card)
                 touch(L("game.discardCard", card.label))
                 played.turns += 1
             }
@@ -104,7 +104,7 @@ class PlaysThroughTest {
         touch(L("game.drawDeck")); pass(1_000)
         touch(L("game.arrangeMyself")); pass(500)
         val hand = session.state!!.players[0].hand
-        fun put(rank: Int, suit: Suit) { touch(L10n.cardName(hand.first { it.rank == rank && it.suit == suit }), corner = true); pass(400) }
+        fun put(rank: Int, suit: Suit) { touch(hand.first { it.rank == rank && it.suit == suit }); pass(400) }
         for (rank in listOf(7, 9, 11)) for (suit in listOf(Suit.CLUBS, Suit.SPADES, Suit.HEARTS)) put(rank, suit)
         touch(L("tray.finishHand")); pass(500)
         assertEquals("not ready yet, so nothing happens", Phase.play, session.state!!.phase)
@@ -122,7 +122,7 @@ class PlaysThroughTest {
         assertTrue(session.state!!.players[0].opened)
         // Laying off starts one turn later, so she throws a card first and waits for her next turn.
         val before = session.state!!.players[0].hand.first { it.rank == 13 }
-        touch(L10n.cardName(before), corner = true); touch(L("game.discardCard", before.label))
+        touch(before); touch(L("game.discardCard", before.label))
         var looks = 0
         while (session.state!!.run { current != 0 || phase != Phase.draw }) {
             check(looks++ < 400) { "her turn does not come" }
@@ -132,7 +132,7 @@ class PlaysThroughTest {
         pass(300)
         touch(L("game.drawDeck")); pass(1_000)
         val six = session.state!!.players[0].hand.first { it.rank == 6 && it.suit == Suit.DIAMONDS }
-        touch(L10n.cardName(six), corner = true)
+        touch(six)
         pass(500)
         val run = session.state!!.melds.first { it.owner == 0 && it.kind == GroupKind.run }
         touch(run.cards.take(2).joinToString(", ") { L10n.cardName(it) }); pass(1_000)
@@ -156,7 +156,7 @@ class PlaysThroughTest {
         pass(1_000)
         val run = melds.last().cards.joinToString(", ") { L10n.cardName(it) }
         assertFalse("this test needs a table that is full", wholeInSight(run))
-        touch(L10n.cardName(session.state!!.players[0].hand.first { it.rank == 10 }), corner = true); pass(1_000)
+        touch(session.state!!.players[0].hand.first { it.rank == 10 }); pass(1_000)
         assertTrue("she can see the group she is asked to tap", wholeInSight(run))
         touch(run); pass(1_000)
         assertEquals("the ten is on the table", 4, session.state!!.melds.last().cards.size)
@@ -169,14 +169,14 @@ class PlaysThroughTest {
         fun next() { pass(1_000); touch(L("common.next")); pass(1_000) }
         pass(1_000)
         assertTrue("she can go on without knowing what to do", offers(L("common.next")))
-        touch(L10n.cardName(lessonCard(7)), corner = true); next()
+        touch(lessonCard(7)); next()
         next()
         assertFalse("now she has to draw", offers(L("common.next")))
         touch(L("game.drawDeck")); next()
         touch(L("hand.autoArrange")); next()
         touch(L("coach.openReady")); pass(1_000)                      // the banner is what this step is about
         touch(L("tray.put")); next()
-        touch(L10n.cardName(lessonCard(13)), corner = true)
+        touch(lessonCard(13))
         touch(L("game.discardCard", ""))
         pass(1_000)
         touch(L("tutorial.playReal"))

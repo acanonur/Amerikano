@@ -148,15 +148,12 @@ private fun SmallPile(card: Card?, title: String, detail: String, spot: Spot, mo
     }
 }
 
-/** "Do you want this card?": two buttons of the same size in the place of the deck. */
+/** "Do you want this card?": two buttons of the same size in the place of the deck. What it costs to take the card is on the button that takes it. */
 @Composable
-fun ClaimQuestion(extraCard: Boolean, left: Int, modifier: Modifier = Modifier, onTake: () -> Unit, onPass: () -> Unit) {
-    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        AppButton(L("claim.take"), ButtonKind.READY, onClick = onTake)
-        AppButton(L("claim.pass"), ButtonKind.ON_FELT, onClick = onPass)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            FitText((if (extraCard) L("game.claimDetail") + "\n" else "") + L("game.claimLeft", left), Theme.small, Theme.onFelt, maxLines = 3, least = 0.7f)
-        }
+fun ClaimQuestion(extraCard: Boolean, modifier: Modifier = Modifier, onTake: () -> Unit, onPass: () -> Unit) {
+    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(M.s)) {
+        AppButton(L("claim.take"), ButtonKind.READY, Modifier.weight(1f).fillMaxWidth(), detail = if (extraCard) L("game.claimDetail") else null, onClick = onTake)
+        AppButton(L("claim.pass"), ButtonKind.ON_FELT, Modifier.weight(1f).fillMaxWidth(), onClick = onPass)
     }
 }
 

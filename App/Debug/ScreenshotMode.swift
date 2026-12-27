@@ -14,7 +14,11 @@ enum ScreenshotMode {
         case login, home
         case homeContinue = "home-continue"
         case newGame = "newgame"
-        case rules, settings, tutorial
+        case rules, settings
+        // The steps of the lesson, played up to there; "done" is after she has done what the step asks for.
+        case tutorial
+        case lesson2 = "lesson-2", lesson3 = "lesson-3", lesson4Done = "lesson-4-done", lesson5 = "lesson-5"
+        case lesson6 = "lesson-6", lesson6Done = "lesson-6-done", lesson7 = "lesson-7"
         // The table (see DemoScenes): her first turn, in full swing, a question about a thrown card, the opening tray,
         // the tray while she fills it herself, the tray for a new group, the question before leaving, the end of a hand and
         // the end of a game.
@@ -96,7 +100,7 @@ enum ScreenshotMode {
             return AnyView(RulesView(onBack: {}))
         case .settings:
             return AnyView(SettingsView(onBack: {}, onNewGame: {}))
-        case .tutorial:
+        case .tutorial, .lesson2, .lesson3, .lesson4Done, .lesson5, .lesson6, .lesson6Done, .lesson7:
             return AnyView(TutorialView { _ in })
         case .delete:
             return AnyView(AccountDeletionView(onClose: {}))
@@ -130,6 +134,13 @@ enum ScreenshotMode {
 
     @MainActor private static func game(_ state: GameState?) -> AnyView {
         AnyView(GameView(session: HostSession(state: state ?? scenes.firstTurn(), mySeat: 0), onExit: {}))
+    }
+
+    /// How far the lesson plays by itself.
+    static var lesson: (step: Int, done: Bool)? {
+        let parts = (screen?.rawValue ?? "").split(separator: "-")
+        guard parts.first == "lesson", parts.count > 1, let step = Int(parts[1]) else { return nil }
+        return (step, parts.last == "done")
     }
 
     /// The tray screens open the tray by themselves.

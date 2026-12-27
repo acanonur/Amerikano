@@ -432,7 +432,8 @@ struct HandView: View {
         CardView(c, width: cardW,
                  selected: selectedID == c.id,
                  inTray: trayIDs.contains(c.id),
-                 isNew: arrange.newIDs.contains(c.id))
+                 isNew: arrange.newIDs.contains(c.id),
+                 raised: dragging)
             .overlay {
                 if hintIDs.contains(c.id) {
                     RoundedRectangle(cornerRadius: cardW * 0.10, style: .continuous)
@@ -442,7 +443,6 @@ struct HandView: View {
             .spot(.card(c.id))
             .opacity(flyingIDs.contains(c.id) ? 0 : 1)
             .scaleEffect(dragging ? 1.08 : 1)
-            .shadow(color: .black.opacity(dragging ? 0.35 : 0), radius: dragging ? 14 : 0, y: 6)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onTap(c.id) }
             // The gesture sits BEFORE .position so its hit area is the card, not the whole hand.

@@ -261,9 +261,10 @@ final class RoomService {
         ])
     }
 
+    /// The host: every move of the others, in the order in which the server got them. All of them belong to this game, and what
+    /// has been read is deleted. This phone's clock has no say in it: when it ran a little fast, a move looked too old.
     func listenActions(code: String, _ handler: @escaping (String, Action) -> Void) {
-        listeners.append(rooms().document(code).collection("actions")
-            .whereField("createdAt", isGreaterThan: Timestamp(date: Date().addingTimeInterval(-5)))
+        listeners.append(rooms().document(code).collection("actions").order(by: "createdAt")
             .addSnapshotListener { snap, _ in
                 for change in snap?.documentChanges ?? [] where change.type == .added {
                     let d = change.document.data()

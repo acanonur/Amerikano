@@ -10,6 +10,8 @@ struct CardView: View {
     var selected = false
     var inTray = false
     var isNew = false
+    /// A finger is carrying it.
+    var raised = false
     var fourColor: Bool? = nil
 
     init(_ card: Card,
@@ -18,6 +20,7 @@ struct CardView: View {
          selected: Bool = false,
          inTray: Bool = false,
          isNew: Bool = false,
+         raised: Bool = false,
          fourColor: Bool? = nil) {
         self.card = card
         self.width = width
@@ -25,6 +28,7 @@ struct CardView: View {
         self.selected = selected
         self.inTray = inTray
         self.isNew = isNew
+        self.raised = raised
         self.fourColor = fourColor
     }
 
@@ -51,8 +55,10 @@ struct CardView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            // Only the card throws a shadow. On the whole view it would also lie around every number and suit.
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(hidden ? Theme.cardBack : Theme.cardFace)
+                .shadow(color: .black.opacity(raised ? 0.45 : selected ? 0.36 : 0.18), radius: raised || selected ? 14 : 8, y: raised ? 6 : 3)
             if hidden {
                 lattice
             } else if card.isJoker {
@@ -81,7 +87,6 @@ struct CardView: View {
             }
         }
         .offset(y: selected ? -HandLayout.liftRoom : 0)
-        .shadow(color: .black.opacity(selected ? 0.36 : 0.18), radius: selected ? 14 : 8, y: 3)
         .animation(Theme.anim(0.15), value: selected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(hidden ? L("a11y.faceDown") : L10n.cardName(card))

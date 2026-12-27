@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.amerikano.core.Action
 import com.amerikano.core.Card
 import com.amerikano.core.Meld
+import com.amerikano.core.Phase
 import com.amerikano.core.Solver
 import com.amerikano.core.Tutorial
 import com.amerikano.core.applying
@@ -78,6 +79,8 @@ private enum class Aim { GOAL, PILES, TRAY, BANNER, BUTTON, HAND }
 private const val STEPS = 7
 /** These steps only show something. Without a way forward from the start she would see nothing but "skip the lesson". */
 private val JUST_LOOKING = setOf(1, 2, 5)
+/** In these she does something, and then a sentence says what came of it. */
+private val DOING = setOf(3, 4, 6)
 
 /** One real hand with prepared cards, one idea per step. Every step waits for her; nothing plays by itself. */
 private class Lesson(scope: CoroutineScope) {
@@ -164,17 +167,26 @@ fun TutorialScreen(onEnd: (TutorialEnd) -> Unit) {
     WhiteClock()
     Box(Modifier.fillMaxSize().felt().catchTouches()) {
         if (lesson.finished) Finished(onEnd) else {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-            val density = LocalDensity.current
-            val scale = (maxHeight.value / 800f).coerceIn(0.6f, 1f)
-            CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
-                LessonTable(lesson, minOf(maxWidth.value / scale, 560f)) { aim -> Modifier.onGloballyPositioned { places[aim] = it.boundsInRoot() } }
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+                val density = LocalDensity.current
+                // The most room is needed when her cards lie in three rows: she has arranged them.
+                val scale = (maxHeight.value / (620f + 170f * density.fontScale)).coerceIn(0.6f, 1f)
+                CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+                    LessonTable(lesson, minOf(maxWidth.value / scale, 560f)) { aim -> Modifier.onGloballyPositioned { places[aim] = it.boundsInRoot() } }
+                }
             }
-        }
-        Spotlight(
-            when (lesson.step) { 1 -> listOf(Aim.HAND); 2 -> listOf(Aim.GOAL); 3 -> listOf(Aim.PILES); 4 -> listOf(Aim.BUTTON); 5 -> listOf(Aim.BANNER); 6 -> listOf(Aim.TRAY); else -> listOf(Aim.HAND, Aim.BUTTON) }
-                .mapNotNull { places[it] },
-        ) { Bubble(lesson, skip) }
+            Spotlight(
+                // What to touch, and once she has done it, what came of it.
+                when (lesson.step) {
+                    1 -> listOf(Aim.HAND)
+                    2 -> listOf(Aim.GOAL)
+                    3 -> listOf(if (lesson.done) Aim.HAND else Aim.PILES)
+                    4 -> listOf(if (lesson.done) Aim.HAND else Aim.BUTTON)
+                    5 -> listOf(Aim.BANNER)
+                    6 -> listOf(Aim.TRAY)
+                    else -> listOf(Aim.HAND, Aim.BUTTON)
+                }.mapNotNull { places[it] },
+            ) { Bubble(lesson, skip) }
         }
     }
 }
@@ -184,16 +196,19 @@ private fun LessonTable(lesson: Lesson, width: Float, aim: (Aim) -> Modifier) {
     val s = lesson.game
     val inner = (width - 2 * M.gutter.value).dp
     val card = lesson.cards.firstOrNull { it.id == lesson.selected }
+    // As at the real table: the tray takes the place of everything above her cards.
+    val tray = lesson.trayOpen && !lesson.opened
     Column(Modifier.widthIn(max = width.dp).fillMaxSize().padding(M.gutter, M.s), verticalArrangement = Arrangement.spacedBy(M.m)) {
         FitText(L("game.goal", L10n.contractPhrase(s.contract)), Theme.bodyStrong, Theme.onFelt, aim(Aim.GOAL).fillMaxWidth().heightIn(min = 36.dp), maxLines = 2, least = 0.8f)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
-                lesson.opened -> Groups(s.melds.filter { it.owner == 0 }, L("table.mine"), Theme.onFelt)
-                lesson.trayOpen -> Column(aim(Aim.TRAY).fillMaxWidth().background(Theme.surface, RoundedCornerShape(M.radiusPanel)).padding(M.m), verticalArrangement = Arrangement.spacedBy(M.s)) {
+                lesson.opened -> Groups(s.melds.filter { it.owner == 0 }, L("table.mine"), Theme.onFelt, aim(Aim.TRAY))
+                tray -> Column(aim(Aim.TRAY).fillMaxWidth().background(Theme.surface, RoundedCornerShape(M.radiusPanel)).padding(M.m), verticalArrangement = Arrangement.spacedBy(M.s)) {
                     val hand = lesson.cards.associateBy { it.id }
                     Groups(lesson.groups.mapIndexedNotNull { i, ids -> Meld.make(ids.mapNotNull { hand[it] }, allowJokers = false, config = s.config, id = i) }, L("tray.title"), Theme.ink)
                     if (lesson.step == 6) AppButton(L("tray.put"), ButtonKind.READY, onClick = lesson::putDown)
                 }
+                lesson.step > 3 -> PileStrip(s.deck.size, s.discard.lastOrNull(), "", Modifier.height(76.dp))
                 else -> Row(aim(Aim.PILES).height(190.dp), horizontalArrangement = Arrangement.spacedBy(M.s)) {
                     val canDraw = lesson.step == 3 && !lesson.done
                     val top = s.discard.lastOrNull()
@@ -203,23 +218,30 @@ private fun LessonTable(lesson: Lesson, width: Float, aim: (Aim) -> Modifier) {
             }
         }
         val ready = lesson.groups.isNotEmpty() && !lesson.opened
-        val coach = when {
-            lesson.step == STEPS && card != null -> Coach(L("coach.discardConfirm", card.label))
-            lesson.opened -> Coach(L("coach.opened"))
-            ready -> Coach(L("coach.openReady"), Tone.READY, action = lesson::showTray)
-            lesson.step > 3 || lesson.done && lesson.step == 3 -> Coach(L("coach.arrange"))
-            else -> Coach(L("coach.yourTurnDraw"))
+        if (!tray) {
+            val coach = when {
+                lesson.opened -> Coach(if (card != null) L("coach.discardConfirm", card.label) else L("coach.discardPrompt"))
+                // The banner is what step 5 is about.
+                ready -> Coach(L("coach.openReady"), Tone.READY, action = if (lesson.step == 5) lesson::showTray else null)
+                lesson.step > 3 || lesson.done && lesson.step == 3 -> Coach(L("coach.arrange"))
+                else -> Coach(L("coach.yourTurnDraw"))
+            }
+            CoachBanner(coach, myTurn = true, step = if (lesson.step < 3 || lesson.step == 3 && !lesson.done) 0 else if (lesson.opened) 2 else 1, modifier = aim(Aim.BANNER).height((BANNER * LocalDensity.current.fontScale).dp))
+            // The next button is always in the same place; what cannot be done yet is quiet, never faded.
+            if (lesson.step == STEPS) AppButton(if (card != null) L("game.discardCard", card.label) else L("game.step.discard"), if (card != null) ButtonKind.PRIMARY else ButtonKind.QUIET, aim(Aim.BUTTON).fillMaxWidth(), height = M.buttonPrimary, onClick = lesson::discard)
+            else AppButton(L("hand.autoArrange"), if (lesson.step == 4 && !lesson.done) ButtonKind.PRIMARY else ButtonKind.QUIET, aim(Aim.BUTTON).fillMaxWidth(), height = M.buttonPrimary, onClick = lesson::arrange)
         }
-        CoachBanner(coach, myTurn = true, step = if (lesson.step < 3 || lesson.step == 3 && !lesson.done) 0 else if (lesson.opened) 2 else 1, modifier = aim(Aim.BANNER).height((104 * LocalDensity.current.fontScale).dp))
-        // The next button is always in the same place; what cannot be done yet is quiet, never faded.
-        if (lesson.step == STEPS) AppButton(if (card != null) L("game.discardCard", card.label) else L("game.step.discard"), if (card != null) ButtonKind.PRIMARY else ButtonKind.QUIET, aim(Aim.BUTTON).fillMaxWidth(), height = M.buttonPrimary, onClick = lesson::discard)
-        else AppButton(L("hand.autoArrange"), if (lesson.step == 4 && !lesson.done) ButtonKind.PRIMARY else ButtonKind.QUIET, aim(Aim.BUTTON).fillMaxWidth(), height = M.buttonPrimary, onClick = lesson::arrange)
-        HandView(lesson.cards, lesson.hand, lesson.cards.size, inner, 92.dp, aim(Aim.HAND), selected = lesson.selected, onTap = lesson::tap)
+        // A place is kept free for the card she draws, so no other card moves. The drawn card gets a frame.
+        HandView(
+            lesson.cards, lesson.hand, lesson.cards.size + (if (s.phase == Phase.draw) 1 else 0), inner, 92.dp, aim(Aim.HAND), selected = lesson.selected,
+            onTray = if (tray) lesson.groups.flatten().toSet() else emptySet(),
+            hinted = if (lesson.step == 3 && lesson.done) setOf(lesson.cards.last().id) else emptySet(), onTap = lesson::tap,
+        )
     }
 }
 
 @Composable
-private fun Groups(melds: List<Meld>, title: String, ink: Color) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(M.s)) {
+private fun Groups(melds: List<Meld>, title: String, ink: Color, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(M.s)) {
     Txt(title, Theme.bodyStrong, ink)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(M.s), verticalArrangement = Arrangement.spacedBy(M.s)) { for (m in melds) MeldView(m, 56.dp) }
 }
@@ -252,7 +274,7 @@ private fun Bubble(lesson: Lesson, onSkip: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(M.m),
     ) {
         Txt("${lesson.step} / $STEPS", Theme.label, Theme.inkSoft)
-        Txt(L("tutorial.step${lesson.step}"), Theme.body, Theme.ink, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Txt(L(if (lesson.done && lesson.step in DOING) "tutorial.step${lesson.step}.done" else "tutorial.step${lesson.step}"), Theme.body, Theme.ink, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (lesson.step < STEPS && (lesson.done || lesson.step in JUST_LOOKING)) AppButton(L("common.next"), ButtonKind.PRIMARY, onClick = lesson::next)
         AppButton(L("common.skip"), ButtonKind.QUIET, onClick = onSkip)
     }

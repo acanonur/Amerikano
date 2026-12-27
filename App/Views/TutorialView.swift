@@ -60,8 +60,9 @@ struct HowToView: View {
 
 // MARK: - The tutorial
 
-/// A real hand on a scripted deal (`Tutorial.scriptedState`), 7 steps, one idea each. A dimmed backdrop with a
-/// spotlight, one sentence, `Devam` and `Geç`. Every step waits for the real gesture; nothing plays for her.
+/// One real hand with prepared cards (`Tutorial.lessonState`), 7 steps, one idea each. It is drawn with the same parts as the real
+/// table, so that nothing looks different when she plays. A dimmed backdrop with a spotlight, one sentence, `Devam` and `Geç`.
+/// Every step waits for the real gesture; nothing plays for her.
 struct TutorialView: View {
     @EnvironmentObject var settings: AppSettings
     let onFinish: (TutorialOutcome) -> Void
@@ -70,209 +71,172 @@ struct TutorialView: View {
 
     @State private var game: GameState?
     @State private var step = 1
+    /// She has done what this step asks for.
     @State private var stepDone = false
-    @State private var order: [Int] = []
-    @State private var drawn = false
-    @State private var newCardID: Int?
+    @StateObject private var arrange = HandArrangeState()
+    /// Her opening, once the cards are arranged.
     @State private var opening: [[Int]] = []
-    @State private var arranged = false
     @State private var showTray = false
-    @State private var opened = false
     @State private var selectedID: Int?
     @State private var finished = false
-    @State private var dragID: Int?
-    @State private var dragOffset: CGSize = .zero
+    /// The table is measured again when the letters change their size (`Theme.letters`).
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Theme.feltGradient.ignoresSafeArea()
-                if let g = game { table(g, geo) }
+                FeltBackground()
+                if let g = game {
+                    // Laid out on a larger canvas and drawn smaller on a small phone, like the real table (`GameScreen.tableScale`).
+                    let _ = typeSize
+                    let scale = Self.scale(height: geo.size.height)
+                    let canvas = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
+                    table(g, width: max(240, min(canvas.width, pt(560)) - 2 * Theme.M.gutter))
+                        .environment(\.fingerHeight, Theme.M.finger / scale)
+                        .frame(width: canvas.width, height: canvas.height, alignment: .top)
+                        .scaleEffect(scale, anchor: .top)
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                }
                 if finished { finishPanel }
             }
         }
         .overlayPreferenceValue(TutorialTargetKey.self) { anchors in spotlight(anchors) }
         .animation(Theme.anim(0.25), value: step)
+        .animation(Theme.anim(0.25), value: stepDone)
         .onAppear(perform: setup)
         .whiteClock()
     }
 
-    // MARK: Setup
+    /// The most room is needed when her cards lie in three rows: she has arranged them.
+    private static func scale(height: CGFloat) -> CGFloat {
+        min(1, max(0.6, height / pt(620 + 170 * Theme.letters)))
+    }
 
     private func setup() {
         guard game == nil else { return }
         let g = Tutorial.lessonState(playerName: L("common.you"), botNames: ["Ayşe", "Mehmet", "Zeynep"])
         game = g
-        order = g.players[0].hand.map { $0.id }
+        arrange.reset(hand: g.players[0].hand)
+        #if DEBUG
+        playForPhotograph()
+        #endif
     }
 
     // MARK: Table
 
-    private func handCards(_ g: GameState) -> [Card] {
-        let byID = Dictionary(uniqueKeysWithValues: g.players[0].hand.map { ($0.id, $0) })
-        return order.compactMap { byID[$0] }
-    }
-
-    private func table(_ g: GameState, _ geo: GeometryProxy) -> some View {
-        let compact = geo.size.height < 760
-        let perRow = compact ? 7 : 5
-        let gap = pt(6)
-        let availW = min(geo.size.width, pt(560)) - 2 * Theme.M.gutter
-        let cardW = min(pt(96), (availW - CGFloat(perRow - 1) * gap) / CGFloat(perRow))
-        return VStack(spacing: compact ? 8 : 12) {
+    private func table(_ g: GameState, width: CGFloat) -> some View {
+        let me = g.players[0]
+        let selected = me.hand.first { $0.id == selectedID }
+        // As at the real table: the tray takes the place of everything above her cards.
+        let tray = showTray && !me.opened
+        return VStack(spacing: Theme.M.m) {
             Text(L("game.goal", L10n.contractPhrase(g.contract)))
                 .font(Theme.bodyStrong)
                 .foregroundStyle(Theme.onFelt)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, Theme.M.xs)
+                .lineLimit(2).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: pt(36))
                 .tutorialTarget(.goal)
-
-            middle(g, compact: compact, availW: availW)
-            banner(g)
-            Spacer(minLength: 0)
-            stageButton(g)
-            handGrid(handCards(g), width: cardW, perRow: perRow, gap: gap)
+            middle(g, me: me, tray: tray)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !tray {
+                banner(me: me, selected: selected)
+                stageButton(selected: selected)
+            }
+            // A place is kept free for the card she draws, so no other card moves. The drawn card gets a frame.
+            HandView(hand: me.hand, arrange: arrange, room: me.hand.count + (g.phase == .draw ? 1 : 0), containerWidth: width,
+                     cardW: pt(92), selectedID: selectedID, trayIDs: tray ? Set(opening.flatMap { $0 }) : [],
+                     hintIDs: step == 3 && stepDone ? Set(me.hand.suffix(1).map { $0.id }) : [], onTap: tap)
                 .tutorialTarget(.hand)
         }
-        .padding(.horizontal, Theme.M.gutter)
         .padding(.vertical, Theme.M.s)
-        .frame(maxWidth: pt(560))
-        .frame(maxWidth: .infinity)
+        .frame(width: width)
     }
 
-    // MARK: Middle area: piles, then the opening tray, then the groups on the table
-
-    @ViewBuilder private func middle(_ g: GameState, compact: Bool, availW: CGFloat) -> some View {
-        if opened {
-            VStack(alignment: .leading, spacing: Theme.M.s) {
-                Text(L("table.mine")).font(Theme.label).foregroundStyle(Theme.onFelt)
-                FlowLayout(spacing: Theme.M.m) {
-                    ForEach(g.melds) { MeldView($0, width: pt(compact ? 40 : 48), showCaption: false) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } else if showTray {
-            trayView(g, availW: availW)
-        } else {
-            pilesView(g, compact: compact)
-        }
-    }
-
-    private func pilesView(_ g: GameState, compact: Bool) -> some View {
-        let top = g.discard.last ?? Card.hidden
-        let canDraw = step == 3 && !drawn
-        return HStack(alignment: .top, spacing: Theme.M.xl) {
-            pileButton(Card.hidden, faceDown: true, label: L("game.drawDeck"), compact: compact, enabled: canDraw) {
-                draw(.drawDeck)
-            }
-            pileButton(top, faceDown: false, label: L("game.drawDiscard", L10n.cardName(top)), compact: compact, enabled: canDraw) {
-                draw(.drawDiscard)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .tutorialTarget(.piles)
-    }
-
-    private func pileButton(_ card: Card, faceDown: Bool, label: String, compact: Bool, enabled: Bool,
-                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: Theme.M.xs) {
-                CardView(card, width: pt(compact ? 60 : 76), faceDown: faceDown)
-                Text(label)
-                    .font(Theme.label)
-                    .foregroundStyle(Theme.onFelt)
-                    .multilineTextAlignment(.center)
-                    .frame(width: pt(150))
-            }
-            .frame(minHeight: Theme.M.minTap)
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-    }
-
-    private func trayView(_ g: GameState, availW: CGFloat) -> some View {
-        let byID = Dictionary(uniqueKeysWithValues: g.players[0].hand.map { ($0.id, $0) })
-        return VStack(alignment: .leading, spacing: Theme.M.s) {
-            Text(L("tray.title")).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-            FlowLayout(spacing: Theme.M.s) {
-                ForEach(opening.indices, id: \.self) { i in
-                    let cards = opening[i].compactMap { byID[$0] }
-                    VStack(spacing: Theme.M.xs) {
-                        HStack(spacing: pt(4)) { ForEach(cards) { CardView($0, width: pt(48), inTray: true) } }
-                        if let m = Meld.make(from: cards, allowJokers: true, config: g.config) {
-                            Text(L("tray.ok", L10n.groupName(kind: m.kind, size: cards.count)))
-                                .font(Theme.label).foregroundStyle(Theme.success)
-                        }
-                    }
-                }
-            }
-            // Shown only once it can actually be used: no dead button ever sits on screen.
-            if step == 6 && !opened {
-                Button { putOnTable() } label: { Text(L("tray.put")) }
-                    .buttonStyle(PrimaryButtonStyle())
-            }
-        }
-        .padding(Theme.M.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .panelBackground()
-        .tutorialTarget(.tray)
-    }
-
-    // MARK: Coach banner and stage button
-
-    private func banner(_ g: GameState) -> some View {
-        let ready = arranged && !opened && !opening.isEmpty
-        let selected = handCards(g).first { $0.id == selectedID }
-        let text: String
-        if opened {
-            text = selected != nil ? L("coach.discardConfirm", L10n.cardName(selected!)) : L("coach.opened")
-        } else if step >= 7 {
-            text = selected != nil ? L("coach.discardConfirm", L10n.cardName(selected!)) : L("coach.discardPrompt")
-        } else if ready { text = L("coach.openReady") }
-        else if drawn { text = L("coach.arrange") }
-        else { text = L("coach.yourTurnDraw") }
-        return VStack(spacing: Theme.M.s) {
-            Text(text)
-                .font(Theme.headline)
-                .foregroundStyle(ready ? Theme.onAccent : Theme.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if ready && !showTray && step == 5 {
-                Button {
-                    Feedback.tap()
-                    advance()
-                } label: { Text(L("game.showOpening")) }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-        }
-        .padding(Theme.M.m)
-        .frame(maxWidth: .infinity, minHeight: Theme.M.coachBanner)
-        .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous)
-            .fill(ready ? Theme.accent : Theme.surface))
-        .tutorialTarget(.banner)
-        .accessibilityElement(children: .contain)
-    }
-
+    /// The piles, then the opening tray, then her groups on the table.
     @ViewBuilder
-    private func stageButton(_ g: GameState) -> some View {
-        let selected = handCards(g).first { $0.id == selectedID }
-        let discarding = opened || step >= 7
-        let enabled = discarding ? (selected != nil && step == 7) : (step == 4 && !stepDone)
-        let title = discarding
-            ? (selected.map { L("game.discardCard", L10n.cardName($0)) } ?? L("game.step.discard"))
-            : L("hand.autoArrange")
+    private func middle(_ g: GameState, me: PlayerState, tray: Bool) -> some View {
+        if me.opened {
+            groups(g.melds, title: L("table.mine"), ink: Theme.onFelt)
+                .tutorialTarget(.tray)
+        } else if tray {
+            VStack(alignment: .leading, spacing: Theme.M.s) {
+                groups(trayGroups(g, hand: me.hand), title: L("tray.title"), ink: Theme.ink)
+                // Only once it can be used: there is never a dead button on the screen.
+                if step == 6 {
+                    Button { putOnTable() } label: { Text(L("tray.put")) }
+                        .buttonStyle(ReadyButtonStyle())
+                }
+            }
+            .padding(Theme.M.m)
+            .panelBackground()
+            .tutorialTarget(.tray)
+        } else if step > 3 {
+            PileStrip(deckCount: g.deck.count, top: g.discard.last, detail: " ")
+                .frame(height: pt(76))
+        } else {
+            let canDraw = step == 3 && !stepDone
+            let top = g.discard.last
+            HStack(spacing: Theme.M.s) {
+                PileTile(card: .hidden, faceDown: true, title: L("game.drawDeck"), detail: L("game.drawDeckCount", g.deck.count),
+                         enabled: canDraw, spot: .deck) { draw(.drawDeck) }
+                PileTile(card: top, title: top.map { L("game.drawDiscard", $0.label) } ?? L("game.pileEmpty"),
+                         enabled: canDraw && top != nil, spot: .discard) { draw(.drawDiscard) }
+            }
+            .frame(height: pt(190))
+            .tutorialTarget(.piles)
+        }
+    }
+
+    private func groups(_ melds: [Meld], title: String, ink: Color) -> some View {
+        VStack(alignment: .leading, spacing: Theme.M.s) {
+            Text(title).font(Theme.bodyStrong).foregroundStyle(ink)
+            FlowLayout(spacing: Theme.M.s) { ForEach(melds) { MeldView($0, width: pt(56)) } }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func trayGroups(_ g: GameState, hand: [Card]) -> [Meld] {
+        opening.enumerated().compactMap { i, ids in
+            Meld.make(from: ids.compactMap { id in hand.first { $0.id == id } }, allowJokers: false, config: g.config, id: i)
+        }
+    }
+
+    // MARK: Coach banner and the button below it
+
+    private func banner(me: PlayerState, selected: Card?) -> some View {
+        let ready = !opening.isEmpty && !me.opened
+        let text: String
+        if me.opened {
+            text = selected.map { L("coach.discardConfirm", $0.label) } ?? L("coach.discardPrompt")
+        } else if ready {
+            text = L("coach.openReady")
+        } else {
+            text = L(step > 3 || step == 3 && stepDone ? "coach.arrange" : "coach.yourTurnDraw")
+        }
+        // The banner is what step 5 is about.
+        let action: (() -> Void)? = ready && step == 5 ? { Feedback.tap(); advance() } : nil
+        return CoachBanner(text: text, myTurn: true, tone: ready ? .ready : .info,
+                           step: me.opened ? 2 : (step < 3 || step == 3 && !stepDone ? 0 : 1),
+                           actionable: action != nil, onTap: action)
+            .frame(height: pt(104 * Theme.letters).rounded())
+            .tutorialTarget(.banner)
+    }
+
+    /// The next button is always in the same place; what cannot be done yet is quiet, never faded.
+    private func stageButton(selected: Card?) -> some View {
         Group {
-            if enabled {
-                Button { if discarding { discardSelected() } else { autoArrange() } } label: { Text(title) }
+            if step == stepCount, let card = selected {
+                Button { discard(card) } label: { Text(L("game.discardCard", card.label)) }
+                    .buttonStyle(PrimaryButtonStyle())
+            } else if step == 4 && !stepDone {
+                Button { autoArrange() } label: { Text(L("hand.autoArrange")) }
                     .buttonStyle(PrimaryButtonStyle())
             } else {
-                // Never faded: a step she cannot take yet is drawn quiet, full contrast.
-                Text(title)
+                Text(L(step == stepCount ? "game.step.discard" : "hand.autoArrange"))
                     .font(Theme.buttonLarge)
                     .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.85)
+                    .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.horizontal, Theme.M.l)
                     .frame(maxWidth: .infinity, minHeight: Theme.M.buttonPrimary)
                     .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
@@ -282,75 +246,18 @@ struct TutorialView: View {
         .tutorialTarget(.stage)
     }
 
-    // MARK: Hand
+    // MARK: What she does
 
-    private func handGrid(_ hand: [Card], width: CGFloat, perRow: Int, gap: CGFloat) -> some View {
-        let rows = stride(from: 0, to: hand.count, by: perRow).map { Array(hand[$0..<min($0 + perRow, hand.count)]) }
-        let openingIDs = Set(opening.flatMap { $0 })
-        return VStack(spacing: gap) {
-            ForEach(rows.indices, id: \.self) { r in
-                HStack(spacing: gap) {
-                    ForEach(rows[r]) { c in
-                        let index = r * perRow + (rows[r].firstIndex { $0.id == c.id } ?? 0)
-                        let dragging = dragID == c.id
-                        CardView(c, width: width, selected: selectedID == c.id, isNew: newCardID == c.id)
-                            .overlay {
-                                if arranged && !opened && openingIDs.contains(c.id) {
-                                    RoundedRectangle(cornerRadius: width * 0.13, style: .continuous)
-                                        .strokeBorder(Theme.accent, lineWidth: 4)
-                                }
-                            }
-                            .offset(dragging ? dragOffset : .zero)
-                            .zIndex(dragging ? 10 : 0)
-                            .accessibilityAddTraits(.isButton)
-                            .onTapGesture { tap(c) }
-                            .gesture(DragGesture(minimumDistance: 12)
-                                .onChanged { dragID = c.id; dragOffset = $0.translation }
-                                .onEnded { endDrag($0.translation, index: index, width: width, perRow: perRow, gap: gap) })
-                    }
-                    Spacer(minLength: 0)
-                }
-            }
-        }
-    }
-
-    private func endDrag(_ t: CGSize, index: Int, width: CGFloat, perRow: Int, gap: CGFloat) {
-        let dx = Int((t.width / (width + gap)).rounded())
-        let dy = Int((t.height / (width * 1.42 + gap)).rounded())
-        let target = max(0, min(order.count - 1, index + dx + dy * perRow))
-        withAnimation(Theme.anim(0.2)) {
-            dragID = nil
-            dragOffset = .zero
-            if target != index, order.indices.contains(index) {
-                let id = order.remove(at: index)
-                order.insert(id, at: target)
-            }
-        }
-        if target != index {
-            Feedback.tap()
-            if step == 1 { stepDone = true }
-        }
-    }
-
-    private func tap(_ c: Card) {
-        guard step == 1 || step == 7 else { return }
+    private func tap(_ id: Int) {
+        guard step == 1 || step == stepCount else { return }
         Feedback.tap()
-        selectedID = (selectedID == c.id) ? nil : c.id
-        if step == 1 { stepDone = true }
+        selectedID = selectedID == id ? nil : id
     }
-
-    // MARK: Gestures that drive the script
 
     private func draw(_ action: Action) {
-        guard step == 3, !drawn, var g = game else { return }
-        let before = Set(g.players[0].hand.map { $0.id })
-        guard (try? g.apply(action, by: 0)) != nil else { return }
+        guard step == 3, !stepDone, var g = game, (try? g.apply(action, by: 0)) != nil else { return }
         game = g
-        drawn = true
-        if let n = g.players[0].hand.first(where: { !before.contains($0.id) }) {
-            newCardID = n.id
-            order.append(n.id)
-        }
+        arrange.sync(hand: g.players[0].hand)
         Sound.slide.play()
         stepDone = true
     }
@@ -358,33 +265,22 @@ struct TutorialView: View {
     private func autoArrange() {
         guard step == 4, !stepDone, let g = game else { return }
         let hand = g.players[0].hand
-        let groups = Solver.findOpening(hand: hand, contract: g.contract, config: g.config) ?? []
-        opening = groups.map { $0.map { $0.id } }
-        let used = Set(opening.flatMap { $0 })
-        let rest = hand.filter { !used.contains($0.id) }
-            .sorted { ($0.rank, $0.suit?.rawValue ?? 9) < ($1.rank, $1.suit?.rawValue ?? 9) }
-        withAnimation(Theme.anim()) { order = opening.flatMap { $0 } + rest.map { $0.id } }
-        newCardID = nil
-        arranged = true
+        opening = (Solver.findOpening(hand: hand, contract: g.contract, config: g.config) ?? []).map { $0.map { $0.id } }
+        arrange.autoArrange(hand: hand, contract: g.contract, config: g.config)
         Sound.slide.play()
         stepDone = true
     }
 
     private func putOnTable() {
-        guard step == 6, !opened, var g = game else { return }
-        guard (try? g.apply(.open(groups: opening, discard: nil), by: 0)) != nil else { return }
+        guard step == 6, !stepDone, var g = game, (try? g.apply(.open(groups: opening, discard: nil), by: 0)) != nil else { return }
         game = g
-        let ids = Set(g.players[0].hand.map { $0.id })
-        order = order.filter { ids.contains($0) }
-        opened = true
         showTray = false
         Sound.opened.play()
         stepDone = true
     }
 
-    private func discardSelected() {
-        guard step == 7, let id = selectedID, var g = game else { return }
-        guard (try? g.apply(.discard(card: id), by: 0)) != nil else { return }
+    private func discard(_ card: Card) {
+        guard step == stepCount, var g = game, (try? g.apply(.discard(card: card.id), by: 0)) != nil else { return }
         game = g
         Sound.place.play()
         settings.hasSeenTutorial = true
@@ -395,7 +291,7 @@ struct TutorialView: View {
         selectedID = nil
         stepDone = false
         if step == 5 { showTray = true }
-        if step == 4 && opening.isEmpty { step = 7 } else { step += 1 }
+        step += 1
     }
 
     private func skip() {
@@ -403,14 +299,34 @@ struct TutorialView: View {
         onFinish(.skipped)
     }
 
+    #if DEBUG
+    /// Photographs (`ScreenshotMode`): plays the lesson up to the step that is asked for.
+    private func playForPhotograph() {
+        guard let goal = ScreenshotMode.lesson else { return }
+        Task { @MainActor in
+            while step < goal.step || goal.done && !stepDone {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                switch step {
+                case 3: draw(.drawDeck)
+                case 4: autoArrange()
+                case 6: putOnTable()
+                default: break
+                }
+                if step < goal.step { advance() }
+            }
+        }
+    }
+    #endif
+
     // MARK: Spotlight and bubble
 
-    private func targets(for step: Int) -> [TutorialTarget] {
+    /// What to touch, and once she has done it, what came of it.
+    private var targets: [TutorialTarget] {
         switch step {
         case 1: return [.hand]
         case 2: return [.goal]
-        case 3: return [.piles]
-        case 4: return [.stage]
+        case 3: return stepDone ? [.hand] : [.piles]
+        case 4: return stepDone ? [.hand] : [.stage]
         case 5: return [.banner]
         case 6: return [.tray]
         default: return [.hand, .stage]
@@ -420,7 +336,7 @@ struct TutorialView: View {
     @ViewBuilder private func spotlight(_ anchors: [TutorialTarget: Anchor<CGRect>]) -> some View {
         if game != nil && !finished {
             GeometryReader { geo in
-                let hole = targets(for: step)
+                let hole = targets
                     .compactMap { anchors[$0].map { geo[$0] } }
                     .reduce(CGRect.null) { $0.union($1) }
                 let padded = hole.isNull ? CGRect.zero : hole.insetBy(dx: -10, dy: -10)
@@ -474,7 +390,7 @@ struct TutorialView: View {
                 .font(Theme.label)
                 .foregroundStyle(Theme.inkSoft)
                 .accessibilityHidden(true)
-            Text(L("tutorial.step\(step)"))
+            Text(L(stepDone ? "tutorial.step\(step).done" : "tutorial.step\(step)"))
                 .font(Theme.body)
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -487,10 +403,10 @@ struct TutorialView: View {
         }
         .padding(Theme.M.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.surface))
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.surface)
+            .shadow(color: .black.opacity(0.3), radius: 10, y: 4))
         .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous)
             .strokeBorder(Theme.accent, lineWidth: 3))
-        .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
     }
 
     // MARK: Last screen

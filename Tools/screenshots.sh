@@ -26,7 +26,7 @@ LANGS="${SHOT_LANGS:-tr en}"
 # screen name -> file name (numbering = order in the App Store gallery, which takes ten; the last three are only for checking)
 STORE_SHOTS="table:01-table question:02-question opening:03-opening home-continue:04-home result:05-result newgame:06-new-game lobby-quick:07-random-table tutorial:08-tutorial settings:09-settings rules:10-rules login:11-login delete:12-delete-account delete-verify:13-delete-account-verify"
 # extra screens that are only used for layout checks
-EXTRA_SHOTS="first-turn:20-first-turn first-play:21-first-play new-group:22-new-group game-over:23-game-over arrange:24-arrange leave:25-leave lobby-quick-host:31-lobby-quick-host lobby-friends:32-lobby-friends lobby-friends-host:33-lobby-host online-menu:34-online-menu online-guest:35-online-guest"
+EXTRA_SHOTS="first-turn:20-first-turn first-play:21-first-play new-group:22-new-group game-over:23-game-over arrange:24-arrange leave:25-leave lobby-quick-host:31-lobby-quick-host lobby-friends:32-lobby-friends lobby-friends-host:33-lobby-host online-menu:34-online-menu online-guest:35-online-guest lesson-2:42-lesson-goal lesson-3:43-lesson-draw lesson-4-done:44-lesson-arranged lesson-5:45-lesson-open lesson-6:46-lesson-tray lesson-6-done:47-lesson-opened lesson-7:48-lesson-throw"
 ALL_SHOTS="$STORE_SHOTS $EXTRA_SHOTS"
 SCREENS="${SHOT_SCREENS:-}"
 
@@ -84,9 +84,10 @@ top_fingerprint() {
 #    sliding in or out would make them differ, so the screen is launched and photographed again.
 capture() {
   local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay second="${4%.png}-b.png"
-  case "$screen" in game*|result|tutorial) delay=7;; *) delay=4;; esac
+  case "$screen" in game*|result|tutorial|lesson*) delay=7;; *) delay=4;; esac
   for attempt in 1 2 3 4; do
-    xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" >/dev/null || true
+    # -AppleLanguages: the words that come from iOS (the Sign in with Apple button) are in the same language.
+    xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" -AppleLanguages "($lang)" >/dev/null || true
     sleep "$delay"
     if xcrun simctl io "$udid" screenshot --type=png "$png" >/dev/null 2>&1; then
       sleep 7

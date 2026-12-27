@@ -48,8 +48,6 @@ enum Theme {
     static let feltDeep = Color(hex: 0x1F4A35)
     static let feltEdge = Color(hex: 0x17382A)
     static let onFelt = Color(hex: 0xFFFFFF)
-    static let feltGradient = LinearGradient(colors: [Color(hex: 0x2A6145), Color(hex: 0x225238)],
-                                             startPoint: .top, endPoint: .bottom)
 
     // MARK: Cards
     static let cardFace = Color(hex: 0xFFFFFF)
@@ -113,6 +111,8 @@ enum Theme {
         static var xl: CGFloat { pt(24) }
         static var gutter: CGFloat { pt(16) }
         static var minTap: CGFloat { pt(56) }
+        /// The least height of a button on the glass, however small the table is drawn.
+        static let finger: CGFloat = 48
         static var buttonPrimary: CGFloat { pt(68) }
         static var buttonSecondary: CGFloat { pt(60) }
         static var buttonQuiet: CGFloat { pt(56) }
@@ -174,7 +174,7 @@ private struct ButtonBody: View {
     var font: Font
     var height: CGFloat
     var scaleOnPress = false
-    /// As high as the place it is put in, so that two buttons side by side look like a pair.
+    /// As high as the place it is put in, so that two buttons next to each other look like a pair.
     var fills = false
 
     var body: some View {
@@ -212,9 +212,10 @@ struct PrimaryButtonStyle: ButtonStyle {
 }
 
 struct ReadyButtonStyle: ButtonStyle {
+    var fills = false
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration, fill: Theme.accent, text: Theme.onAccent,
-                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary)
+                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary, fills: fills)
             .brightness(configuration.isPressed ? -0.1 : 0)
     }
 }
@@ -238,9 +239,10 @@ struct QuietButtonStyle: ButtonStyle {
 }
 
 struct OnFeltButtonStyle: ButtonStyle {
+    var fills = false
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration, fill: Color.white, text: Theme.ink,
-                   font: Theme.button, height: Theme.M.buttonSecondary, scaleOnPress: true)
+                   font: Theme.button, height: Theme.M.buttonSecondary, scaleOnPress: true, fills: fills)
             .brightness(configuration.isPressed ? -0.06 : 0)
     }
 }
@@ -254,12 +256,13 @@ struct DestructiveTextButtonStyle: ButtonStyle {
     }
 }
 
-/// surface + radiusPanel + shadow.
+/// surface + radiusPanel + shadow. The shadow belongs to the panel alone: on the whole view it would also lie around every
+/// word and button inside of it.
 struct PanelBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.surface))
-            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.surface)
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 2))
     }
 }
 

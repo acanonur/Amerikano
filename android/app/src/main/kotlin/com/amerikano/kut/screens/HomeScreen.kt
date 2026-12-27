@@ -3,6 +3,7 @@ package com.amerikano.kut.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.amerikano.kut.game.Initial
 import com.amerikano.kut.game.felt
@@ -63,13 +65,15 @@ fun HomeScreen() {
     var ask by remember { mutableStateOf<Ask?>(null) }
     val close = { ask = null }
 
-    Box(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        // Smaller on a small phone: then every button is in sight, also with "Continue".
+        val fan = if (maxHeight < 690.dp) 50.dp else 70.dp
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(M.gutter, M.l).widthIn(max = 528.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.l),
         ) {
             // A guest has only a name, so there is nothing to choose from (and nothing to sign out of).
             Profile(user) { ask = if (user.isGuest) Ask.NAME else Ask.MENU }
-            Header()
+            Header(fan)
             Column(verticalArrangement = Arrangement.spacedBy(M.m)) {
                 if (saved != null) AppButton(L("home.continue"), ButtonKind.READY, detail = L("common.handDetail", saved.handIndex + 1, L10n.contractPhrase(saved.contract))) {
                     GameStore.resume()?.let(Nav::play)
@@ -125,11 +129,11 @@ private fun Profile(user: AppUser, onMenu: () -> Unit) = Row(
 
 /** A piece of the card table: a fan of cards on green cloth, and the name of the game. */
 @Composable
-private fun Header() = Column(
+private fun Header(fan: Dp) = Column(
     Modifier.fillMaxWidth().softShadow(M.radiusTray, alpha = 0.18f, blur = 8.dp, down = 3.dp).clip(RoundedCornerShape(M.radiusTray)).felt().semantics(mergeDescendants = true) { }.padding(M.l),
     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs),
 ) {
-    CardFan(70.dp)
+    CardFan(fan)
     FitText(L("app.name"), Theme.display(38), Theme.onFelt)
     Txt(L("app.tagline"), Theme.body, Theme.onFelt, align = TextAlign.Center)
 }

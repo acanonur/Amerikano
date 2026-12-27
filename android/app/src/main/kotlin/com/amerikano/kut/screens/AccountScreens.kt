@@ -46,6 +46,7 @@ import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 import com.amerikano.kut.ui.panel
 import com.amerikano.kut.ui.tappable
+import com.amerikano.kut.ui.tightLogo
 
 /** The first screen: a name is enough. An account is only needed for online tables. */
 @Composable
@@ -58,7 +59,7 @@ fun LoginScreen() {
             Modifier.verticalScroll(rememberScrollState()).padding(M.gutter, M.l).widthIn(max = 488.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.m),
         ) {
             Column(Modifier.semantics(mergeDescendants = true) { }.padding(bottom = M.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
-                Logo(150.dp)
+                Logo(150.dp, Modifier.tightLogo())
                 FitText(L("app.name"), Theme.display(), Theme.primary)
                 Txt(L("app.subtitle"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
                 Txt(L("app.tagline"), Theme.body, Theme.inkSoft, align = TextAlign.Center)

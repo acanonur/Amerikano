@@ -44,9 +44,11 @@ import org.robolectric.annotation.Config
 class OnlineTest {
     private lateinit var net: FakeNet
     private val open = ArrayList<CoroutineScope>()
+    /** Seconds in which all phones slept: the time goes on, but nothing runs and nothing arrives. */
+    private var slept = 0.0
 
     private fun online(test: suspend TestScope.() -> Unit) = runTest {
-        Clock.now = { 800_000_000 + currentTime / 1000.0 }
+        Clock.now = { 800_000_000 + slept + currentTime / 1000.0 }
         net = FakeNet(scope())
         Blocked.clear()                                  // all pretended phones share one list; nobody can block themselves
         try { test() } finally { open.forEach { it.coroutineContext[Job]?.cancel() }; Blocked.clear() }
@@ -153,6 +155,35 @@ class OnlineTest {
         assertEquals(TableProblem.HOST_SILENT, second.started!!.tableProblem)
         a.online = true
         waitFor(15, "all is well again") { second.started!!.tableProblem == null }
+    }
+
+    @Test fun `while the phones sleep nobody loses a turn`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val seat = guest.mySeat
+        person(host)
+        waitFor(60, "a turn of the guest") { host.state!!.let { it.current == seat && it.phase == Phase.draw && it.turnDeadline != null } }
+        val left = host.state!!.turnDeadline!! - Clock.now()
+        slept += 600                                                    // the host has answered a call
+        guest.submit(Action.PassClaim)                                  // something arrives, so the referee looks at the clock
+        repeat(40) { delay(250); assertNull("the host is not silent", guest.tableProblem) }
+        assertEquals("it is still the guest's turn", seat to Phase.draw, host.state!!.let { it.current to it.phase })
+        assertEquals("with as much time as before", left - 10, guest.state!!.turnDeadline!! - Clock.now(), 1.0)
+        guest.submit(Action.DrawDeck)
+        waitFor(3, "the card") { guest.state!!.players[seat].hand.size == 14 }
+        waitFor(LobbyPolicy.turnLimit(quick = false, missedTurns = 0).toInt() + 5, "the end of the time that was left") { host.state!!.current != seat }
+        assertEquals(1, host.state!!.players[seat].turnsTaken)
+    }
+
+    @Test fun `somebody who looks at the phone again still sits at the random table`() = online {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.quickMatch(a.user))
+        val second = lobby(b, b.quickMatch(b.user))
+        delay(2_000)
+        val table = second.room.code
+        slept += 60
+        waitFor(5, "the start") { first.started != null && second.started?.state != null }
+        assertEquals(table, second.room.code)
+        assertTrue("both play the same game", first.started is HostSession && second.started is ClientSession)
     }
 
     @Test fun `somebody who does nothing is played for and gets the seat back`() = online {

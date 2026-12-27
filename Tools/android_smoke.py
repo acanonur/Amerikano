@@ -54,10 +54,13 @@ def look():
 
 
 def find(words, items=None):
-    """What begins with these words, or else what has them somewhere inside. A button comes first."""
+    """What says just these words, or else begins with them, or else has them somewhere inside. A button comes first."""
     items = items or look()
-    found = [i for i in items if i.words.startswith(words)] or [i for i in items if words in i.words]
-    return next((i for i in found if i.clickable), found[0] if found else None)
+    for fits in (str.__eq__, str.startswith, str.__contains__):
+        found = [i for i in items if fits(i.words, words)]
+        if found:
+            return next((i for i in found if i.clickable), found[0])
+    return None
 
 
 def wait(words, seconds=30):
@@ -129,11 +132,19 @@ def lesson():
     press("common.next")                                     # her cards
     press("common.next")                                     # the goal of the hand
     press("game.drawDeck")
+    wait(text("tutorial.step3.done"))
+    shot("3-lesson-drawn")
     press("common.next")
     press("hand.autoArrange")
+    wait(text("tutorial.step4.done"))
+    shot("3-lesson-arranged")
     press("common.next")
     press("coach.openReady")
+    wait(text("tray.put"))
+    shot("3-lesson-tray")
     press("tray.put")
+    wait(text("tutorial.step6.done"))
+    shot("3-lesson-opened")
     press("common.next")
     cards()[-1].tap()
     time.sleep(1)

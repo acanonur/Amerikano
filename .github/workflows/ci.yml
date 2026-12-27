@@ -129,11 +129,18 @@ jobs:
           if-no-files-found: ignore
 
   # UITests/PlaysThroughTests.swift presses the buttons and cards it can read: the lesson, the first turns and coming back on an
-  # iPhone and an iPad, and a whole hand on the iPhone. The pictures of every turn are in the artifact "ios-plays".
+  # iPhone and an iPad, and a whole hand on the iPhone. The pictures of every turn are in the artifacts "ios-plays-…".
   plays:
-    name: Plays on an iPhone and an iPad (simulator)
+    name: Plays ${{ matrix.what }} (simulator)
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: "the first day on an iPhone", folder: iphone-first-day, device: 'iPhone 1[67]e', test: testLessonFirstTurnsAndComingBack }
+          - { what: "a whole hand on an iPhone", folder: iphone-hand, device: 'iPhone 1[67]e', test: testAWholeHandWithHints }
+          - { what: "the first day on an iPad", folder: ipad-first-day, device: 'iPad \(A16\)', test: testLessonFirstTurnsAndComingBack }
     steps:
       - uses: actions/checkout@v4
 
@@ -143,18 +150,18 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Choose the simulators
+      - name: Choose the simulator and start it
         shell: bash
+        env:
+          DEVICE: ${{ matrix.device }}
         run: |
-          pick() {
-            xcrun simctl list devices available -j | python3 -c '
+          id=$(xcrun simctl list devices available -j | python3 -c '
           import json, re, sys
           found = [(system, d["name"], d["udid"]) for system, devices in json.load(sys.stdin)["devices"].items() if "iOS" in system
                    for d in devices if re.fullmatch(sys.argv[1], d["name"])]
-          print(max(found)[2])' "$1"
-          }
-          echo "IPHONE=$(pick 'iPhone 1[67]e')" >> "$GITHUB_ENV"
-          echo "IPAD=$(pick 'iPad \(A16\)')" >> "$GITHUB_ENV"
+          print(max(found)[2])' "$DEVICE")
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
 
       - name: Build
         shell: bash
@@ -162,7 +169,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing \
             -project Amerikano.xcodeproj -scheme Amerikano \
-            -destination "id=$IPHONE" \
+            -destination "id=$SIMULATOR" \
             -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             -quiet 2>&1 | tee build.log || {
@@ -173,28 +180,41 @@ jobs:
 
       - name: Play
         shell: bash
+        env:
+          TEST: ${{ matrix.test }}
+          FOLDER: ${{ matrix.folder }}
         run: |
-          mkdir -p build/plays
-          play() {   # name of the device, its id, what to play
-            TEST_RUNNER_PICTURES="$PWD/build/plays/$1" xcodebuild test-without-building \
-              -project Amerikano.xcodeproj -scheme Amerikano -destination "id=$2" -derivedDataPath build/DerivedData \
-              -parallel-testing-enabled NO "${@:3}" > "build/plays/$1.log" 2>&1
-            local result=$?
-            echo "== $1"
-            grep -E "^PLAYED|Test Case .*(passed|failed)|error:|\*\* TEST" "build/plays/$1.log" | cut -c1-1500
-            xcrun simctl shutdown "$2" || true
-            return $result
-          }
-          failed=0
-          play iphone "$IPHONE" || failed=1
-          play ipad "$IPAD" -only-testing:AmerikanoUITests/PlaysThroughTests/testLessonFirstTurnsAndComingBack || failed=1
-          exit $failed
+          mkdir -p "build/plays/$FOLDER"
+          log="build/plays/$FOLDER.log"
+          sed -n '/<TestAction/,/>/p' Amerikano.xcodeproj/xcshareddata/xcschemes/Amerikano.xcscheme
+          xcrun simctl bootstatus "$SIMULATOR" -b | tail -1
+          options=$(xcodebuild -help 2>&1 || true)
+          quick=()                                    # a full diagnosis of the Mac after a failure takes many minutes
+          if [[ $options == *-collect-test-diagnostics* ]]; then quick=(-collect-test-diagnostics never); fi
+          TEST_RUNNER_PICTURES="$PWD/build/plays/$FOLDER" xcodebuild test-without-building \
+            -project Amerikano.xcodeproj -scheme Amerikano -destination "id=$SIMULATOR" -derivedDataPath build/DerivedData \
+            -parallel-testing-enabled NO "-only-testing:AmerikanoUITests/PlaysThroughTests/$TEST" "${quick[@]}" > "$log" 2>&1 &
+          run=$!
+          # xcodebuild 26 does not always end after a failed test: one minute after the last line of the tests it is stopped.
+          while kill -0 $run 2>/dev/null; do
+            sleep 5
+            if grep -qE "^Test Suite '(Selected|All) tests' (passed|failed)" "$log"; then
+              for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do kill -0 $run 2>/dev/null || break; sleep 5; done
+              if kill $run 2>/dev/null; then echo "xcodebuild had to be stopped"; fi
+              break
+            fi
+          done
+          result=0
+          wait $run || result=$?
+          grep -E "^PLAYED|Test Case .*(passed|failed)|error:|\*\* TEST" "$log" | cut -c1-1500 || true
+          if [ $result = 143 ] && grep -qE "^Test Suite '(Selected|All) tests' passed" "$log"; then result=0; fi
+          exit $result
 
       - name: Upload the pictures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-plays
+          name: ios-plays-${{ matrix.folder }}
           path: build/plays
           if-no-files-found: ignore
 

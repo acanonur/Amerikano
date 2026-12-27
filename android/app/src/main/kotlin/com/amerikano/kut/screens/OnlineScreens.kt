@@ -166,7 +166,8 @@ fun LobbyScreen(lobby: Lobby, onStart: (GameSession) -> Unit, onBack: () -> Unit
                 repeat(lobby.emptySeats) { EmptySeat(L(if (room.quick) "online.waitingPlayer" else "common.computer")) }
             }
         }
-        AppButton(L("online.leave"), ButtonKind.DESTRUCTIVE, onClick = onBack)
+        // The host of a random table has "Start Now" pinned here and "Back" above: a third button would only be half hidden.
+        if (!(room.quick && lobby.isHost)) AppButton(L("online.leave"), ButtonKind.DESTRUCTIVE, onClick = onBack)
     }
 
     reporting?.let { seat ->

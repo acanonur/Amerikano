@@ -19,22 +19,25 @@ struct HomeView: View {
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
-            ScrollView {
-                VStack(spacing: Theme.M.l) {
-                    profile
-                    header
-                    buttons
-                    Text(L("home.fairness"))
-                        .font(Theme.body)
-                        .foregroundStyle(Theme.inkSoft)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Theme.M.s)
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(spacing: Theme.M.l) {
+                        profile
+                        // Smaller on a small phone: then every button is in sight, also with "Continue".
+                        header(cardW: pt(geo.size.height < pt(690) ? 50 : 70))
+                        buttons
+                        Text(L("home.fairness"))
+                            .font(Theme.body)
+                            .foregroundStyle(Theme.inkSoft)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, Theme.M.s)
+                    }
+                    .padding(.horizontal, Theme.M.gutter)
+                    .padding(.vertical, Theme.M.l)
+                    .frame(maxWidth: pt(560))
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, Theme.M.gutter)
-                .padding(.vertical, Theme.M.l)
-                .frame(maxWidth: pt(560))
-                .frame(maxWidth: .infinity)
             }
         }
         .sheet(item: $sheet) { s in
@@ -121,9 +124,9 @@ struct HomeView: View {
     }
 
     /// A piece of the card table: a fan of cards on green cloth, and the name of the game.
-    private var header: some View {
+    private func header(cardW: CGFloat) -> some View {
         VStack(spacing: Theme.M.xs) {
-            CardFan(cardW: pt(70)).padding(.top, Theme.M.m)
+            CardFan(cardW: cardW).padding(.top, Theme.M.m)
             Text(L("app.name")).font(Theme.display(38)).foregroundStyle(Theme.onFelt)
             Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.onFelt)
                 .multilineTextAlignment(.center)
@@ -132,7 +135,8 @@ struct HomeView: View {
         .padding(.bottom, Theme.M.l)
         .frame(maxWidth: .infinity)
         .background(FeltBackground().clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous)))
-        .shadow(color: .black.opacity(0.18), radius: pt(8), y: pt(3))
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.felt)
+            .shadow(color: .black.opacity(0.18), radius: pt(8), y: pt(3)))
         .accessibilityElement(children: .combine)
     }
 

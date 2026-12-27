@@ -17,12 +17,20 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import kotlin.math.roundToInt
 
 private val burgundy = Color(0xFF8E2436)
 private val cream = Color(0xFFFFF6E7)
 private val petal = Color(0xFFB31E32)
 private val stem = Color(0xFF2E6B4B)
+
+/** Without the empty space above and below the drawing, so that a page has more room for its words. */
+fun Modifier.tightLogo() = layout { logo, constraints ->
+    val whole = logo.measure(constraints)
+    layout(whole.width, (whole.height * 0.58f).roundToInt()) { whole.place(0, -(whole.height * 0.24f).roundToInt()) }
+}
 
 /** Three cards and a tulip, on a grid of 1024 (docs/DESIGN.md §2.2; the same drawing as App/Views/LogoView.swift). */
 @Composable

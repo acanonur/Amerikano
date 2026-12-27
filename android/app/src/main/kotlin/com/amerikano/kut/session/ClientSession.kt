@@ -40,7 +40,10 @@ class ClientSession(
         service.listenRoom(code) { roomChanged(it) }
         scope.launch {
             while (isActive) {
+                val before = Clock.now()
                 delay(5_000)
+                // This phone was asleep itself: the host was not silent, nobody was listening.
+                if (Clock.now() - before > 15) lastBeatArrived = Clock.now()
                 if (!gameIsOver && tableProblem != TableProblem.HOST_LEFT && Clock.now() - lastBeatArrived > HOST_SILENCE) tableProblem = TableProblem.HOST_SILENT
             }
         }

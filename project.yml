@@ -99,6 +99,8 @@ schemes:
       config: Debug
     test:
       config: Debug
+      # On GitHub's Macs the debugger cannot start the app: "Timed out while launching application via Xcode".
+      debugEnabled: false
       targets: [AmerikanoUITests]
     profile:
       config: Release

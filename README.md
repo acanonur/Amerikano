@@ -68,7 +68,7 @@ Masayı açan kişinin telefonu hakemdir (kuralları işletir, bilgisayar oyuncu
 - **Rastgele masa** (`Room.quick`): "Rastgele Masa Bul" açık bir masaya oturtur ya da 4 kişilik yeni masa açar. Masa 20 sn sonra (biri katılırsa en az 10 sn daha) ya da insanlarla dolunca kendiliğinden başlar; boş yerlere tek bir işlemle bilgisayar oturur.
 - **Arkadaşlarla masa:** masa kodu paylaşılır; masayı kuran kaç bilgisayarın oturacağını seçer (toplam 3–5 oyuncu).
 - **Giden / uzakta olan oyuncu:** ayrılanın yerine bilgisayar oturur (`Action.leaveTable`); süresi dolan oyuncu için hakem çekişi ve bir atışı oynar, arka arkaya ikinci kez dolarsa koltuk "uzakta" olur ve bilgisayar oynar, oyuncu dokununca geri döner (`Action.imBack`).
-- **Hakem:** her 10 sn'de `hostSeenAt` yazar; diğer telefonlar 45 sn haber gelmezse uyarır. Hakem oyundan çıkarsa oyun herkes için biter (sunucu tarafı hakem ayrı bir iştir). Oyun başlamadan ayrılırsa masa sıradaki kişiye devredilir.
+- **Hakem:** her 10 sn'de `hostSeenAt` yazar; diğer telefonlar 45 sn haber gelmezse uyarır. Hakem oyundan çıkarsa oyun herkes için biter (sunucu tarafı hakem ayrı bir iştir). Oyun başlamadan ayrılırsa masa sıradaki kişiye devredilir. Hakemin telefonu uyursa (arama, arka plan) geçen süre kimsenin turundan düşmez.
 - **Tanımadığınız kişiler:** masada yalnızca ilk adlar görünür, yazışma yoktur, kaba adlar gizlenir (`NameRules`), "Bildir" hem size bildirir hem o kişiyi engeller. Bildirimlere 24 saat içinde bakın (`docs/RELEASE.md` §12).
 
 ## Testler ve kontroller

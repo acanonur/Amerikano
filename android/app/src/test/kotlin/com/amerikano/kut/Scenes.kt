@@ -4,13 +4,25 @@ package com.amerikano.kut
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -32,16 +44,23 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import com.amerikano.core.Card
 import com.amerikano.core.GameState
+import com.amerikano.core.GroupKind
 import com.amerikano.core.LobbyPolicy
 import com.amerikano.core.Tutorial
 import com.amerikano.kut.demo.DemoScenes
+import com.amerikano.kut.game.BANNER
+import com.amerikano.kut.game.Coach
+import com.amerikano.kut.game.CoachBanner
 import com.amerikano.kut.game.GameScreen
 import com.amerikano.kut.game.TutorialScreen
+import com.amerikano.kut.game.felt
+import com.amerikano.kut.game.tableScale
 import com.amerikano.kut.online.Account
 import com.amerikano.kut.online.AppUser
 import com.amerikano.kut.online.Backend
@@ -62,8 +81,11 @@ import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.session.HostSession
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
+import com.amerikano.kut.text.L10nTable
 import com.amerikano.kut.ui.AppScale
+import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.OverlayHost
+import com.amerikano.kut.ui.fingerHeight
 import com.amerikano.kut.ui.onCutText
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
@@ -76,6 +98,11 @@ private fun says(text: String) = SemanticsMatcher("says '$text'") { node ->
 }
 
 private fun ComposeUiTest.buttons(text: String) = onAllNodes(hasClickAction() and says(text))
+
+/** Her cards say only their name; a group on the table can hold the same card and says all of its cards. */
+private fun isCard(name: String) = SemanticsMatcher("is the card '$name'") { node ->
+    (node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()).any { it == name }
+}
 
 /** Is there something to press whose words (or spoken words) contain `text`? */
 fun ComposeUiTest.offers(text: String): Boolean = buttons(text).fetchSemanticsNodes().isNotEmpty()
@@ -103,10 +130,20 @@ fun ComposeUiTest.rollTo(text: String) {
     pass(300)
 }
 
-/** Puts a finger on it. `corner`: near the upper left corner, the part of a card that the next card does not cover. */
-fun ComposeUiTest.touch(text: String, corner: Boolean = false) {
+/** Puts a finger on it. What she is asked to press has to be in sight and high enough for a finger. */
+fun ComposeUiTest.touch(text: String) {
     check(offers(text)) { "no button '$text'" }
-    buttons(text)[0].performTouchInput { click(if (corner) Offset(width * 0.15f, height * 0.2f) else center) }
+    val seen = buttons(text)[0].getBoundsInRoot()
+    check(seen.bottom - seen.top > 40.dp) { "the button '$text' is only ${seen.bottom - seen.top} high" }
+    buttons(text)[0].performTouchInput { click(center) }
+    pass(200)
+}
+
+/** Puts a finger on a card of hers: near the upper left corner, the part that the next card does not cover. */
+fun ComposeUiTest.touch(card: Card) {
+    val all = onAllNodes(hasClickAction() and isCard(L10n.cardName(card)))
+    check(all.fetchSemanticsNodes().isNotEmpty()) { "she has no '${L10n.cardName(card)}'" }
+    all[0].performTouchInput { click(Offset(width * 0.15f, height * 0.2f)) }
     pass(200)
 }
 
@@ -172,6 +209,39 @@ class Scenes {
         GameScreen(remember { HostSession(demo.question(), 0, scope = scope) }, {}, {})
     }) { check(offers(L("claim.take"))) { "she is not asked" } }
 
+    /** The lesson, played up to this step. `done`: and she has done what this step asks for. */
+    private fun lesson(name: String, step: Int, done: Boolean = false) = Scene(name, { TutorialScreen {} }) {
+        val toDo = mapOf(3 to L("game.drawDeck"), 4 to L("hand.autoArrange"), 6 to L("tray.put"))
+        for (n in 1..step) {
+            if (n < step || done) toDo[n]?.let { press(it) }
+            if (n < step) press(L("common.next"))
+        }
+    }
+
+    /** Everything the coach can say, each time with long words in it. */
+    private fun sentences(): List<String> = L10nTable.tr.keys.filter { it.startsWith("coach.") || it == "online.hostSilent" || it == "online.awayBack" }.sorted().map { key ->
+        when (key) {
+            "coach.claimAsk" -> L(key, "Abdurrahman", "10♠")
+            "coach.otherTurn", "coach.turnDone" -> L(key, "Abdurrahman")
+            "coach.openMissingOne" -> L(key, L10n.groupName(GroupKind.run, 7))
+            "coach.missingToOpen", "coach.missingToFinish" -> L(key, 12)
+            else -> if ("%" in L10n.string(key)) L(key, "10♠") else L(key)
+        }
+    }
+
+    /** All these sentences in banners of the size they have at the table: a sentence that cannot be read in full is a complaint. */
+    private fun coach(name: String) = Scene(name, {
+        BoxWithConstraints(Modifier.fillMaxSize().felt().safeDrawingPadding()) {
+            val phone = LocalDensity.current
+            val scale = tableScale(maxWidth.value, maxHeight.value, phone.fontScale, fingerHeight().value)
+            CompositionLocalProvider(LocalDensity provides Density(phone.density * scale, phone.fontScale)) {
+                Column(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(horizontal = M.gutter), verticalArrangement = Arrangement.spacedBy(M.s)) {
+                    for (text in sentences()) CoachBanner(Coach(text, action = {}), myTurn = true, step = 1, Modifier.height((BANNER * phone.fontScale).dp))
+                }
+            }
+        }
+    })
+
     private fun guest() { online(); Account.continueAsGuest(her) }
     private fun member() { online(); Account.user = AppUser("me", her, isGuest = false) }
     /** With the owner's online service, as in the store, or without it, as after a fresh checkout. */
@@ -196,10 +266,18 @@ class Scenes {
         Scene("07-settings", { remember { Blocked.clear() }; SettingsScreen {} }),
         Scene("08-name", { guest(); GameStore.clear(); Nav.home(); App() }) { press(L("home.rename")) },
         Scene("08-menu", { member(); GameStore.clear(); Nav.home(); App() }) { press(L("settings.account")) },
-        Scene("09-tutorial", { TutorialScreen {} }),
-        Scene("10-tutorial-goal", { TutorialScreen {} }) { press(L10n.cardName(lessonCard(7))); press(L("common.next")) },
+        lesson("09-tutorial", 1),
+        lesson("10-tutorial-goal", 2),
         Scene("11-settings-blocked", { remember { Blocked.clear(); Blocked.add("somebody", "Kemal") }; SettingsScreen {} }) { rollTo(L("settings.unblock")) },
         Scene("12-settings-end", { remember { Blocked.clear() }; SettingsScreen {} }) { rollTo(L("settings.terms")) },
+        lesson("13-tutorial-draw", 3),
+        lesson("13-tutorial-drawn", 3, done = true),
+        lesson("14-tutorial-arrange", 4),
+        lesson("14-tutorial-arranged", 4, done = true),
+        lesson("15-tutorial-open", 5),
+        lesson("16-tutorial-tray", 6),
+        lesson("16-tutorial-tray-opened", 6, done = true),
+        lesson("17-tutorial-throw", 7),
     )
     val online = listOf(
         Scene("40-online", { member(); OnlineScreen({}, {}) }),
@@ -232,5 +310,6 @@ class Scenes {
         table("36-score-detail", { press(L("game.scoreboard")); press(L("score.hand", 2)) }) { demo.finishedHand() },
         table("37-sort", { press(L("hand.sort")) }) { demo.firstTurn() },
         table("38-exit", { press(L("game.exit")) }) { demo.firstTurn() },
+        coach("39-coach"),
     )
 }

@@ -27,7 +27,7 @@ struct CoachBanner: View {
     let tone: CoachMessage.Tone
     /// 0 = Çek, 1 = Aç / İşle, 2 = At; nil = not her turn.
     let step: Int?
-    /// What a tap on the banner does, when that is not obvious. Takes the place of the three steps.
+    /// A small second line in the place of the three steps: what a tap on the banner does, or what else there is to know.
     var hint: String? = nil
     let actionable: Bool
     var onTap: (() -> Void)? = nil
@@ -47,7 +47,7 @@ struct CoachBanner: View {
                     .font(Theme.headline)
                     .foregroundStyle(textColor)
                     .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if actionable {
@@ -76,15 +76,16 @@ struct CoachBanner: View {
             UIAccessibility.post(notification: .announcement, argument: new)
         }
 
+        let spoken = hint.map { text + " " + $0 } ?? text
         if actionable, let onTap {
             Button(action: onTap) { content }
                 .buttonStyle(.plain)
-                .accessibilityLabel(hint.map { text + " " + $0 } ?? text)
+                .accessibilityLabel(spoken)
                 .accessibilityAddTraits(.updatesFrequently)
         } else {
             content
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(text)
+                .accessibilityLabel(spoken)
                 .accessibilityAddTraits(.updatesFrequently)
         }
     }

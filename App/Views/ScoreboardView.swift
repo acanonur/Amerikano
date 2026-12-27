@@ -69,7 +69,7 @@ struct ScoreboardView: View {
             ForEach(state.players) { p in
                 Text(ScoreText.name(p, mySeat: mySeat))
                     .font(Theme.label).foregroundStyle(Theme.ink)
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .lineLimit(1).minimumScaleFactor(0.55)          // a smaller name rather than half of it
                     .frame(maxWidth: .infinity)
             }
         }

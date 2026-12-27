@@ -248,7 +248,7 @@ Card indices scale with card width: rank `0.36 × w` bold rounded, suit glyph `0
 ```
 spacing : xs 4 · s 8 · m 12 · l 16 · xl 24 · xxl 32        gutter = 16
 radius  : chip 14 · button 18 · panel 20 · tray 24 · card = 0.10 × cardWidth
-shadow  : y 2, blur 6, black 12 %   (cards: y 3, blur 8, black 18 %)
+shadow  : y 2, blur 6, black 12 %   (cards: y 3, blur 8, black 18 %); under the shape alone, never around the words on it
 ```
 
 | Metric | Value |
@@ -367,6 +367,7 @@ Background `canvas`. No felt here — this is a paper screen.
 │ Bilgisayar sizin kartlarınızı görmez.    │
 └─────────────────────────────────────────┘
 ```
+* On a small phone the fan of cards is smaller, so that every button is in sight without scrolling, also with “Devam Et”.
 * The fairness sentence is permanent on Home. It is the cheapest defence against the #2 one-star cause.
 * The button next to the name: a guest gets a pencil that leads straight to “Adı değiştir” (there is nothing to sign out of); with an
   account it is a `⋯` menu: “Adı değiştir”, “Çıkış yap”, “Hesabı sil”.
@@ -442,7 +443,7 @@ possible and why. When it can be pressed it has an arrow. It is an accessibility
 |---|---|---|
 | Her draw | two gold tiles: `Desteden çek` with the number of cards left, `Yerden al (7♥)` with who threw it | 190 |
 | Somebody else’s turn | the same two tiles, dark. She may tap the thrown card to ask for it. | 190 |
-| Asked for a thrown card | `Kartı al` / `İstemiyorum` take the place of the deck, the card stays where it is; online with a ring of 8 s | 190 |
+| Asked for a thrown card | `Kartı al` / `İstemiyorum` take the place of the deck and fill it, the card stays where it is; online with a ring of 8 s. What it costs is on the button that takes it (“Fazladan 1 kart çekersiniz”), how often she still may is under the question in the banner. | 190 |
 | Her play, groups ready | `Açılışı göster` / `Yeni grubu göster` + `Kendim dizeyim` | 76 |
 | Her play, card selected | `7♥ kartını at` + `Vazgeç` | 76 |
 | Her play, otherwise | deck and pile, small | 76 |
@@ -497,8 +498,10 @@ Siz       açamadı +100            +254      271
 [    Puan Tablosu      ]
 ```
 Online, everybody but the host reads “Masa sahibinin devam etmesi bekleniyor…” instead of the button.
-Game over: the winner, “En düşük puan kazanır”, the ranking with hands won, then **`Bir El Daha`** (one more hand with the same
-people, the points go on), `Yeniden Oyna`, `Ana Sayfa`, `Puan Tablosu`.
+Game over: the winner, the ranking with hands won (“En düşük puan kazanır” stands in the line of the column title), then
+**`Bir El Daha`** (one more hand with the same people, the points go on), `Yeniden Oyna`, `Ana Sayfa`, `Puan Tablosu`.
+**All four rows are in sight on the smallest phone**: a row is 50 high and its note always one line. Where large letters still do not
+let that happen, the list scrolls to her own row by itself.
 
 ### 4.7 Scoreboard
 
@@ -538,23 +541,27 @@ Sürüm 1.0
 
 ### 4.9 Interactive tutorial
 
-A real game on a prepared deal (`Tutorial.lessonState`), 7 steps, one concept each. It opens by itself before the first game.
-Dimmed backdrop with a spotlight cut-out around the element in question, a `surface` bubble with one or two short sentences (body 20)
+A real game on a prepared deal (`Tutorial.lessonState`), 7 steps, one concept each. It opens by itself before the first game and is
+drawn with the parts of the real table (piles, coach banner, hand, groups), so nothing looks different when she plays. The tray takes
+the place of everything above her cards, as it does at the table. Dimmed backdrop with a spotlight cut-out around the element in question, a `surface` bubble with one or two short sentences (body 20)
 and up to two buttons: `Devam` (.primary 68) and `Anlatımı geç` (.quiet 56). The tutorial never plays for her. The deck and the pile are
 prepared, so the card she takes is the one she saw.
 
 **She can never be stuck.** Steps that only show something (1, 2, 5) have `Devam` from the start; every other step says exactly what to
-tap, and `Devam` appears once she has done it. (Before, step 1 showed nothing but “Geç” until she had touched a card, and nobody told her
-so.) In step 5 the button in the gold banner leads straight to step 6.
+tap. Once she has done it, the light goes to what came of it, one sentence says so, and `Devam` appears. (Before, step 1 showed nothing but “Geç” until she had touched a card, and nobody told her
+so.) In step 5 the gold banner itself leads straight to step 6.
 
 | # | Spotlight | Copy (TR) | Goes on with |
 |---|---|---|---|
 | 1 | hand | “Bunlar sizin kartlarınız. İstediğiniz zaman parmağınızla sürükleyip yerlerini değiştirebilirsiniz.” | Devam |
 | 2 | goal line | “Her elin bir hedefi var. Bu elde bir üçlü küt (üç aynı sayı) ve bir üçlü seri (aynı işaretten sıralı üç kart) gerekiyor.” | Devam |
-| 3 | deck + discard | “Sıra sizde. Önce bir kart çekin: kapalı desteye ya da yerdeki karta dokunun.” | drawing, then Devam |
-| 4 | Otomatik Diz | “Kartlarınızı sizin yerinize dizebilirim. ‘Otomatik Diz’ düğmesine dokunun.” | the button, then Devam |
-| 5 | coach banner | “Açılışınız hazır olunca burası sararır. Gruplarınızı görmek için düğmeye dokunun.” | the button, or Devam |
-| 6 | tray | “Gruplarınız burada hazır. Kartları masaya koymak için ‘Masaya aç’ düğmesine dokunun.” | Masaya aç, then Devam |
+| 3 | deck + discard | “Sıra sizde. Önce bir kart çekin: kapalı desteye ya da yerdeki karta dokunun.” | drawing |
+| | then her hand, the new card in a frame | “Güzel! Çektiğiniz kart elinize eklendi, en sonda duruyor.” | Devam |
+| 4 | Otomatik Diz | “Kartlarınızı sizin yerinize dizebilirim. ‘Otomatik Diz’ düğmesine dokunun.” | the button |
+| | then her hand | “Güzel! Kartlarınız gruplandı. Her grubun adı altında yazıyor.” | Devam |
+| 5 | coach banner | “Açılışınız hazır olunca burada yazar. Gruplarınızı görmek için buraya dokunun.” | the banner, or Devam |
+| 6 | tray | “Gruplarınız burada hazır. Kartları masaya koymak için ‘Masaya aç’ düğmesine dokunun.” | Masaya aç |
+| | then her groups on the table | “Açtınız! Gruplarınız artık masada, herkes görüyor.” | Devam |
 | 7 | hand + stage | “Son olarak bir karta dokunun ve düğmeyle atın. Sonra sıra diğer oyuncuya geçer. Hepsi bu kadar!” | throwing a card |
 
 Skippable at every step; re-openable from Settings and from the in-game `?`. On finish set
@@ -580,7 +587,7 @@ raw sentences:
 ### 4.11 Playing online
 
 ```
-Online Oyun     [ Rastgele Masa Bul ]            strangers; computers take the seats nobody takes
+Online Oyun     [ Rastgele Masa Bul ]            strangers; computers take the empty seats
                 [ Arkadaşlarla Masa Kur ]        opens the rules and [ Masayı Kur ]; then a code of five letters to send
                 [ Kodla Katıl ]
 Rastgele Masa   Oyuncular aranıyor · Oyun 14 saniye içinde başlıyor · [ Hemen Başlat ]
@@ -749,7 +756,7 @@ Rules that keep it together:
   `UITests/PlaysThroughTests.swift` plays the app on an iPhone and an iPad by reading the screen and pressing what it can read: the
   lesson, the first turns, leaving, closing the app and continuing; on the iPhone also a whole hand that follows every hint.
 * Android: `PicturesTest` draws every screen on a phone, a small phone, a phone with large letters and a tablet both ways, and fails
-  when a text is cut off or a word is broken; `PlaysThroughTest` plays whole games by touching the screen. `Tools/android_smoke.py` plays
+  when a text is cut off or a word is broken (one of the pictures holds every sentence of the coach banner, with long names in it); `PlaysThroughTest` plays whole games by touching the screen. `Tools/android_smoke.py` plays
   the finished app on real Android 7 and Android 16 systems: it follows the lesson, plays three turns, closes the app and continues.
 
 ---

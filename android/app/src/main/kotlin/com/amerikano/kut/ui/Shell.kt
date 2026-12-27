@@ -137,7 +137,7 @@ fun AppButton(
 ) = AppButton(kind, modifier, height, onClick = onClick) { color ->
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FitText(text, style ?: kind.look().style, color, maxLines = maxLines, least = 0.7f)
-        if (detail != null) FitText(detail, Theme.label, color, maxLines = 2, least = 0.8f)
+        if (detail != null) FitText(detail, Theme.label, color, maxLines = 2, least = 0.7f)
     }
 }
 

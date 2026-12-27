@@ -206,6 +206,8 @@ final class HostSession: GameSession {
     /// Who ran out of time how often in a row (online). Never sent to anybody.
     private var away = AwayTracker()
     private var heartbeat: Task<Void, Never>?
+    /// When this phone was last seen awake (see `noticeSleep`).
+    private var awake = Date()
 
     override var isOnline: Bool { service != nil }
     override var roomCode: String? { code }
@@ -230,11 +232,14 @@ final class HostSession: GameSession {
             service.listenActions(code: code) { [weak self] uid, action in
                 Task { @MainActor in self?.receive(action, fromUID: uid) }
             }
-            // "I am still here": the other players watch this to know whether the table is alive.
-            heartbeat = Task {
+            // Every 10 seconds "I am still here": the other players watch this to know whether the table is alive.
+            heartbeat = Task { [weak self] in
+                var second = 0
                 while !Task.isCancelled {
-                    service.heartbeat(code: code)
-                    try? await Task.sleep(nanoseconds: 10_000_000_000)
+                    if second % 10 == 0 { service.heartbeat(code: code) }
+                    second += 1
+                    do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+                    self?.noticeSleep()
                 }
             }
         }
@@ -257,6 +262,7 @@ final class HostSession: GameSession {
 
     /// `auto` = the move comes from the computer (a bot, or a person's seat on autopilot), not from the person.
     private func handle(_ action: Action, seat: Int, auto: Bool = false) {
+        noticeSleep()
         guard let before = state else { return }
         // Table management: never an engine move.
         switch action {
@@ -477,6 +483,18 @@ final class HostSession: GameSession {
 
     override func requestMoreTime() { handle(.moreTime, seat: mySeat) }
 
+    /// This phone is the referee: while it sleeps (a call, the app in the background) nobody can play, so that time belongs to
+    /// nobody's turn. A little is added, because moves that were sent in the meantime still have to arrive.
+    private func noticeSleep() {
+        let now = Date(), slept = now.timeIntervalSince(awake)
+        awake = now
+        guard isOnline, slept > 5 else { return }
+        if let w = claimWindow { claimWindow = (w.id, max(w.ends.addingTimeInterval(slept), now.addingTimeInterval(5))) }
+        guard let deadline = state?.turnDeadline else { return }
+        state!.turnDeadline = max(deadline.addingTimeInterval(slept), now.addingTimeInterval(10))
+        publish()
+    }
+
     // MARK: Bot ve zamanlayıcı döngüsü
 
     private func drive() {
@@ -491,6 +509,7 @@ final class HostSession: GameSession {
 
     /// Works out what happens next and waits for it. Every change of the game starts this again from the top.
     private func step() async {
+        noticeSleep()
         guard let s = state else { return }
         switch s.phase {
         case .gameOver:
@@ -536,8 +555,8 @@ final class HostSession: GameSession {
                 publishAsking(people)
                 if people.contains(mySeat) { offer(card, id: id, from: s.lastDiscardBy, seconds: LobbyPolicy.claimWindow) } else { claimOffer = nil }
                 guard await sleep(ends.timeIntervalSinceNow + 0.1) else { return false }
-                claimOffer = nil
-                publishAsking(nil)
+                noticeSleep()                                          // then there is some time left
+                if windowIsOver(s) { claimOffer = nil; publishAsking(nil) }
                 drive()
             } else {
                 // Offline there is no clock. The card lands on the pile first, then the game waits for her answer.
@@ -582,8 +601,10 @@ final class HostSession: GameSession {
             return
         }
         guard isOnline else { return }
-        let deadline = ensureDeadline(for: seat)
-        guard await sleep(deadline.timeIntervalSinceNow) else { return }
+        while case let left = ensureDeadline(for: seat).timeIntervalSinceNow, left > 0 {
+            guard await sleep(left) else { return }
+            noticeSleep()                                              // then there is some time left
+        }
         turnTimedOut(seat)
     }
 
@@ -635,8 +656,11 @@ final class ClientSession: GameSession {
         }
         watchdog = Task { [weak self] in
             while !Task.isCancelled {
+                let before = Date()
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 guard let self else { return }
+                // This phone was asleep itself: the host was not silent, nobody was listening.
+                if Date().timeIntervalSince(before) > 15 { self.lastBeatArrived = Date() }
                 self.checkHost()
             }
         }

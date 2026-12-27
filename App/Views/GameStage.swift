@@ -129,24 +129,26 @@ struct PileStrip: View {
     }
 }
 
-/// "Do you want this card?": two buttons of the same size in the place of the deck. No clock when she plays against
-/// the computer.
+/// "Do you want this card?": two buttons of the same size in the place of the deck. What it costs to take the card is on the
+/// button that takes it. No clock when she plays against the computer.
 struct ClaimQuestion: View {
     let extraCard: Bool
-    let left: Int
     let onTake: () -> Void
     let onPass: () -> Void
 
     var body: some View {
-        VStack(spacing: pt(6)) {
-            Button(action: onTake) { Text(L("claim.take")) }
-                .buttonStyle(ReadyButtonStyle())
+        VStack(spacing: Theme.M.s) {
+            Button(action: onTake) {
+                VStack(spacing: 0) {
+                    Text(L("claim.take"))
+                    if extraCard {
+                        Text(L("game.claimDetail")).font(Theme.small).lineLimit(2).minimumScaleFactor(0.7)
+                    }
+                }
+            }
+            .buttonStyle(ReadyButtonStyle(fills: true))
             Button(action: onPass) { Text(L("claim.pass")) }
-                .buttonStyle(OnFeltButtonStyle())
-            Text((extraCard ? L("game.claimDetail") + "\n" : "") + L("game.claimLeft", left))
-                .font(Theme.small).foregroundStyle(Theme.onFelt)
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .buttonStyle(OnFeltButtonStyle(fills: true))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

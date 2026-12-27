@@ -12,7 +12,7 @@ struct LoginView: View {
             ScrollView {
                 VStack(spacing: Theme.M.l) {
                     VStack(spacing: Theme.M.s) {
-                        LogoView(size: pt(160))
+                        LogoView(size: pt(160)).tight()
                         Text(L("app.name")).font(Theme.display(40)).foregroundStyle(Theme.primary)
                         Text(L("app.subtitle")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                         Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.inkSoft)
@@ -68,7 +68,7 @@ struct NameField: View {
     @FocusState private var typing: Bool
 
     var body: some View {
-        TextField(L("login.namePlaceholder"), text: $name)
+        TextField(L("login.namePlaceholder"), text: $name, prompt: Text(L("login.namePlaceholder")).foregroundColor(Theme.inkSoft))
             .font(Theme.body)
             .foregroundStyle(Theme.ink)
             .textInputAutocapitalization(.words)

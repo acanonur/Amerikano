@@ -44,6 +44,8 @@ class HostSession(
     private var extensionsUsed = 0
     /** Who ran out of time how often in a row (online). Never sent to anybody. */
     private val away = AwayTracker()
+    /** When this phone was last seen awake (see `noticeSleep`). */
+    private var awake = Clock.now()
 
     override val isOnline get() = service != null
     override val roomCode get() = code
@@ -55,8 +57,11 @@ class HostSession(
         this.state = if (service == null) state else adopt(state)
         if (service != null && code != null) {
             service.listenActions(code) { uid, action -> receive(action, uid) }
-            // "I am still here": the other players watch this to know whether the table is alive.
-            scope.launch { while (isActive) { service.heartbeat(code); delay(10_000) } }
+            // Every 10 seconds "I am still here": the other players watch this to know whether the table is alive.
+            scope.launch {
+                var second = 0
+                while (isActive) { if (second++ % 10 == 0) service.heartbeat(code); delay(1_000); noticeSleep() }
+            }
         }
         refreshUndo()
         publish()
@@ -77,6 +82,7 @@ class HostSession(
 
     /** What a person wants to do. (The computer's moves go straight to `commit`.) */
     private fun handle(action: Action, seat: Int) {
+        noticeSleep()
         val before = state ?: return
         when {
             // Table management: never a move in the game.
@@ -258,6 +264,21 @@ class HostSession(
 
     override fun requestMoreTime() = handle(Action.MoreTime, mySeat)
 
+    /**
+     * This phone is the referee: while it sleeps (a call, the app in the background) nobody can play, so that time belongs to
+     * nobody's turn. A little is added, because moves that were sent in the meantime still have to arrive.
+     */
+    private fun noticeSleep() {
+        val now = Clock.now()
+        val slept = now - awake
+        awake = now
+        if (!isOnline || slept <= 5) return
+        claimWindow = claimWindow?.let { (id, ends) -> id to maxOf(ends + slept, now + 5) }
+        val s = state ?: return
+        state = s.copy(turnDeadline = maxOf((s.turnDeadline ?: return) + slept, now + 10))
+        publish()
+    }
+
     // MARK: What happens next
 
     private fun drive() {
@@ -267,6 +288,7 @@ class HostSession(
 
     /** Works out what happens next and waits for it. Every change of the game starts this again from the top. */
     private suspend fun step() {
+        noticeSleep()
         val s = state ?: return
         when (s.phase) {
             Phase.gameOver -> quiet()
@@ -306,8 +328,8 @@ class HostSession(
                     publishAsking(step.seats)
                     if (mySeat in step.seats) offer(card, id, s.lastDiscardBy, LobbyPolicy.claimWindow) else claimOffer = null
                     delay(millis(ends - Clock.now() + 0.1))
-                    claimOffer = null
-                    publishAsking(null)
+                    noticeSleep()                                           // then there is some time left
+                    if (windowIsOver(s)) { claimOffer = null; publishAsking(null) }
                     drive()
                 } else if (claimOffer?.id != id) {
                     // Against the computer there is no clock. The card lands on the pile first, then the game waits for the answer.
@@ -351,7 +373,12 @@ class HostSession(
             return
         }
         if (!isOnline) return
-        delay(millis(ensureDeadline(seat) - Clock.now()))
+        while (true) {
+            val left = ensureDeadline(seat) - Clock.now()
+            if (left <= 0) break
+            delay(millis(left) + 1)
+            noticeSleep()                                                   // then there is some time left
+        }
         // Time is up: the draw and one discard are played for them, nothing that matters. The second time in a row the
         // computer keeps the seat until they say they are back.
         state = state?.afterTimeout(seat, away) ?: return

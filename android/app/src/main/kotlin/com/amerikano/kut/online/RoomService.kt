@@ -155,8 +155,12 @@ class RoomService : TableService {
         ))
     }
 
+    /**
+     * The host: every move of the others, in the order in which the server got them. All of them belong to this game, and what has
+     * been read is deleted. This phone's clock has no say in it: when it ran a little fast, a move looked too old.
+     */
     override fun listenActions(code: String, handler: (uid: String, action: Action) -> Unit) {
-        listeners += rooms.document(code).collection("actions").whereGreaterThan("createdAt", stamp(Clock.now() - 5)).addSnapshotListener { snap, _ ->
+        listeners += rooms.document(code).collection("actions").orderBy("createdAt").addSnapshotListener { snap, _ ->
             for (change in snap?.documentChanges ?: return@addSnapshotListener) {
                 if (change.type != DocumentChange.Type.ADDED) continue
                 val uid = change.document.getString("uid") ?: continue

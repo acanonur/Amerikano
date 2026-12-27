@@ -48,6 +48,7 @@ class Lobby(
     private var failures = 0
     private var lastBeat = room.hostSeenAt
     private var lastBeatArrived = Clock.now()
+    private var lastTick = Clock.now()
 
     val isHost get() = room.hostUid == user.uid
     val emptySeats get() = maxOf(0, room.maxPlayers - room.people.size)
@@ -111,6 +112,9 @@ class Lobby(
 
     /** Once a second. */
     private fun tick() {
+        // This phone was asleep itself: the host was not silent, nobody was listening.
+        if (Clock.now() - lastTick > 5) lastBeatArrived = Clock.now()
+        lastTick = Clock.now()
         if (started != null || closed) return
         ticks += 1
         val at = room.startsAt

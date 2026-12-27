@@ -208,7 +208,10 @@ class TableState(val session: GameSession, private val scope: CoroutineScope, /*
         if (session.tableProblem == TableProblem.HOST_SILENT) return say("online.hostSilent", tone = Tone.WARNING)
         if (me.isAway) return say("online.awayBack", tone = Tone.WARNING) { session.submit(Action.ImBack) }
         // A question that waits for her answer.
-        session.claimOffer?.let { return say("coach.claimAsk", s.players.getOrNull(it.from)?.name ?: "", it.card.label, tone = Tone.READY) }
+        session.claimOffer?.let {
+            val left = (s.config.outOfTurnPickLimit - me.claimsUsed).coerceAtLeast(0)
+            return say(CoachMessage("coach.claimAsk", listOf(s.players.getOrNull(it.from)?.name ?: "", it.card.label), Tone.READY), L("game.claimLeft", left))
+        }
         said?.let { return say(it) }
         session.banner?.takeIf { it !== dismissed }?.let { b ->
             val text = say(b)
