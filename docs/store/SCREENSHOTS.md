@@ -24,6 +24,11 @@ Run the workflow again whenever a screen has changed. An artifact is at the bott
 1 to 10 pictures for each class, `.jpg` or `.png` without transparency. They are JPEG on purpose: the simulator's PNG files have an
 alpha channel, which App Store Connect rejects.
 
+**iPhone Duo:** on 27 December 2026 the game was looked at on its simulator (iOS 27.2), closed and opened. Nothing is cut off; the opened
+phone lies on its side and shows the game in the middle. `Tools/screenshots.sh` does not photograph it yet. By hand: with `--display=1`
+`xcrun simctl io booted screenshot` takes the closed phone, with `--display=3` the opened one. The buttons at the bottom of its window
+(Device Hub, part of Xcode 27) fold and unfold it.
+
 ### Uploading
 
 Open the folder of the language (`tr` for Turkish, `en` for English (U.S.)), then the one of the device, and drag `01` to `10` into the
