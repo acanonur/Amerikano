@@ -13,10 +13,10 @@ import com.amerikano.core.RuleSets
 import com.amerikano.core.applying
 
 /** Repeatable positions for pictures and tests: the same deals as App/Debug/DemoScenes.swift. Not part of the released app. */
-class DemoScenes(private val playerName: String) {
+class DemoScenes(private val playerName: String, private val others: List<String> = listOf("Ayşe", "Mehmet", "Zeynep")) {
     private fun start(seed: ULong): GameState {
-        val others = listOf("Ayşe", "Mehmet", "Zeynep").mapIndexed { i, name -> PlayerState(i + 1, name, isBot = true, botLevel = BotLevel.normal) }
-        return GameState.new(listOf(PlayerState(0, playerName, isBot = false)) + others, RuleConfig(handsToPlay = 4), seed)
+        val computers = others.mapIndexed { i, name -> PlayerState(i + 1, name, isBot = true, botLevel = BotLevel.normal) }
+        return GameState.new(listOf(PlayerState(0, playerName, isBot = false)) + computers, RuleConfig(handsToPlay = 4), seed)
     }
 
     private fun GameState.herLevel(level: BotLevel) = copy(players = players.map { if (it.id == 0) it.copy(botLevel = level) else it })
@@ -38,7 +38,7 @@ class DemoScenes(private val playerName: String) {
     /** The same in "three sets of four", the one hand that is won by opening it. */
     fun firstWins(): GameState = firstPlay().copy(contracts = listOf(RuleSets.zor1.hands[3]))
     /** The table in full swing: three players have groups down, it is her turn and she has a new group in her hand. */
-    fun table(): GameState = play(11uL) { s -> s.current == 0 && s.phase == Phase.play && s.players[0].opened && s.melds.size >= 5 && Advisor.newGroupsNow(s, 0).isNotEmpty() }
+    fun table(seed: ULong = 11uL): GameState = play(seed) { s -> s.current == 0 && s.phase == Phase.play && s.players[0].opened && s.melds.size >= 5 && Advisor.newGroupsNow(s, 0).isNotEmpty() }
     /** She can open for the first time. */
     fun opening(): GameState = play(10uL) { s -> s.current == 0 && s.phase == Phase.play && s.melds.size >= 2 && Advisor.canOpenNow(s, 0) != null }
     /** A computer has thrown a card she could use, and another computer is in turn. */
@@ -50,7 +50,7 @@ class DemoScenes(private val playerName: String) {
     /** The same, and she has drawn. */
     fun latePlay(): GameState = late().applying(Action.DrawDeck, 0)
     /** Her turn in the third hand: the points of two hands are written down. */
-    fun thirdHand(): GameState = play(3uL) { s -> s.current == 0 && s.phase == Phase.draw && s.handIndex == 2 }
+    fun thirdHand(seed: ULong = 3uL): GameState = play(seed) { s -> s.current == 0 && s.phase == Phase.draw && s.handIndex == 2 }
     /** A hand that has just ended. With this deal every line of the result is needed: for checking the layout. */
     fun finishedHand(seed: ULong = 3uL): GameState = play(seed) { s -> s.phase == Phase.handOver && s.handIndex == 1 }
     /** The same, but she has won it and leads by two points: for the pictures in the stores. */

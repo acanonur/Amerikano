@@ -200,6 +200,8 @@ fun photograph(scenes: List<Scene>, complaints: MutableCollection<String>, bars:
 class Scenes {
     private val her = if (L10n.turkish) "Hatice" else "Helen"
     private val demo = DemoScenes(her)
+    /** A table of five, one of them with a long name. */
+    private val five = DemoScenes(her, listOf("Ayşe", "Mehmet", "Zeynep", "Abdurrahman"))
     /** Nothing in a picture may move by itself: the computers never get their turn. */
     private val frozen get() = object : CoroutineScope { override val coroutineContext: CoroutineContext = Job().apply { cancel() } }
 
@@ -326,6 +328,10 @@ class Scenes {
         table("31-result") { demo.finishedHand() },
         table("31-won", rest = 0) { demo.wonHand() },                       // the suit signs are still falling
         table("32-game-over") { demo.finishedGame() },
+        table("32-five") { five.table(28uL) },
+        table("32-five-result") { five.finishedHand(1uL) },
+        table("32-five-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { five.thirdHand(1uL) },
+        table("32-three") { DemoScenes(her, listOf("Ayşe", "Mehmet")).table(1uL) },
         table("33-help", { press(L("game.help")) }) { demo.table() },
         table("34-goal", { press(L("game.help")); press(L("game.helpThisHand")) }) { demo.opening() },
         table("35-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { demo.thirdHand() },

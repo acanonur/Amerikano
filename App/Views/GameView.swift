@@ -808,7 +808,7 @@ private struct GameScreen: View {
         switch ScreenshotMode.screen {
         case .help: return .help
         case .goal: return .goal
-        case .scores: return .scores
+        case .scores, .scores5: return .scores
         case .groups: return .table
         case .layOff: return ScreenshotMode.layOff(in: s).map { .layOff($0) }
         default: return nil

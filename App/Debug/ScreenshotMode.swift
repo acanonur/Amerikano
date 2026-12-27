@@ -44,6 +44,9 @@ enum ScreenshotMode {
         case flightDraw = "flight-draw", flightOpen = "flight-open", flightThrow = "flight-throw"
         case result, won
         case gameOver = "game-over"
+        // The same for a table of five, one of them with a long name, and the table for three.
+        case table5 = "table-5", result5 = "result-5", scores5 = "scores-5"
+        case table3 = "table-3"
         case delete
         case deleteVerify = "delete-verify"
         // The online lobbies, with made-up people (nothing talks to Firebase). The random table is also a store picture.
@@ -149,10 +152,15 @@ enum ScreenshotMode {
         case .result: return game(scenes.finishedHand())
         case .won: return game(scenes.wonHand())
         case .gameOver: return game(scenes.finishedGame())
+        case .table5: return game(five.table(seed: 28))
+        case .result5: return game(five.finishedHand(seed: 1))
+        case .scores5: return game(five.thirdHand(seed: 1))
+        case .table3: return game(DemoScenes(playerName: playerName, botNames: ["Ayşe", "Mehmet"]).table(seed: 1))
         }
     }
 
     private static var scenes: DemoScenes { DemoScenes(playerName: playerName) }
+    private static var five: DemoScenes { DemoScenes(playerName: playerName, botNames: ["Ayşe", "Mehmet", "Zeynep", "Abdurrahman"]) }
 
     /// She has drawn: the "meld / discard" part of her turn.
     private static func drawn(_ s: GameState) -> GameState {
