@@ -97,9 +97,10 @@ struct ScorePanel: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    /// Points in their column. With five at the table and large letters they become smaller: broken in two, nobody could read them.
+    /// Points in their column. With five at the table and large letters they become smaller: broken in two, or without a distance to
+    /// the next ones, nobody could read them.
     private func number(_ points: Int, font: Font) -> some View {
-        Text("\(points)").font(font).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
+        Text("\(points)").font(font).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, pt(3)).frame(maxWidth: .infinity)
     }
 
     private var totalRow: some View {

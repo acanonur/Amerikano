@@ -126,7 +126,7 @@ struct TutorialView: View {
 
     /// The most room is needed when her cards lie in three rows: she has arranged them.
     private static func scale(height: CGFloat) -> CGFloat {
-        min(1, max(0.6, height / pt(620 + 170 * Theme.letters)))
+        min(1, max(0.6, height / pt(628 + 170 * Theme.letters)))
     }
 
     private func setup() {
@@ -166,7 +166,7 @@ struct TutorialView: View {
                      hintIDs: step == 3 && stepDone ? Set(me.hand.suffix(1).map { $0.id }) : [], onTap: tap)
                 .tutorialTarget(.hand, $places)
         }
-        .padding(.vertical, Theme.M.s)
+        .padding(.top, Theme.M.l).padding(.bottom, Theme.M.s)          // the golden frame around the first line stays below the clock
         .frame(width: width)
     }
 

@@ -547,7 +547,7 @@ Online, everybody but the host reads “Masa sahibinin devam etmesi bekleniyor�
 Game over: the winner, the ranking with hands won (“En düşük puan kazanır” stands in the line of the column title), then
 **`Bir El Daha`** (one more hand with the same people, the points go on), `Yeniden Oyna`, `Ana Sayfa`, `Puan Tablosu`.
 **Everybody's row is in sight on the smallest phone, also with five players**: a row is 50 high and its note always one line. Where
-that is still too high, the panel gets tighter: one line for the title and for the golden label, no margin inside the rows, and
+that is still too high, the panel gets tighter: one line for the title, no margin inside the rows, and
 `Puan Tablosu` stands beside the main button instead of below it. Where large letters do not let even that fit, the panel looks as
 usual and the list scrolls to her own row by itself. The picture tests complain when a row is out of sight.
 

@@ -170,7 +170,7 @@ fun TutorialScreen(onEnd: (TutorialEnd) -> Unit) {
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
                 val density = LocalDensity.current
                 // The most room is needed when her cards lie in three rows: she has arranged them.
-                val scale = (maxHeight.value / (620f + 170f * density.fontScale)).coerceIn(0.6f, 1f)
+                val scale = (maxHeight.value / (628f + 170f * density.fontScale)).coerceIn(0.6f, 1f)
                 CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
                     LessonTable(lesson, minOf(maxWidth.value / scale, 560f)) { aim -> Modifier.onGloballyPositioned { places[aim] = it.boundsInRoot() } }
                 }
@@ -198,7 +198,8 @@ private fun LessonTable(lesson: Lesson, width: Float, aim: (Aim) -> Modifier) {
     val card = lesson.cards.firstOrNull { it.id == lesson.selected }
     // As at the real table: the tray takes the place of everything above her cards.
     val tray = lesson.trayOpen && !lesson.opened
-    Column(Modifier.widthIn(max = width.dp).fillMaxSize().padding(M.gutter, M.s), verticalArrangement = Arrangement.spacedBy(M.m)) {
+    // At the top there is room for the golden frame around the first line, below the clock.
+    Column(Modifier.widthIn(max = width.dp).fillMaxSize().padding(start = M.gutter, end = M.gutter, top = M.l, bottom = M.s), verticalArrangement = Arrangement.spacedBy(M.m)) {
         FitText(L("game.goal", L10n.contractPhrase(s.contract)), Theme.bodyStrong, Theme.onFelt, aim(Aim.GOAL).fillMaxWidth().heightIn(min = 36.dp), maxLines = 2, least = 0.8f)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {

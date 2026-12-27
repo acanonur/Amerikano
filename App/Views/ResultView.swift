@@ -103,9 +103,22 @@ struct ResultView: View {
 
     private func points(_ p: PlayerState, _ r: HandResult) -> Int { r.points.indices.contains(p.id) ? r.points[p.id] : 0 }
 
+    /// Tight: in one line if it fits, otherwise in two. Never in tiny letters, and never cut.
+    @ViewBuilder
     private func chip(_ text: String, tight: Bool) -> some View {
-        Text(text).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
-            .lineLimit(tight ? 1 : nil).minimumScaleFactor(tight ? 0.6 : 1)
+        if tight {
+            ViewThatFits(in: .horizontal) {
+                gold(Text(text).font(Theme.bodyStrong).lineLimit(1))
+                gold(Text(text).font(Theme.label).lineLimit(1))
+                gold(Text(text.replacingOccurrences(of: " — ", with: " —\n")).font(Theme.bodyStrong).lineLimit(2).minimumScaleFactor(0.7))
+            }
+        } else {
+            gold(Text(text).font(Theme.bodyStrong))
+        }
+    }
+
+    private func gold<Words: View>(_ words: Words) -> some View {
+        words.foregroundStyle(Theme.onAccent)
             .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
             .background(Capsule().fill(Theme.accent))
             .fixedSize(horizontal: false, vertical: true)
@@ -205,24 +218,16 @@ struct ResultView: View {
         let beside = tight && (over || isHost)          // the sentence for those who wait needs the whole width
         VStack(spacing: Theme.M.s) {
             if over, let onExtraHand {
-                main(beside) { Button(L("result.extraHand"), action: onExtraHand).buttonStyle(PrimaryButtonStyle(fills: beside)) }
+                main(L("result.extraHand"), beside: beside, action: onExtraHand)
                 HStack(spacing: Theme.M.s) {
-                    if let onReplay { Button(L("result.playAgain"), action: onReplay).buttonStyle(SecondaryButtonStyle(fills: true)) }
-                    Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle(fills: true))
+                    if let onReplay { Button(L("result.playAgain"), action: onReplay).buttonStyle(SecondaryButtonStyle(fills: true, side: Theme.M.s)) }
+                    Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle(fills: true, side: Theme.M.s))
                 }
                 .fixedSize(horizontal: false, vertical: true)          // both as high as the higher one
             } else if over {
-                main(beside) { Button(L("result.home"), action: onHome).buttonStyle(PrimaryButtonStyle(fills: beside)) }
+                main(L("result.home"), beside: beside, action: onHome)
             } else if isHost {
-                main(beside) {
-                    Button(action: onNext) {
-                        VStack(spacing: 2) {
-                            Text(nextHand == nil ? L("result.finish") : L("result.next"))
-                            if let nextHand { Text(nextHand).font(Theme.label) }
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle(fills: beside))
-                }
+                main(nextHand == nil ? L("result.finish") : L("result.next"), detail: nextHand, beside: beside, action: onNext)
             } else {
                 VStack(spacing: 2) {
                     Text(L("result.waitHost")).font(Theme.bodyStrong)
@@ -231,28 +236,68 @@ struct ResultView: View {
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: Theme.M.buttonPrimary)
             }
-            if !beside { scores() }
+            if !beside { Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle()) }
         }
     }
 
-    /// The main button, and in the tight version the way to the scoreboard beside it instead of below.
+    /// The main button. In the tight version the way to the scoreboard is beside it instead of below; there the words get smaller, but
+    /// none is broken or cut: a text may have as many lines as it has words, and the detail two when one is not enough.
     @ViewBuilder
-    private func main<Main: View>(_ beside: Bool, @ViewBuilder _ button: () -> Main) -> some View {
+    private func main(_ title: String, detail: String? = nil, beside: Bool, action: @escaping () -> Void) -> some View {
         if beside {
-            HStack(spacing: Theme.M.s) {
-                scores(fills: true).frame(maxWidth: pt(142 * Theme.letters))
-                button()
+            let scores = L("game.scoreboard")
+            Beside(share: 0.4, gap: Theme.M.s) {
+                Button(action: onScoreboard) {
+                    Text(scores).lineLimit(scores.contains(" ") ? 2 : 1).minimumScaleFactor(0.6)
+                }
+                .buttonStyle(QuietButtonStyle(fills: true, side: Theme.M.s))
+                Button(action: action) {
+                    VStack(spacing: 2) {
+                        Text(title).lineLimit(1).minimumScaleFactor(0.6)
+                        if let detail {
+                            ViewThatFits(in: .horizontal) {
+                                Text(detail).font(Theme.label).lineLimit(1)
+                                Text(detail).font(Theme.labelPlain).lineLimit(1)
+                                Text(detail).font(Theme.label).lineLimit(2).minimumScaleFactor(0.6)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle(fills: true, side: Theme.M.s))
             }
-            .fixedSize(horizontal: false, vertical: true)
         } else {
-            button()
+            Button(action: action) {
+                VStack(spacing: 2) {
+                    Text(title)
+                    if let detail { Text(detail).font(Theme.label) }
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
         }
     }
+}
 
-    private func scores(fills: Bool = false) -> some View {
-        Button(L("game.scoreboard"), action: onScoreboard)
-            .buttonStyle(QuietButtonStyle(fills: fills, side: fills ? Theme.M.s : Theme.M.l))
-            .lineLimit(fills ? 1 : nil)          // then it gets a little smaller instead of breaking the word
+/// Two buttons next to each other, both as high as the higher one. The first gets this share of the width.
+private struct Beside: Layout {
+    let share: CGFloat, gap: CGFloat
+
+    private func widths(_ width: CGFloat) -> [CGFloat] {
+        let first = (max(0, width - gap) * share).rounded()
+        return [first, max(0, width - gap - first)]
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let heights = zip(subviews, widths(width)).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+        return CGSize(width: width, height: heights.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (part, width) in zip(subviews, widths(bounds.width)) {
+            part.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + gap
+        }
     }
 }
 

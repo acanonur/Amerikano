@@ -83,9 +83,14 @@ internal fun winnerText(w: PlayerState, r: HandResult?, mySeat: Int): String =
     if (r != null && deckRanOut(r)) { if (w.id == mySeat) L("result.smallestYou") else L("result.smallest", w.name) }
     else if (w.id == mySeat) L("result.winnerYou") else L("result.winner", w.name)
 
+/** `tight`: in one line if it fits, otherwise in two. Never in tiny letters, and never cut. */
 @Composable
-private fun GoldChip(text: String, tight: Boolean = false) = Modifier.background(Theme.accent, RoundedCornerShape(50)).padding(M.m, 8.dp).let {
-    if (tight) FitText(text, Theme.bodyStrong, Theme.onAccent, it, least = 0.6f) else Txt(text, Theme.bodyStrong, Theme.onAccent, it)
+private fun GoldChip(text: String, tight: Boolean = false) = Box(Modifier.background(Theme.accent, RoundedCornerShape(50)).padding(M.m, 8.dp)) {
+    if (!tight) Txt(text, Theme.bodyStrong, Theme.onAccent) else FirstWideEnough(
+        { Txt(text, Theme.bodyStrong, Theme.onAccent, maxLines = 1) },
+        { Txt(text, Theme.label, Theme.onAccent, maxLines = 1) },
+        { FitText(text.replace(" — ", " —\n"), Theme.bodyStrong, Theme.onAccent, align = TextAlign.Start, maxLines = 2, least = 0.7f) },
+    )
 }
 
 // MARK: End of a hand, end of the game
@@ -318,7 +323,7 @@ private fun ColumnNames(title: String, names: List<String>) {
 @Composable
 private fun RowScope.Number(text: String, ink: androidx.compose.ui.graphics.Color, bold: Boolean = false, gold: Boolean = false) = Box(
     Modifier.weight(1f).heightIn(min = 44.dp).then(if (gold) Modifier.background(Theme.accent, RoundedCornerShape(10.dp)) else Modifier), contentAlignment = Alignment.Center,
-) { FitText(text, if (bold) Theme.number.copy(fontWeight = FontWeight.ExtraBold) else Theme.number, ink) }
+) { FitText(text, if (bold) Theme.number.copy(fontWeight = FontWeight.ExtraBold) else Theme.number, ink, Modifier.padding(horizontal = 3.dp)) }        // never close to the next one
 
 /** One hand: what it asked for, who finished, why points were doubled, and the cards that were left. */
 @Composable

@@ -73,7 +73,8 @@ enum L10n {
     static func contractPhrase(_ contract: Contract) -> String {
         let parts = contract.requirements.map { r -> String in
             let size = r.kind == .pair ? 2 : r.size
-            return "\(r.count) " + groupName(kind: r.kind, size: size, count: r.count)
+            // The words of one group stay in one line: "1 üçlü küt + | 1 üçlü seri", not "1 üçlü küt + 1 | üçlü seri".
+            return ("\(r.count) " + groupName(kind: r.kind, size: size, count: r.count)).replacingOccurrences(of: " ", with: "\u{00A0}")
         }
         if parts.isEmpty { return contract.goOutFromHand ? L("contract.goOut") : contract.name }
         return parts.joined(separator: " + ")

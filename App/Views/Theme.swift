@@ -107,6 +107,8 @@ enum Theme {
     /// The phone's own letters, as on Apple's button.
     static var buttonPlain: Font { .system(size: scaled(22) * unit, weight: .medium) }
     static var label: Font { font(18, .semibold) }
+    /// The same in its normal size, also on a phone with large letters.
+    static var labelPlain: Font { .system(size: 18 * unit, weight: .semibold, design: .rounded) }
     static var number: Font { font(22, .semibold).monospacedDigit() }
     static var small: Font { font(17, .regular) }
 
@@ -211,11 +213,12 @@ struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color = Theme.primary
     var text: Color = Theme.onPrimary
     var fills = false
+    var side: CGFloat = Theme.M.l
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         let fill: Color = tint == Theme.primary ? (pressed ? Theme.primaryPressed : Theme.primary) : tint
         ButtonBody(configuration: configuration, fill: fill, text: text,
-                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary, fills: fills)
+                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary, fills: fills, side: side)
             .brightness(pressed && tint != Theme.primary ? -0.12 : 0)
     }
 }
@@ -233,11 +236,12 @@ struct ReadyButtonStyle: ButtonStyle {
 
 struct SecondaryButtonStyle: ButtonStyle {
     var fills = false
+    var side: CGFloat = Theme.M.l
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration,
                    fill: configuration.isPressed ? Theme.canvasDeep : Theme.surface,
                    text: Theme.primary, border: Theme.primary, borderWidth: 2.5,
-                   font: Theme.button, height: Theme.M.buttonSecondary, fills: fills)
+                   font: Theme.button, height: Theme.M.buttonSecondary, fills: fills, side: side)
     }
 }
 

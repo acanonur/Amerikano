@@ -56,7 +56,8 @@ object L10n {
     /** "1 üçlü küt + 1 üçlü seri", always made from the requirements. */
     fun contractPhrase(contract: Contract): String {
         if (contract.requirements.isEmpty()) return if (contract.goOutFromHand) L("contract.goOut") else contract.name
-        return contract.requirements.joinToString(" + ") { "${it.count} " + groupName(it.kind, if (it.kind == GroupKind.pair) 2 else it.size, it.count) }
+        // The words of one group stay in one line: "1 üçlü küt + | 1 üçlü seri", not "1 üçlü küt + 1 | üçlü seri".
+        return contract.requirements.joinToString(" + ") { ("${it.count} " + groupName(it.kind, if (it.kind == GroupKind.pair) 2 else it.size, it.count)).replace(' ', '\u00A0') }
     }
 
     /** What is special about this hand, when something is. */
