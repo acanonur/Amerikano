@@ -175,6 +175,7 @@ final class GoldenTests: XCTestCase {
         }
         let t = Tutorial.scriptedState(playerName: "Siz", botNames: [])
         lines.append("tutorial \(Golden.text(t))")
+        lines.append("lesson \(Golden.text(Tutorial.lessonState(playerName: "Siz", botNames: [])))")
         var s = Self.newGame(Self.setups[0]), tracker = AwayTracker()
         while s.current != 0 { try s.apply(Bot.nextAction(state: s, seat: s.current), by: s.current) }
         s.playTimeout(seat: 0, tracker: &tracker)

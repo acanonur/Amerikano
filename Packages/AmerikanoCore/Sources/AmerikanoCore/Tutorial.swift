@@ -43,4 +43,21 @@ public enum Tutorial {
         return GameState.scripted(players: players, config: config,
                                   hands: [seat0, seat1, seat2, seat3], deck: deck, discard: discard, contractIndex: 0)
     }
+
+    /// The same deal, ready for the lesson: it is her turn to draw, she may open right away, and whichever pile she draws
+    /// from, the card completes her opening. On the open pile it is the card she sees there.
+    public static func lessonState(playerName: String, botNames: [String]) -> GameState {
+        var g = scriptedState(playerName: playerName, botNames: botNames)
+        g.current = 0
+        g.phase = .draw
+        g.players[0].turnsTaken = max(1, g.players[0].turnsTaken)
+        let hand = g.players[0].hand
+        let fits = g.deck.indices.filter { Solver.findOpening(hand: hand + [g.deck[$0]], contract: g.contract, config: g.config) != nil }
+        if let forPile = fits.first, let forDeck = fits.last, forPile != forDeck, let old = g.discard.last {
+            g.discard[g.discard.count - 1] = g.deck[forPile]
+            g.deck[forPile] = old
+            g.deck.swapAt(forDeck, g.deck.count - 1)
+        }
+        return g
+    }
 }

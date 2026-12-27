@@ -100,11 +100,7 @@ struct TutorialView: View {
 
     private func setup() {
         guard game == nil else { return }
-        var g = Tutorial.scriptedState(playerName: L("common.you"), botNames: ["Ayşe", "Mehmet", "Zeynep"])
-        g.current = 0
-        g.phase = .draw
-        // The scripted turn must be one where opening is allowed right after the draw.
-        if g.players[0].turnsTaken < 1 { g.players[0].turnsTaken = 1 }
+        let g = Tutorial.lessonState(playerName: L("common.you"), botNames: ["Ayşe", "Mehmet", "Zeynep"])
         game = g
         order = g.players[0].hand.map { $0.id }
     }
@@ -119,9 +115,9 @@ struct TutorialView: View {
     private func table(_ g: GameState, _ geo: GeometryProxy) -> some View {
         let compact = geo.size.height < 760
         let perRow = compact ? 7 : 5
-        let gap: CGFloat = 6
-        let availW = min(geo.size.width, 560) - 2 * Theme.M.gutter
-        let cardW = min(96, (availW - CGFloat(perRow - 1) * gap) / CGFloat(perRow))
+        let gap = pt(6)
+        let availW = min(geo.size.width, pt(560)) - 2 * Theme.M.gutter
+        let cardW = min(pt(96), (availW - CGFloat(perRow - 1) * gap) / CGFloat(perRow))
         return VStack(spacing: compact ? 8 : 12) {
             Text(L("game.goal", L10n.contractPhrase(g.contract)))
                 .font(Theme.bodyStrong)
@@ -151,7 +147,7 @@ struct TutorialView: View {
             VStack(alignment: .leading, spacing: Theme.M.s) {
                 Text(L("table.mine")).font(Theme.label).foregroundStyle(Theme.onFelt)
                 FlowLayout(spacing: Theme.M.m) {
-                    ForEach(g.melds) { MeldView($0, width: compact ? 40 : 48, showCaption: false) }
+                    ForEach(g.melds) { MeldView($0, width: pt(compact ? 40 : 48), showCaption: false) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,7 +177,7 @@ struct TutorialView: View {
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: Theme.M.xs) {
-                CardView(card, width: compact ? 60 : 76, faceDown: faceDown)
+                CardView(card, width: pt(compact ? 60 : 76), faceDown: faceDown)
                 Text(label)
                     .font(Theme.label)
                     .foregroundStyle(Theme.onFelt)
@@ -348,38 +344,14 @@ struct TutorialView: View {
         guard step == 3, !drawn, var g = game else { return }
         let before = Set(g.players[0].hand.map { $0.id })
         guard (try? g.apply(action, by: 0)) != nil else { return }
-        ensureOpenable(&g)
         game = g
         drawn = true
         if let n = g.players[0].hand.first(where: { !before.contains($0.id) }) {
             newCardID = n.id
             order.append(n.id)
         }
-        // The card she sees may have been swapped by ensureOpenable; keep the order list in step with the hand.
-        let ids = Set(g.players[0].hand.map { $0.id })
-        order = order.filter { ids.contains($0) }
-        for c in g.players[0].hand where !order.contains(c.id) { order.append(c.id); newCardID = c.id }
         Sound.slide.play()
         stepDone = true
-    }
-
-    /// The practice hand must be finishable whichever pile she draws from: if the drawn card does not complete the
-    /// opening, quietly swap it for one that does (she never saw the face of the pile card).
-    private func ensureOpenable(_ g: inout GameState) {
-        func opens(_ hand: [Card]) -> Bool {
-            Solver.findOpening(hand: hand, contract: g.contract, config: g.config) != nil
-        }
-        let hand = g.players[0].hand
-        guard let drawnCard = hand.last, !opens(hand) else { return }
-        for (i, candidate) in g.deck.enumerated().reversed().prefix(60) {
-            var trial = hand
-            trial[trial.count - 1] = candidate
-            if opens(trial) {
-                g.players[0].hand = trial
-                g.deck[i] = drawnCard
-                return
-            }
-        }
     }
 
     private func autoArrange() {

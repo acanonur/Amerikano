@@ -1,8 +1,10 @@
 package com.amerikano.kut.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +19,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,32 +31,41 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.amerikano.kut.text.L
 
 // The parts every screen is made of: big, labelled with words, high contrast.
+
+/** Tests listen here: a text that does not fit its place, even after getting smaller. Null in the app. */
+internal var onCutText: ((String) -> Unit)? = null
+private fun check(text: String): ((TextLayoutResult) -> Unit)? = onCutText?.let { report -> { if (it.hasVisualOverflow) report(text) } }
 
 /** Text in the game's own font. */
 @Composable
@@ -66,14 +76,14 @@ fun Txt(
 @Composable
 fun Txt(
     text: AnnotatedString, style: TextStyle, color: Color, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start, maxLines: Int = Int.MAX_VALUE,
-) = BasicText(text, modifier, style.copy(color = color, textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = maxLines)
+) = BasicText(text, modifier, style.copy(color = color, textAlign = align), check(text.text), TextOverflow.Ellipsis, maxLines = maxLines)
 
 /** Text that gets a little smaller (never below `least` of its size) when it does not fit. */
 @Composable
 fun FitText(
     text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center, maxLines: Int = 1, least: Float = 0.6f,
 ) = BasicText(
-    text, modifier, style.copy(color = color, textAlign = align), overflow = TextOverflow.Ellipsis, maxLines = maxLines,
+    text, modifier, style.copy(color = color, textAlign = align), check(text), TextOverflow.Ellipsis, maxLines = maxLines,
     autoSize = TextAutoSize.StepBased((style.fontSize.value * least).sp, style.fontSize, 0.5.sp),
 )
 
@@ -135,11 +145,9 @@ fun Modifier.panel(): Modifier = softShadow(M.radiusPanel).background(Theme.surf
 /** A paper screen: back button, big title, scrolling content and, if there is one, the one big action at the bottom. */
 @Composable
 fun ShellScreen(title: String, onBack: (() -> Unit)?, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().background(Theme.canvas).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .then(if (footer == null) Modifier.navigationBarsPadding() else Modifier)
-                .padding(PaddingValues(M.gutter, M.l)),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(PaddingValues(M.gutter, M.l)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 588.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(M.l)) {
@@ -149,7 +157,7 @@ fun ShellScreen(title: String, onBack: (() -> Unit)?, footer: (@Composable () ->
             }
         }
         if (footer != null) {
-            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(M.gutter, M.m), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(M.gutter, M.m), contentAlignment = Alignment.Center) {
                 Box(Modifier.widthIn(max = 588.dp)) { footer() }
             }
         }
@@ -242,32 +250,82 @@ private fun StepButton(sign: String, enabled: Boolean, label: String, onClick: (
     ) { Txt(sign, big, Theme.inkSoft) }
 }
 
-// MARK: Dialogs
+// MARK: Panels over the screen
+
+/** Everything that lies over the screen; the last one is on top. */
+class Overlays { internal val layers = mutableStateListOf<@Composable () -> Unit>() }
+
+val LocalOverlays = staticCompositionLocalOf { Overlays() }
+
+/** Around the whole app. What lies below a panel cannot be touched, and TalkBack does not read it. */
+@Composable
+fun OverlayHost(content: @Composable () -> Unit) {
+    val overlays = remember { Overlays() }
+    @Composable fun layer(onTop: Boolean, what: @Composable () -> Unit) = Box(if (onTop) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics { }) { what() }
+    CompositionLocalProvider(LocalOverlays provides overlays) {
+        Box(Modifier.fillMaxSize()) {
+            layer(overlays.layers.isEmpty(), content)
+            overlays.layers.forEachIndexed { i, panel -> key(panel) { layer(i == overlays.layers.lastIndex, panel) } }
+        }
+    }
+}
+
+/** Shows its content over the whole screen for as long as it is part of the page. */
+@Composable
+fun Overlay(content: @Composable () -> Unit) {
+    val overlays = LocalOverlays.current
+    val current by rememberUpdatedState(content)
+    DisposableEffect(overlays) {
+        val layer: @Composable () -> Unit = { current() }
+        overlays.layers.add(layer)
+        onDispose { overlays.layers.remove(layer) }
+    }
+}
+
+/** Takes every touch, so nothing below can be hit by accident. */
+fun Modifier.catchTouches(onTap: () -> Unit = {}): Modifier = pointerInput(onTap) { detectTapGestures { onTap() } }
 
 /** A question or a message in the middle of the screen, with its buttons below each other. */
 @Composable
-fun AppDialog(title: String, body: String? = null, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalPanel(onDismiss) {
+fun AppDialog(title: String, body: String? = null, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalPanel(title, onDismiss) {
     Txt(title, Theme.headline, Theme.ink, Modifier.semantics { heading() })
     if (body != null) Txt(body, Theme.body, Theme.ink)
     content()
 }
 
-/** A white panel over the screen. Keeps the size of `AppScale` (a dialog is a window of its own). */
+/** A white panel over the screen, as high as its content. A tap beside it or "back" closes it. */
 @Composable
-fun ModalPanel(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val density = LocalDensity.current
-    val still = LocalReduceMotion.current
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        CompositionLocalProvider(LocalDensity provides density, LocalReduceMotion provides still) {
-            Box(Modifier.fillMaxSize().tappable(role = null, onClick = onDismiss).safeDrawingPadding().padding(M.gutter), contentAlignment = Alignment.Center) {
-                Column(
-                    Modifier.widthIn(max = 480.dp).fillMaxWidth().tappable(role = null) { }.panel().verticalScroll(rememberScrollState()).padding(M.xl),
-                    verticalArrangement = Arrangement.spacedBy(M.m), content = content,
-                )
+fun ModalPanel(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Overlay {
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize().background(scrim).catchTouches(onDismiss).safeDrawingPadding().padding(M.gutter), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { paneTitle = title }.catchTouches().panel().verticalScroll(rememberScrollState()).padding(M.xl),
+            verticalArrangement = Arrangement.spacedBy(M.m), content = content,
+        )
+    }
+}
+
+/** A page over the table: title and "close" stay in place, the rest scrolls when there is a lot of it. */
+@Composable
+fun SheetPanel(title: String, onClose: () -> Unit, dark: Boolean = false, footer: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) = Overlay {
+    BackHandler(onBack = onClose)
+    Box(Modifier.fillMaxSize().background(scrim).catchTouches(onClose).safeDrawingPadding().padding(M.m), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 620.dp).fillMaxWidth().semantics { paneTitle = title }.catchTouches()
+                .background(if (dark) Color(0xFF2A6145) else Theme.canvas, RoundedCornerShape(M.radiusTray)).padding(M.l),
+            verticalArrangement = Arrangement.spacedBy(M.m),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
+                FitText(title, Theme.title, if (dark) Theme.onFelt else Theme.ink, Modifier.weight(1f).semantics { heading() }, TextAlign.Start, maxLines = 2)
+                AppButton(L("common.close"), ButtonKind.QUIET, Modifier.width(120.dp), onClick = onClose)
             }
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(M.m), content = content)
+            if (footer != null) footer()
         }
     }
 }
+
+val scrim = Color.Black.copy(alpha = 0.55f)
 
 @Composable
 fun Centered(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) = Box(modifier, Alignment.Center, content = content)

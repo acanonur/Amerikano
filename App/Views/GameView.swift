@@ -169,6 +169,8 @@ private struct GameScreen: View {
         }
         .onChange(of: session.claimOffer?.id) { id in if id != nil { Feedback.offer() } }
         .onChange(of: arrange.order) { session.updateHandOrder($0) }
+        // A message she has tapped away may come again later ("30 seconds left" in her next turn).
+        .onChange(of: session.banner) { if $0 == nil { dismissedBanner = nil } }
         .onAppear {
             // An online table stops for everybody when a phone goes to sleep, so the screen stays on.
             if session.isOnline { KeepAwake.hold("game") }
@@ -468,8 +470,9 @@ private struct GameScreen: View {
         if collapsed {
             if s.melds.isEmpty {
                 Text(L("table.empty")).font(Theme.body).foregroundStyle(Theme.onFelt)
-                    .frame(maxWidth: .infinity, minHeight: pt(44), alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: pt(44), maxHeight: .infinity)
             } else {
+                // One line, but it keeps all of the free height: nothing below may move when the table opens up again.
                 Button { sheet = .table } label: {
                     HStack {
                         Text(hasTargets ? L("coach.pickTarget") : L("table.summary", s.melds.count))
@@ -485,6 +488,7 @@ private struct GameScreen: View {
                         .strokeBorder(hasTargets ? Theme.accent : Color.clear, lineWidth: 5))
                 }
                 .buttonStyle(.plain)
+                .frame(maxHeight: .infinity)
             }
         } else {
             Group {

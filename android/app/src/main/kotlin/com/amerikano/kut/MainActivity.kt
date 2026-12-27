@@ -5,10 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.amerikano.kut.screens.App
 import com.amerikano.kut.session.Feedback
+import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.ui.AppScale
-import com.amerikano.kut.ui.Logo
-import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -16,6 +16,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Feedback.attach(window.decorView)
-        setContent { AppScale { Logo(160.dp) } }
+        setContent { AppScale { App() } }
+    }
+
+    /** The app may be closed from here on without another word: what is waiting to be saved goes to the disk now. */
+    override fun onStop() {
+        super.onStop()
+        GameStore.flush()
     }
 }

@@ -101,7 +101,6 @@ enum Theme {
         static var m: CGFloat { pt(12) }
         static var l: CGFloat { pt(16) }
         static var xl: CGFloat { pt(24) }
-        static var xxl: CGFloat { pt(32) }
         static var gutter: CGFloat { pt(16) }
         static var minTap: CGFloat { pt(56) }
         static var buttonPrimary: CGFloat { pt(68) }

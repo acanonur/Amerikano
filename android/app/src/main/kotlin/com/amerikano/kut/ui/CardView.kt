@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
@@ -69,19 +70,19 @@ fun CardView(
     val hidden = faceDown || card.isHidden
     val measurer = rememberTextMeasurer(8)
     val ink = Theme.suitColor(card.suit, fourColor)
-    val ribbon = if (inTray && !hidden) L("hand.inTray") else null
+    val onTray = if (inTray && !hidden) L("hand.inTray") else null
     val name = if (hidden) L("a11y.faceDown") else L10n.cardName(card)
     Box(
         modifier.size(width, cardHeight(width))
-            .then(if (spoken) Modifier.semantics { contentDescription = name } else Modifier.clearAndSetSemantics { })
+            .then(if (spoken) Modifier.semantics { contentDescription = name; if (onTray != null) stateDescription = onTray } else Modifier.clearAndSetSemantics { })
             .softShadow(width * 0.10f, if (selected) 0.30f else 0.16f, if (selected) 10.dp else 4.dp, if (selected) 4.dp else 1.5.dp)
-            .drawWithCache { cardFace(card, hidden, ink, selected, ribbon, measurer) },
+            .drawWithCache { cardFace(card, hidden, ink, selected, onTray != null, measurer) },
     ) {
         if (isNew && !hidden) Badge(L("hand.newBadge"), width, Modifier.align(Alignment.BottomCenter).offset(y = -width * 0.10f))
     }
 }
 
-private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, selected: Boolean, ribbon: String?, measurer: TextMeasurer): DrawResult {
+private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, selected: Boolean, onTray: Boolean, measurer: TextMeasurer): DrawResult {
     val w = size.width
     val h = size.height
     val corner = CornerRadius(w * 0.10f)
@@ -126,15 +127,14 @@ private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, sel
             drawPath(big, ink)
         }
     }
-    val band = ribbon?.let { measure(it, 0.17f, FontWeight.ExtraBold) }
     return onDrawBehind {
         drawPath(outline, if (hidden) Theme.cardBack else Theme.cardFace)
         for (p in parts) p()
-        if (band != null) {
-            val top = h * 0.44f
+        if (onTray) {                                            // a gold band; its tick is at the left, where the next card does not cover it
+            val top = h * 0.42f
             val high = w * 0.27f
             clipPath(outline) { drawRect(Theme.accent, Offset(0f, top), Size(w, high)) }
-            drawText(band, Theme.onAccent, Offset(w * 0.07f, top + (high - band.size.height) / 2))
+            withSquare(w * 0.08f, top + high * 0.12f, high * 0.76f) { draw(Glyph.CHECK, Theme.onAccent) }
         }
         drawInside(edge, Theme.cardEdge, corner)
         if (selected) drawInside(4.dp.toPx(), Theme.accent, corner)

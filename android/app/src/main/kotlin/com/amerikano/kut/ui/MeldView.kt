@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
@@ -38,7 +37,7 @@ fun MeldView(
     val shape = RoundedCornerShape(16.dp)
     Box(modifier.clearAndSetSemantics { contentDescription = spoken }) {
         Column(
-            Modifier.background(Theme.feltDeep, shape).then(if (highlighted) Modifier.border(4.dp, Theme.accent, shape) else Modifier).padding(pad),
+            Modifier.background(Theme.feltDeep, shape).then(if (highlighted) Modifier.border(5.dp, Theme.accent, shape) else Modifier).padding(pad),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.size(width + step * gaps, cardHeight(width))) {
@@ -49,7 +48,7 @@ fun MeldView(
             if (showCaption) Txt(caption, Theme.label, Theme.onFelt, maxLines = 1)
         }
         if (highlighted) Box(
-            Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(36.dp).background(Theme.accent, CircleShape).border(2.dp, Color.White, CircleShape),
+            Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(36.dp).background(Theme.accent, CircleShape).border(2.dp, Theme.onAccent, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Glyph(Glyph.HAND, 22.dp, Theme.onAccent) }
     }

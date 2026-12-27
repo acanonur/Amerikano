@@ -560,20 +560,3 @@ struct LobbyView: View {
         .accessibilityElement(children: .combine)
     }
 }
-
-/// "Biraz daha zaman ver": shown by the online game table when a human turn is running out of time.
-/// The table decides when to show it and what `onMore` does (adds 60 s, at most twice).
-struct MoreTimeButton: View {
-    let secondsLeft: Int
-    let onMore: () -> Void
-
-    var body: some View {
-        VStack(spacing: Theme.M.s) {
-            Text(L("online.timeLeft", secondsLeft))
-                .font(Theme.number)
-                .foregroundStyle(Theme.ink)
-            Button(action: onMore) { Text(L("online.moreTime")) }
-                .buttonStyle(ReadyButtonStyle())
-        }
-    }
-}

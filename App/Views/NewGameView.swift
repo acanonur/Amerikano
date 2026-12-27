@@ -100,7 +100,7 @@ struct RuleOptionsSection: View {
             Button { withAnimation(Theme.anim(0.2)) { expanded.toggle() } } label: {
                 HStack(spacing: Theme.M.s) {
                     Text(L("newgame.advanced"))
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 18, weight: .bold))
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: pt(18), weight: .bold))
                 }
             }
             .buttonStyle(QuietButtonStyle())

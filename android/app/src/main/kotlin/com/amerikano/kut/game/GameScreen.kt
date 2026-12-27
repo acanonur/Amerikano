@@ -1,0 +1,360 @@
+package com.amerikano.kut.game
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.amerikano.core.Action
+import com.amerikano.core.Card
+import com.amerikano.core.GameState
+import com.amerikano.core.Meld
+import com.amerikano.core.Move
+import com.amerikano.core.Phase
+import com.amerikano.core.PlayerState
+import com.amerikano.kut.session.Feedback
+import com.amerikano.kut.session.GameSession
+import com.amerikano.kut.session.TableProblem
+import com.amerikano.kut.settings.AppSettings
+import com.amerikano.kut.text.L
+import com.amerikano.kut.text.L10n
+import com.amerikano.kut.ui.AppButton
+import com.amerikano.kut.ui.AppDialog
+import com.amerikano.kut.ui.ButtonKind
+import com.amerikano.kut.ui.FitText
+import com.amerikano.kut.ui.Glyph
+import com.amerikano.kut.ui.LocalReduceMotion
+import com.amerikano.kut.ui.M
+import com.amerikano.kut.ui.MeldView
+import com.amerikano.kut.ui.Theme
+import com.amerikano.kut.ui.Txt
+import com.amerikano.kut.ui.anim
+import com.amerikano.kut.ui.catchTouches
+import com.amerikano.kut.ui.scrim
+import com.amerikano.kut.ui.tappable
+import kotlin.math.roundToInt
+
+private const val MAX_WIDTH = 720f
+private const val TOP_BAR = 84f
+private const val CODE = 22f
+private const val BANNER = 104f
+/** The two piles while somebody draws, and the row that takes their place while she plays. */
+private const val PILES = 190f
+private const val ACTIONS = 76f
+private val gap = M.s.value
+
+private fun isNarrow(width: Float) = width < 420f
+private fun handWidth(width: Float) = (minOf(width, MAX_WIDTH) - 2 * M.gutter.value).coerceAtLeast(240f)
+
+/** The card table (docs/DESIGN.md §4.4). `onReplay`: the same players and rules again, only against the computer. */
+@Composable
+fun GameScreen(session: GameSession, onExit: () -> Unit, onReplay: (() -> Unit)? = null) {
+    val scope = rememberCoroutineScope()
+    val still = LocalReduceMotion.current
+    val table = remember(session) { TableState(session, scope, still).apply { attach() } }
+    DisposableEffect(table) { onDispose { table.detach() } }
+    val leave = { session.close(); onExit() }
+
+    // An online table stops for everybody when a phone goes to sleep, so the screen stays on.
+    val view = LocalView.current
+    DisposableEffect(view, session.isOnline) { view.keepScreenOn = session.isOnline; onDispose { view.keepScreenOn = false } }
+    LaunchedEffect(session.claimOffer?.id) { if (session.claimOffer != null) Feedback.offer() }
+
+    Box(Modifier.fillMaxSize().felt()) {
+        val s = session.state?.takeIf { session.mySeat in it.players.indices }
+        if (s == null) {
+            BackHandler(onBack = leave)
+            Waiting(session.tableProblem == TableProblem.HOST_SILENT, leave)
+        } else {
+            BackHandler { if (table.tray != null) table.closeTray() else table.sheet = Sheet.Exit }
+            val over = (s.phase == Phase.handOver || s.phase == Phase.gameOver) && table.showResult
+            // The table is laid out on a canvas that is a little larger than a short phone, and shrunk to fit.
+            BoxWithConstraints((if (over) Modifier.clearAndSetSemantics { } else Modifier).fillMaxSize().safeDrawingPadding()) {
+                val density = LocalDensity.current
+                val scale = tableScale(maxWidth.value, maxHeight.value, density.fontScale)
+                CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale), LocalFlightBoard provides table.board) {
+                    Table(table, s, maxWidth.value / scale, maxHeight.value / scale)
+                }
+            }
+            AnimatedVisibility(over, enter = fadeIn(anim(250)), exit = ExitTransition.None) {
+                val won = (if (s.phase == Phase.gameOver) s.standings.first().id else s.lastResult?.winnerSeat) == table.seat
+                Box(Modifier.fillMaxSize().background(scrim).catchTouches().safeDrawingPadding().padding(M.m), contentAlignment = Alignment.Center) {
+                    ResultPanel(
+                        s, table.seat, session.isHost, Modifier.widthIn(max = 560.dp), onNext = { session.submit(Action.NextHand) }, onScores = { table.sheet = Sheet.Scores },
+                        onHome = leave, onReplay = onReplay, onExtraHand = if (session.canPlayExtraHand) session::playExtraHand else null,
+                    )
+                }
+                if (won) Celebration()
+            }
+            TableSheets(table, s, leave)
+        }
+    }
+    // The host left (or closed) the table while the game was running: nothing more will happen, say so and go home.
+    if (session.tableProblem == TableProblem.HOST_LEFT) AppDialog(L("online.hostLeftTitle"), L("online.hostLeftBody"), leave) {
+        AppButton(L("common.ok"), ButtonKind.PRIMARY, onClick = leave)
+    }
+}
+
+/** If the game never arrives (the host left, or the connection dropped) there must be a way out. */
+@Composable
+private fun Waiting(silent: Boolean, onExit: () -> Unit) = Column(
+    Modifier.fillMaxSize().safeDrawingPadding().padding(M.l), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xl, Alignment.CenterVertically),
+) {
+    Txt(L("common.loading"), Theme.headline, Theme.onFelt)
+    if (silent) Txt(L("online.hostSilent"), Theme.bodyStrong, Theme.onFelt, align = TextAlign.Center)
+    AppButton(L("game.exit"), ButtonKind.ON_FELT, Modifier.width(280.dp), onClick = onExit)
+}
+
+// MARK: Fitting the table to the screen
+
+/**
+ * The table never scrolls. The size depends only on the screen, the card size and the text size, never on the game, so
+ * nothing jumps while she plays. Big phones and tablets get 1.
+ */
+private fun tableScale(width: Float, height: Float, fontScale: Float): Float {
+    var scale = 1f
+    while (scale > 0.56f) {
+        if (worstCase(width / scale, fontScale) <= height / scale) return scale
+        scale -= 0.04f
+    }
+    return 0.56f
+}
+
+/** The highest stack that is still allowed: small plates, smaller cards, one line for the table, both piles and 15 cards. */
+private fun worstCase(width: Float, fontScale: Float): Float {
+    val cardW = (AppSettings.cardScale.hand.value * 0.85f).roundToInt().toFloat()
+    return TOP_BAR + plateHeight(true).value + 64 + BANNER * fontScale + PILES + toolbarHeight(isNarrow(width)).value + handHeight(15, handWidth(width), cardW) + 7 * gap
+}
+
+private class Sizes(val cardW: Float, val compactPlates: Boolean, /** No room for whole groups: one line ("2 groups, tap to see"). */ val oneLineTable: Boolean)
+
+/**
+ * Her cards and the players' plates keep one size while she draws, plays and opens: they are worked out for the draw, the
+ * moment that needs the most room. Only the table in between grows and shrinks, so nothing she looks at or touches moves.
+ */
+private fun sizes(s: GameState, table: TableState, room: Int, width: Float, height: Float, stage: Float, fontScale: Float): Sizes {
+    val base = AppSettings.cardScale.hand.value
+    val hand = s.players[table.seat].hand
+    fun left(factor: Float, compact: Boolean, stage: Float): Float {
+        val cards = handHeight(hand, table.hand, room, handWidth(width), (base * factor).roundToInt().toFloat())
+        val top = TOP_BAR + if (table.session.roomCode != null) CODE else 0f
+        return height - 7 * gap - top - plateHeight(compact).value - BANNER * fontScale - stage - toolbarHeight(isNarrow(width)).value - cards
+    }
+    // With groups on the table there has to be room for one whole row of cards; half-cut cards would be worse than one line.
+    val need = if (s.melds.isEmpty()) 90f else 170f
+    val factor = listOf(1f, 0.95f, 0.9f).firstOrNull { left(it, false, PILES) >= need } ?: 0.85f
+    val compact = left(factor, false, PILES) < need
+    return Sizes((base * factor).roundToInt().toFloat(), compact, left(factor, compact, stage) < need)
+}
+
+// MARK: The table
+
+@Composable
+private fun Table(table: TableState, s: GameState, width: Float, height: Float) {
+    val session = table.session
+    val me = s.players[table.seat]
+    val myTurn = s.current == table.seat && (s.phase == Phase.draw || s.phase == Phase.play)
+    val playing = myTurn && s.phase == Phase.play
+    val stage = if (playing) ACTIONS else PILES
+    val room = me.hand.size + if (playing) 0 else 1                 // during a turn she holds one card more
+    val fontScale = LocalDensity.current.fontScale
+    val size = sizes(s, table, room, width, height, stage, fontScale)
+    val own = handWidth(width).dp
+    val tray = table.tray
+    val moving = table.moving(s)
+    val flights = moving.mapNotNull { FlightBoard.flight(it, s, table.seat) }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = MAX_WIDTH.dp).fillMaxSize().padding(start = M.gutter, end = M.gutter, bottom = M.s), verticalArrangement = Arrangement.spacedBy(M.s)) {
+            TopBar(s, session.roomCode, onExit = { table.sheet = Sheet.Exit }, onHelp = { table.sheet = Sheet.Help })
+            if (tray != null) TrayView(
+                me.hand, table.trayRules(s), tray, own, AppSettings.cardScale.tray, table.trayNotice, Modifier.weight(1f),
+                onChange = table::changeTray, onHelp = table::fillTray, onOpen = table::commitTray, onNotReady = table::trayIsNotReady, onClose = table::closeTray,
+            ) else {
+                Plates(s, table.seat, size.compactPlates)
+                TableSection(table, s, size.oneLineTable, own, FlightBoard.hiddenOnTable(moving, s), Modifier.weight(1f).spot(Spot.Table))
+                CoachBanner(table.coach(s), myTurn, table.step(s), Modifier.height((BANNER * fontScale).dp))
+                Box(Modifier.fillMaxWidth().height(stage.dp)) {
+                    if (playing) Actions(table, s, me) else Piles(table, s, me, canDraw = myTurn, landing = moving.any { it.kind == Move.Kind.discard })
+                }
+            }
+            HandToolbar(
+                hasSelection = table.selected != null && tray == null, wide = width >= 600, twoRows = isNarrow(width), Modifier.fillMaxWidth(),
+                onSort = { table.sheet = Sheet.Sort }, onAuto = table::autoArrange, onLeft = { table.nudge(-1) }, onRight = { table.nudge(1) }, onUndo = table::undo, onHint = table::hint,
+            )
+            HandView(
+                me.hand, table.hand, room, own, size.cardW.dp, Modifier.spot(Spot.Hand), selected = table.selected.takeIf { tray == null }, onTray = tray?.cards.orEmpty(),
+                hinted = table.hinted, flying = flights.mapNotNullTo(HashSet()) { (it.to as? Spot.OneCard)?.id }, onTap = table::tapCard,
+            )
+        }
+        FlightLayer(flights, table.board)
+    }
+}
+
+@Composable
+private fun TopBar(s: GameState, code: String?, onExit: () -> Unit, onHelp: () -> Unit) = Column(Modifier.height((TOP_BAR + if (code != null) CODE else 0f).dp)) {
+    Row(Modifier.height(M.buttonQuiet), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
+        AppButton(L("game.exit"), ButtonKind.QUIET, Modifier.width(96.dp), onClick = onExit)
+        FitText(L("game.handOf", s.handIndex + 1, s.handCount), Theme.bodyStrong, Theme.onFelt, Modifier.weight(1f), least = 0.7f)
+        AppButton("? " + L("game.help"), ButtonKind.QUIET, Modifier.width(132.dp), onClick = onHelp)
+    }
+    FitText(L("game.goal", L10n.contractPhrase(s.contract)), Theme.bodyStrong, Theme.onFelt, Modifier.fillMaxWidth().height(28.dp).semantics { heading() }, TextAlign.Start, least = 0.6f)
+    if (code != null) FitText(code, Theme.label, Theme.onFelt, Modifier.height(CODE.dp), TextAlign.Start)
+}
+
+/** In turn order from her left, so the ring moves the way the game does. */
+@Composable
+private fun Plates(s: GameState, seat: Int, compact: Boolean) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    for (k in 1 until s.players.size) {
+        val i = (seat + k) % s.players.size
+        PlayerPlate(s.players[i], s.current == i && (s.phase == Phase.draw || s.phase == Phase.play), s.lastMove(i), compact, Modifier.weight(1f))
+    }
+}
+
+// MARK: The groups on the table
+
+@Composable
+private fun TableSection(table: TableState, s: GameState, oneLine: Boolean, width: Dp, flying: Set<Int>, modifier: Modifier) {
+    val targets = table.targets(s).mapTo(HashSet()) { it.meld }
+    val shape = RoundedCornerShape(M.radiusPanel)
+    if (oneLine) Row(
+        modifier.fillMaxWidth().clip(shape).background(Theme.feltDeep).then(if (targets.isNotEmpty()) Modifier.border(5.dp, Theme.accent, shape) else Modifier)
+            .then(if (s.melds.isNotEmpty()) Modifier.tappable { table.sheet = Sheet.Table } else Modifier).padding(horizontal = M.m),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
+    ) {
+        val text = if (s.melds.isEmpty()) L("table.empty") else if (targets.isNotEmpty()) L("coach.pickTarget") else L("table.summary", s.melds.size)
+        FitText(text, Theme.bodyStrong, Theme.onFelt, Modifier.weight(1f), TextAlign.Start, maxLines = 2, least = 0.75f)
+        if (s.melds.isNotEmpty()) Glyph(Glyph.RIGHT, 24.dp, Theme.onFelt)
+    } else Box(modifier.fillMaxWidth().clip(shape).background(Theme.feltDeep.copy(alpha = 0.55f))) {
+        if (s.melds.isEmpty()) GoalPicture(s.contract) else {
+            val scroll = rememberScrollState()
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(M.s)) { Melds(s, table.seat, targets, width, flying, marked = true, onTap = table::tapGroup) }
+            // What somebody else just put down must be in sight. While she is playing nothing moves by itself.
+            val newest = s.moves?.lastOrNull()
+            val speed = anim<Float>(250)
+            LaunchedEffect(newest?.seq) {
+                val group = newest?.let { groupOf(it, s) } ?: return@LaunchedEffect
+                if (s.current == table.seat) return@LaunchedEffect
+                withFrameNanos { }
+                val at = table.board.places[Spot.Group(group)] ?: return@LaunchedEffect
+                val panel = table.board.places[Spot.Table] ?: return@LaunchedEffect
+                if (at.top < panel.top || at.bottom > panel.bottom) scroll.animateScrollBy(at.center.y - panel.center.y, speed)
+            }
+        }
+    }
+}
+
+/** The group a move touched, if any. */
+private fun groupOf(m: Move, s: GameState): Int? = when (m.kind) {
+    Move.Kind.open -> s.melds.firstOrNull { it.owner == m.seat }?.id
+    Move.Kind.newGroup -> s.melds.lastOrNull { it.owner == m.seat }?.id
+    Move.Kind.layOff, Move.Kind.swapJoker -> m.card?.let { s.groupWith(it.id) }?.id
+    else -> null
+}
+
+/** All groups, sorted by who put them down. `marked`: cards can fly to them. */
+@Composable
+fun Melds(s: GameState, seat: Int, targets: Set<Int>, width: Dp, flying: Set<Int> = emptySet(), marked: Boolean = false, onTap: (Meld) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
+    if (s.melds.isEmpty()) Txt(L("table.empty"), Theme.body, Theme.onFelt)
+    for (p in s.players) {
+        val own = s.melds.filter { it.owner == p.id }
+        if (own.isEmpty()) continue
+        Txt(if (p.id == seat) L("table.mine") else L("table.ofPlayer", L10n.possessive(p.name)), Theme.label, Theme.onFelt)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(M.s), verticalArrangement = Arrangement.spacedBy(M.s)) {
+            for (m in own) key(m.id) {
+                MeldView(
+                    m, AppSettings.cardScale.meld, (if (marked) Modifier.spot(Spot.Group(m.id)) else Modifier).tappable { onTap(m) },
+                    highlighted = m.id in targets, maxWidth = width - 16.dp, flying = flying,
+                )
+            }
+        }
+    }
+}
+
+// MARK: The stage: the only place with something to press
+
+@Composable
+private fun Actions(table: TableState, s: GameState, me: PlayerState) {
+    val insight = table.insight(s)
+    val groups = insight.groups
+    val card = me.hand.firstOrNull { it.id == table.selected }
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(M.s), verticalAlignment = Alignment.CenterVertically) {
+        when {
+            card != null -> {
+                AppButton(L("game.discardCard", card.label), ButtonKind.PRIMARY, Modifier.weight(1f)) { table.discard(card) }
+                AppButton(L("game.deselect"), ButtonKind.QUIET, Modifier.width(118.dp), height = M.buttonPrimary, onClick = table::deselect)
+            }
+            groups != null -> {
+                AppButton(L(if (me.opened) "game.showNewGroup" else "game.showOpening"), ButtonKind.READY, Modifier.weight(1f)) { table.openTray(groups) }
+                AppButton(L("game.arrangeMyself"), ButtonKind.QUIET, Modifier.width(138.dp), height = M.buttonPrimary) { table.openTray(null) }
+            }
+            else -> PileStrip(s.deck.size, s.discard.lastOrNull(), pileDetail(s, table.seat), Modifier.fillMaxSize())
+        }
+    }
+}
+
+/**
+ * The deck on the left, the thrown cards on the right; always the same two places. When she is asked about the thrown card,
+ * the answers take the deck's place. `landing`: the last thrown card is still on its way and not on the pile yet.
+ */
+@Composable
+private fun Piles(table: TableState, s: GameState, me: PlayerState, canDraw: Boolean, landing: Boolean) = Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(M.s)) {
+    val session = table.session
+    val top = if (landing) s.discard.getOrNull(s.discard.size - 2) else s.discard.lastOrNull()
+    val offer = session.claimOffer
+    if (offer != null) ClaimQuestion(
+        s.config.outOfTurnPickExtraCard, (s.config.outOfTurnPickLimit - me.claimsUsed).coerceAtLeast(0), Modifier.weight(1f), onTake = { table.answer(true) }, onPass = { table.answer(false) },
+    ) else PileTile(
+        if (s.deck.isEmpty()) null else Card.hidden, L(if (canDraw) "game.drawDeck" else "game.deck"), L("game.drawDeckCount", s.deck.size), Spot.Deck, Modifier.weight(1f), faceDown = true,
+        gold = canDraw, onClick = if (canDraw) ({ table.draw(Action.DrawDeck) }) else null,
+    )
+    PileTile(
+        top, if (top == null) L("game.pileEmpty") else if (canDraw) L("game.drawDiscard", top.label) else L("game.pile"), pileDetail(s, table.seat), Spot.Discard, Modifier.weight(1f),
+        gold = (canDraw && top != null) || offer != null, ring = offer?.seconds?.let { offer.started to it },
+        onClick = if (canDraw && top != null) ({ table.draw(Action.DrawDiscard) }) else if (offer == null && session.canAskAboutThrownCard) table::askAboutThrownCard else null,
+    )
+}
+
+/** Who threw the card on top. */
+private fun pileDetail(s: GameState, seat: Int): String {
+    val who = s.lastDiscardBy?.takeIf { it in s.players.indices && s.discard.isNotEmpty() } ?: return ""
+    return if (who == seat) L("game.thrownByYou") else L("game.thrownBy", s.players[who].name)
+}

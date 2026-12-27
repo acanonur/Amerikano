@@ -33,3 +33,5 @@ android/app/google-services.json
 android/keystore.properties
 *.jks
 *.keystore
+
+__pycache__/

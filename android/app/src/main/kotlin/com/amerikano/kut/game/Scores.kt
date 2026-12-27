@@ -1,0 +1,251 @@
+package com.amerikano.kut.game
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.amerikano.core.Contract
+import com.amerikano.core.GameState
+import com.amerikano.core.HandResult
+import com.amerikano.core.Phase
+import com.amerikano.core.PlayerState
+import com.amerikano.kut.text.L
+import com.amerikano.kut.text.L10n
+import com.amerikano.kut.ui.AppButton
+import com.amerikano.kut.ui.ButtonKind
+import com.amerikano.kut.ui.CardView
+import com.amerikano.kut.ui.FitText
+import com.amerikano.kut.ui.Glyph
+import com.amerikano.kut.ui.M
+import com.amerikano.kut.ui.SheetPanel
+import com.amerikano.kut.ui.Theme
+import com.amerikano.kut.ui.Txt
+import com.amerikano.kut.ui.tappable
+
+// Points: the panel at the end of a hand, and the table of all hands (docs/DESIGN.md §4.6, §4.7).
+
+internal fun nameOf(p: PlayerState, mySeat: Int): String = if (p.id == mySeat) L("common.you") else p.name
+
+/** Why the points were multiplied, in words (null when nothing was doubled). */
+private fun multiplierText(s: GameState, r: HandResult): String? = when {
+    r.multiplier <= 1 -> null
+    s.contract.goOutFromHand -> L("result.doubleGoOut")
+    s.lastCardWasJoker -> L("result.doubleJoker")
+    else -> L("result.doubleNobody")
+}
+
+private fun deckRanOut(r: HandResult): Boolean = r.winnerSeat?.let { r.remainingHands.getOrNull(it)?.isNotEmpty() } ?: false
+
+@Composable
+private fun GoldChip(text: String) = Txt(text, Theme.bodyStrong, Theme.onAccent, Modifier.background(Theme.accent, RoundedCornerShape(50)).padding(M.m, 8.dp))
+
+// MARK: End of a hand, end of the game
+
+/**
+ * Who finished, what this hand cost everybody, how the game stands now and what the next hand asks for. Nothing goes on by
+ * itself. As high as its content; it scrolls only when the screen is too low for that.
+ */
+@Composable
+fun ResultPanel(
+    s: GameState, mySeat: Int, isHost: Boolean, modifier: Modifier = Modifier, onNext: () -> Unit, onScores: () -> Unit, onHome: () -> Unit,
+    onReplay: (() -> Unit)? = null, /** "Bir El Daha": the same players, the same scores, one more hand. */ onExtraHand: (() -> Unit)? = null,
+) {
+    val over = s.phase == Phase.gameOver
+    val next = s.contracts.getOrNull(s.handIndex + 1)
+    Column(modifier.fillMaxWidth().background(Theme.surface, RoundedCornerShape(M.radiusTray)).padding(M.l), verticalArrangement = Arrangement.spacedBy(M.l)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(M.m)) {
+            if (over) GameOver(s, mySeat) else HandOver(s, mySeat, next)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
+            if (over) {
+                if (onExtraHand != null) {
+                    AppButton(L("result.extraHand"), ButtonKind.PRIMARY, onClick = onExtraHand)
+                    Row(horizontalArrangement = Arrangement.spacedBy(M.s)) {
+                        if (onReplay != null) AppButton(L("result.playAgain"), ButtonKind.SECONDARY, Modifier.weight(1f), onClick = onReplay)
+                        AppButton(L("result.home"), ButtonKind.SECONDARY, Modifier.weight(1f), onClick = onHome)
+                    }
+                } else AppButton(L("result.home"), ButtonKind.PRIMARY, onClick = onHome)
+            } else if (isHost) AppButton(L(if (next == null) "result.finish" else "result.next"), ButtonKind.PRIMARY, onClick = onNext)
+            else Txt(L("result.waitHost"), Theme.bodyStrong, Theme.ink, Modifier.fillMaxWidth().padding(vertical = M.l), TextAlign.Center)
+            AppButton(L("game.scoreboard"), ButtonKind.QUIET, onClick = onScores)
+        }
+    }
+}
+
+@Composable
+private fun Headline(title: String, text: String, sign: @Composable () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
+    sign()
+    Column(Modifier.weight(1f)) {
+        Txt(title, Theme.body, Theme.inkSoft)
+        FitText(text, Theme.title, Theme.ink, align = TextAlign.Start, maxLines = 2, least = 0.75f)
+    }
+}
+
+@Composable
+private fun ColumnScope.HandOver(s: GameState, mySeat: Int, next: Contract?) {
+    val r = s.lastResult ?: return
+    val winner = r.winnerSeat
+    Headline(L("result.handOver"), when (winner) { null -> L("result.draw"); mySeat -> L("result.winnerYou"); else -> L("result.winner", s.players[winner].name) }) {
+        if (winner != null) Avatar(s.players[winner], 52.dp)
+    }
+    val doubled = multiplierText(s, r)
+    if (doubled != null) GoldChip(doubled) else if (deckRanOut(r)) Txt(L("result.deckEmpty"), Theme.body, Theme.inkSoft)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ColumnTitles(L("result.thisHand"), L("score.total"))
+        val ranking = s.standings
+        for (p in ranking) {
+            val leads = p.id == ranking.first().id
+            val penalty = p.id != winner && !p.opened && s.config.notOpenedPenalty > 0
+            PlayerRow(p, mySeat, listOf(L("result.plus", r.points.getOrElse(p.id) { 0 }), "${p.totalScore}"), listOf(L("result.thisHand"), L("score.total")),
+                if (penalty) L("result.notOpened", s.config.notOpenedPenalty) else if (leads) L("result.leads") else null, warning = penalty, leads = leads)
+        }
+    }
+    if (next == null) Txt(L("result.lastHandDone"), Theme.body, Theme.inkSoft)
+    else Column(Modifier.fillMaxWidth().border(2.dp, Theme.line, RoundedCornerShape(M.radiusChip)).padding(M.m, M.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Txt(L("result.nextHand", s.handIndex + 2, s.handCount), Theme.label, Theme.inkSoft)
+        Txt(L10n.contractPhrase(next), Theme.bodyStrong, Theme.ink)
+    }
+}
+
+@Composable
+private fun ColumnScope.GameOver(s: GameState, mySeat: Int) {
+    val ranking = s.standings
+    val first = ranking.first()
+    Headline(L("result.gameOver"), if (first.id == mySeat) L("result.championYou") else L("result.champion", first.name)) { Glyph(Glyph.TROPHY, 48.dp, Theme.accent) }
+    Txt(L("result.lowestWins"), Theme.body, Theme.inkSoft)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ColumnTitles(L("score.total"))
+        ranking.forEachIndexed { i, p ->
+            PlayerRow(p, mySeat, listOf("${p.totalScore}"), listOf(L("score.total")), L("result.handsWon", p.handsWon), leads = i == 0, place = i + 1)
+        }
+    }
+}
+
+@Composable
+private fun ColumnTitles(vararg titles: String) = Row(Modifier.fillMaxWidth().padding(horizontal = M.s).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(M.s, Alignment.End)) {
+    for (t in titles) FitText(t, Theme.label, Theme.inkSoft, Modifier.width(68.dp), TextAlign.End, maxLines = 2, least = 0.8f)
+}
+
+/** One player: place, badge, name with a short note, and the points. The last number is the one that counts. */
+@Composable
+private fun PlayerRow(p: PlayerState, mySeat: Int, numbers: List<String>, titles: List<String>, note: String?, warning: Boolean = false, leads: Boolean, place: Int? = null) {
+    val ink = if (leads) Theme.onAccent else Theme.ink
+    val name = nameOf(p, mySeat)
+    val spoken = (listOfNotNull(place?.let { "$it." }, name, note) + titles.zip(numbers) { t, n -> "$t $n" }).joinToString(", ")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).background(if (leads) Theme.accent else Theme.canvas, RoundedCornerShape(M.radiusChip)).clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = M.s, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
+    ) {
+        if (place != null) Txt("$place.", Theme.number, ink, Modifier.width(26.dp), maxLines = 1)
+        Avatar(p, 34.dp)
+        Column(Modifier.weight(1f)) {
+            FitText(name, Theme.bodyStrong, ink, align = TextAlign.Start, least = 0.75f)
+            if (note != null) FitText(note, Theme.small, if (leads) Theme.onAccent else if (warning) Theme.warning else Theme.inkSoft, align = TextAlign.Start, least = 0.75f)
+        }
+        numbers.forEachIndexed { i, n ->
+            FitText(n, if (i == numbers.lastIndex) Theme.number.copy(fontWeight = FontWeight.ExtraBold) else Theme.number, ink, Modifier.width(68.dp), TextAlign.End, least = 0.7f)
+        }
+    }
+}
+
+// MARK: All hands of the game
+
+@Composable
+fun ScoreSheet(s: GameState, mySeat: Int, onClose: () -> Unit) {
+    var detail by remember { mutableStateOf<Int?>(null) }
+    val shown = detail
+    SheetPanel(if (shown == null) L("score.title") else L("score.detailTitle", shown + 1), { if (shown == null) onClose() else detail = null }, footer = {
+        if (shown == null) Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).background(Theme.accent, RoundedCornerShape(M.radiusChip)).padding(horizontal = M.s),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            FitText(L("score.total"), Theme.bodyStrong, Theme.onAccent, Modifier.width(FIRST), TextAlign.Start)
+            for (p in s.players) Number("${p.totalScore}", Theme.onAccent, bold = true)
+        }
+    }) { if (shown == null) AllHands(s, mySeat) { detail = it } else HandDetail(s, shown, mySeat) }
+}
+
+@Composable
+private fun ColumnScope.AllHands(s: GameState, mySeat: Int, onHand: (Int) -> Unit) {
+    val played = s.players.first().handScores.size
+    Txt(L("result.lowestWins"), Theme.body, Theme.inkSoft)
+    if (played > 0) Txt(L("score.tapRow"), Theme.body, Theme.inkSoft)
+    Row(Modifier.fillMaxWidth().padding(horizontal = M.s), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Spacer(Modifier.width(FIRST))
+        for (p in s.players) FitText(nameOf(p, mySeat), Theme.label, Theme.ink, Modifier.weight(1f), least = 0.7f)
+    }
+    for (i in 0 until played) {
+        val shape = RoundedCornerShape(M.radiusChip)
+        val spoken = L("score.hand", i + 1) + ": " + s.players.joinToString(", ") { nameOf(it, mySeat) + " " + L("common.points", it.handScores.getOrElse(i) { 0 }) }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(Theme.surface).border(1.5.dp, Theme.line, shape).tappable { onHand(i) }
+                .clearAndSetSemantics { contentDescription = spoken; onClick { onHand(i); true } }.padding(horizontal = M.s),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            FitText(L("score.hand", i + 1), Theme.label, Theme.ink, Modifier.width(FIRST), TextAlign.Start)
+            for (p in s.players) { val v = p.handScores.getOrElse(i) { 0 }; Number("$v", Theme.ink, gold = v == 0) }
+        }
+    }
+}
+
+private val FIRST = 76.dp
+
+@Composable
+private fun RowScope.Number(text: String, ink: androidx.compose.ui.graphics.Color, bold: Boolean = false, gold: Boolean = false) = Box(
+    Modifier.weight(1f).heightIn(min = 44.dp).then(if (gold) Modifier.background(Theme.accent, RoundedCornerShape(10.dp)) else Modifier), contentAlignment = Alignment.Center,
+) { FitText(text, if (bold) Theme.number.copy(fontWeight = FontWeight.ExtraBold) else Theme.number, ink) }
+
+/** One hand: what it asked for, who finished, why points were doubled, and the cards that were left. */
+@Composable
+private fun ColumnScope.HandDetail(s: GameState, index: Int, mySeat: Int) {
+    // The cards that were left are only known for the hand that was finished last.
+    val r = s.lastResult?.takeIf { index == s.players.first().handScores.size - 1 }
+    val winner = r?.winnerSeat ?: s.players.filter { it.handScores.getOrNull(index) == 0 }.singleOrNull()?.id
+    Txt(L("game.goal", L10n.contractPhrase(s.contracts[minOf(index, s.contracts.size - 1)])), Theme.bodyStrong, Theme.ink)
+    if (winner != null) Txt(if (winner == mySeat) L("result.winnerYou") else L("result.winner", s.players[winner].name), Theme.headline, Theme.ink)
+    r?.let { multiplierText(s, it) }?.let { GoldChip(it) }
+    for (p in s.players) {
+        val penalty = if (r != null && p.id != winner && !p.opened) s.config.notOpenedPenalty else 0
+        val shape = RoundedCornerShape(M.radiusChip)
+        Column(Modifier.fillMaxWidth().background(Theme.surface, shape).border(1.5.dp, Theme.line, shape).padding(M.m), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FitText(nameOf(p, mySeat), Theme.bodyStrong, Theme.ink, Modifier.weight(1f), TextAlign.Start)
+                Txt(L("common.points", p.handScores.getOrElse(index) { 0 } - penalty), Theme.number, Theme.ink, maxLines = 1)
+            }
+            if (penalty > 0) Txt(L("result.notOpened", penalty), Theme.label, Theme.warning, Modifier.fillMaxWidth(), TextAlign.End)
+            val left = r?.remainingHands?.getOrNull(p.id).orEmpty()
+            if (left.isNotEmpty()) {
+                Txt(L("score.remaining"), Theme.label, Theme.inkSoft)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { for (c in left) CardView(c, 52.dp) }
+            }
+        }
+    }
+}

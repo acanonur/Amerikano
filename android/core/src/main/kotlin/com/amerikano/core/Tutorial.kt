@@ -25,4 +25,21 @@ object Tutorial {
             (0 until 3).map { PlayerState(it + 1, names[it], isBot = true, botLevel = BotLevel.hard) }
         return GameState.scripted(players, RuleConfig(), hands, pool + draws, discard, contractIndex = 0)
     }
+
+    /**
+     * The same deal, ready for the lesson: it is her turn to draw, she may open right away, and whichever pile she draws
+     * from, the card completes her opening. On the open pile it is the card she sees there.
+     */
+    fun lessonState(playerName: String, botNames: List<String>): GameState {
+        val s = scriptedState(playerName, botNames)
+        val me = s.players[0]
+        val deck = s.deck.toMutableList()
+        val pile = s.discard.toMutableList()
+        val fits = deck.indices.filter { Solver.findOpening(me.hand + deck[it], s.contract, s.config) != null }
+        if (fits.size > 1) {
+            pile[pile.lastIndex] = deck[fits.first()].also { deck[fits.first()] = pile[pile.lastIndex] }
+            deck[deck.lastIndex] = deck[fits.last()].also { deck[fits.last()] = deck[deck.lastIndex] }
+        }
+        return s.copy(deck = deck, discard = pile, current = 0, phase = Phase.draw, players = listOf(me.copy(turnsTaken = maxOf(1, me.turnsTaken))) + s.players.drop(1))
+    }
 }

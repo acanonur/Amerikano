@@ -44,23 +44,25 @@ struct OpeningTrayView: View {
                         Text(notice).font(Theme.bodyStrong).foregroundStyle(Theme.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    HStack(spacing: Theme.M.s) {
-                        // Cards find their own way to an empty plate, so a new one is only offered when there is none.
-                        if !tray.hasEmptyPlate {
-                            Button(L("tray.newGroup")) { withAnimation(Theme.anim(0.2)) { tray.addPlate() } }
-                                .buttonStyle(SecondaryButtonStyle())
-                        }
-                        Button(L("tray.help"), action: onHelp)
+                    // The opening has a plate for every group from the start, and cards find their own way to an empty one.
+                    if rules.mode != .opening && !tray.hasEmptyPlate {
+                        Button(L("tray.newGroup")) { withAnimation(Theme.anim(0.2)) { tray.addPlate() } }
                             .buttonStyle(SecondaryButtonStyle())
                     }
                 }
                 .padding(.bottom, Theme.M.s)
             }
             VStack(spacing: pt(4)) {
-                Button(rules.mode == .goOut ? L("tray.finishHand") : L("tray.put")) {
-                    if check.ready { onOpen(tray.groups, rules.mode == .goOut ? check.left.first : nil) } else { onNotReady(reason(check)) }
+                HStack(spacing: Theme.M.s) {
+                    Button(rules.mode == .goOut ? L("tray.finishHand") : L("tray.put")) {
+                        if check.ready { onOpen(tray.groups, rules.mode == .goOut ? check.left.first : nil) } else { onNotReady(reason(check)) }
+                    }
+                    .buttonStyle(ReadyButtonStyle())
+                    // Always in sight while something is missing; it never scrolls away.
+                    if !check.ready {
+                        Button(L("tray.help"), action: onHelp).buttonStyle(QuietButtonStyle()).frame(width: pt(138))
+                    }
                 }
-                .buttonStyle(ReadyButtonStyle())
                 if !check.ready {
                     Text(reason(check)).font(Theme.body).foregroundStyle(Theme.warning)
                         .lineLimit(2).minimumScaleFactor(0.8)

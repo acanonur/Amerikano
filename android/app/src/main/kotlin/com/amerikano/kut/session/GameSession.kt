@@ -54,7 +54,10 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
     private var current by mutableStateOf<GameState?>(null)
     var state: GameState?
         get() = current
-        protected set(value) { current = value; stateChanged() }
+        protected set(value) { current = value; stateChanged(); if (value != null) listener?.invoke(value) }
+
+    /** The table on the screen: hears about every new position before it is drawn. */
+    var listener: ((GameState) -> Unit)? = null
 
     /** A message that stays until the player does something. */
     var banner by mutableStateOf<CoachMessage?>(null)

@@ -123,6 +123,7 @@ class GoldenTest {
             }
         }
         out.add("tutorial ${Golden.text(Tutorial.scriptedState("Siz", emptyList()))}")
+        out.add("lesson ${Golden.text(Tutorial.lessonState("Siz", emptyList()))}")
         val tracker = AwayTracker()
         var s = newGame(setups[0])
         repeat(2) {

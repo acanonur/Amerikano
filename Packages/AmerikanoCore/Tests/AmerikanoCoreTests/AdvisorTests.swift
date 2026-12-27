@@ -39,6 +39,20 @@ final class AdvisorTests: XCTestCase {
         XCTAssertEqual(Advisor.hint(state: s, seat: 0).kind, .discard)
     }
 
+    func testInTheLessonBothPilesCompleteTheOpening() throws {
+        let start = Tutorial.lessonState(playerName: "Siz", botNames: [])
+        XCTAssertNil(Solver.findOpening(hand: start.players[0].hand, contract: start.contract, config: start.config), "nothing to learn otherwise")
+        for action in [Action.drawDeck, .drawDiscard] {
+            var s = start
+            let seen = try XCTUnwrap(s.discard.last)
+            try s.apply(action, by: 0)
+            if action == .drawDiscard { XCTAssertTrue(s.players[0].hand.contains(seen), "she gets the card she saw") }
+            let groups = try XCTUnwrap(Solver.findOpening(hand: s.players[0].hand, contract: s.contract, config: s.config))
+            try s.apply(.open(groups: groups.map { $0.map { $0.id } }, discard: nil), by: 0)
+            try s.apply(.discard(card: s.players[0].hand[0].id), by: 0)
+        }
+    }
+
     func testSeededDealsReproducible() {
         let players = (0..<4).map { PlayerState(id: $0, name: "P\($0)", isBot: true) }
         var a = GameState(players: players, config: cfg, seed: 42)

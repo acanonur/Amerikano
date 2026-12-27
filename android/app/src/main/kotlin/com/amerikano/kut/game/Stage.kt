@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,6 +111,31 @@ fun PileTile(
             }
         }
         if (ring != null) CountdownRing(ring.first, ring.second, Modifier.align(Alignment.TopEnd).padding(8.dp))
+    }
+}
+
+/**
+ * While she plays, the piles are small: they stay in sight, and the groups on the table get the room. The slot is as high
+ * as the buttons that replace it when she picks a card, so nothing moves.
+ */
+@Composable
+fun PileStrip(deckCount: Int, top: Card?, detail: String, modifier: Modifier = Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(M.s)) {
+    SmallPile(if (deckCount > 0) Card.hidden else null, L("game.deck"), L("game.drawDeckCount", deckCount), Spot.Deck, Modifier.weight(1f))
+    SmallPile(top, if (top == null) L("game.pileEmpty") else L("game.pile"), detail, Spot.Discard, Modifier.weight(1f))
+}
+
+@Composable
+private fun SmallPile(card: Card?, title: String, detail: String, spot: Spot, modifier: Modifier) {
+    val spoken = listOfNotNull(card?.takeIf { !it.isHidden }?.let { L10n.cardName(it) }, title, detail.takeIf { it.isNotBlank() }).joinToString(". ")
+    Row(
+        modifier.fillMaxHeight().background(Theme.feltDeep, RoundedCornerShape(M.radiusChip)).clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.spot(spot)) { if (card != null) CardView(card, 42.dp, faceDown = card.isHidden) else CardSlot(42.dp, null) }
+        Column(Modifier.weight(1f)) {
+            FitText(title, Theme.label, Theme.onFelt, align = TextAlign.Start, least = 0.7f)
+            FitText(detail, Theme.small, Theme.onFelt, align = TextAlign.Start, least = 0.7f)
+        }
     }
 }
 

@@ -1,0 +1,131 @@
+package com.amerikano.kut.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.amerikano.kut.game.Initial
+import com.amerikano.kut.game.felt
+import com.amerikano.kut.online.Account
+import com.amerikano.kut.online.AppUser
+import com.amerikano.kut.online.Backend
+import com.amerikano.kut.session.GameStore
+import com.amerikano.kut.text.L
+import com.amerikano.kut.text.L10n
+import com.amerikano.kut.ui.AppButton
+import com.amerikano.kut.ui.AppDialog
+import com.amerikano.kut.ui.ButtonKind
+import com.amerikano.kut.ui.CardFan
+import com.amerikano.kut.ui.FitText
+import com.amerikano.kut.ui.Glyph
+import com.amerikano.kut.ui.M
+import com.amerikano.kut.ui.Theme
+import com.amerikano.kut.ui.Txt
+import com.amerikano.kut.ui.panel
+import com.amerikano.kut.ui.softShadow
+import com.amerikano.kut.ui.tappable
+
+private enum class Ask { MENU, NAME, NEW_GAME }
+
+@Composable
+fun HomeScreen() {
+    val user = Account.user ?: return
+    val context = LocalContext.current
+    val saved = GameStore.savedSummary
+    var ask by remember { mutableStateOf<Ask?>(null) }
+    val close = { ask = null }
+
+    Box(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(M.gutter, M.l).widthIn(max = 528.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.l),
+        ) {
+            Profile(user) { ask = Ask.MENU }
+            Header()
+            Column(verticalArrangement = Arrangement.spacedBy(M.m)) {
+                if (saved != null) AppButton(L("home.continue"), ButtonKind.READY, detail = L("home.continueDetail", saved.handIndex + 1, L10n.contractPhrase(saved.contract))) {
+                    GameStore.resume()?.let(Nav::play)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
+                    AppButton(L("home.newGame"), if (saved != null) ButtonKind.SECONDARY else ButtonKind.PRIMARY) { if (saved != null) ask = Ask.NEW_GAME else Nav.open(Page.NEW_GAME) }
+                    Txt(L("home.newGameDetail"), Theme.label, Theme.inkSoft)
+                }
+                // Without the owner's online service (docs/RELEASE.md) the app simply does not offer it.
+                if (Backend.isConfigured) AppButton(L("home.online"), ButtonKind.SECONDARY) { Nav.open(Page.ONLINE) }
+                Row(horizontalArrangement = Arrangement.spacedBy(M.m)) {
+                    AppButton(L("home.howTo"), ButtonKind.QUIET, Modifier.weight(1f)) { Nav.open(Page.HOW_TO) }
+                    AppButton(L("home.settings"), ButtonKind.QUIET, Modifier.weight(1f)) { Nav.open(Page.SETTINGS) }
+                }
+            }
+            Txt(L("home.fairness"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
+        }
+    }
+
+    when (ask) {
+        null -> {}
+        Ask.MENU -> AppDialog(user.name, onDismiss = close) {
+            AppButton(L("home.rename"), ButtonKind.SECONDARY) { ask = Ask.NAME }
+            AppButton(L("home.signOut"), ButtonKind.SECONDARY) { close(); Account.signOut(context) }
+            if (!user.isGuest) AppButton(L("account.delete"), ButtonKind.DESTRUCTIVE) { close(); Nav.open(Page.DELETE_ACCOUNT) }
+            AppButton(L("common.close"), ButtonKind.QUIET, onClick = close)
+        }
+        Ask.NAME -> AppDialog(L("home.rename"), onDismiss = close) {
+            val name = rememberTextFieldState(user.name)
+            val keep = { Account.rename(name.text.toString()); close() }
+            Field(name, L("login.namePlaceholder"), onDone = keep)
+            AppButton(L("common.ok"), ButtonKind.PRIMARY, onClick = keep)
+            AppButton(L("common.cancel"), ButtonKind.QUIET, onClick = close)
+        }
+        Ask.NEW_GAME -> AppDialog(L("home.discardSaveTitle"), L("home.discardSaveBody"), close) {
+            AppButton(L("home.newGame"), ButtonKind.DANGER) { close(); Nav.open(Page.NEW_GAME) }
+            AppButton(L("common.cancel"), ButtonKind.QUIET, onClick = close)
+        }
+    }
+}
+
+@Composable
+private fun Profile(user: AppUser, onMenu: () -> Unit) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 72.dp).panel().padding(M.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m),
+) {
+    Initial(user.name, 56.dp, Theme.accent, Theme.onAccent)
+    FitText(user.name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f), TextAlign.Start, least = 0.75f)
+    val label = L("home.rename")
+    Box(
+        Modifier.size(M.minTap).clip(RoundedCornerShape(M.radiusChip)).background(Theme.canvasDeep).tappable(onClick = onMenu).semantics { contentDescription = label }, contentAlignment = Alignment.Center,
+    ) { Glyph(Glyph.MORE, 28.dp, Theme.ink) }
+}
+
+/** A piece of the card table: a fan of cards on green cloth, and the name of the game. */
+@Composable
+private fun Header() = Column(
+    Modifier.fillMaxWidth().softShadow(M.radiusTray, alpha = 0.18f, blur = 8.dp, down = 3.dp).clip(RoundedCornerShape(M.radiusTray)).felt().semantics(mergeDescendants = true) { }.padding(M.l),
+    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs),
+) {
+    CardFan(70.dp)
+    FitText(L("app.name"), Theme.display(38), Theme.onFelt)
+    Txt(L("app.tagline"), Theme.body, Theme.onFelt, align = TextAlign.Center)
+}

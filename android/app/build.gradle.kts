@@ -40,7 +40,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
+            // -PdebugSigned: only for the test on an emulator (Tools/android_smoke.py). Google Play would refuse such a file.
+            signingConfig = signingConfigs.findByName(if (providers.gradleProperty("debugSigned").isPresent) "debug" else "release")
         }
     }
     buildFeatures {
@@ -57,7 +58,17 @@ android {
         checkDependencies = true
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "3g"
+                it.maxParallelForks = 3
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.inputs.property("scenes", System.getenv("SCENES") ?: "")
+            }
+        }
+    }
 }
 
 dependencies {
