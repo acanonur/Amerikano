@@ -22,13 +22,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
 import com.amerikano.core.Card
 import com.amerikano.core.GroupKind
@@ -39,6 +43,7 @@ import com.amerikano.kut.ui.CARD_ASPECT
 import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.draw
+import com.amerikano.kut.ui.fingerHeight
 import com.amerikano.kut.ui.measureNumber
 import com.amerikano.kut.ui.meldWidth
 import com.amerikano.kut.ui.spokenGroup
@@ -55,13 +60,23 @@ fun SmallCards(shown: SmallLayout.Shown, targets: Set<Int>, flying: Set<Int>, mo
         for (m in row) key(m.id) {
             val marked = m.id in targets
             val spoken = spokenGroup(m)
+            // The space between two groups belongs to them as well. On a small phone that is too low for a finger.
+            val more = if (marked) ((fingerHeight() - (SmallLayout.HEIGHT * shown.scale + SmallLayout.GAP).dp) / 2).coerceAtLeast(0.dp) else 0.dp
             Box(
-                // The space between two groups belongs to them as well. The plus of a marked group lies over the group beside it.
-                Modifier.zIndex(if (marked) 1f else 0f).then(if (marked) Modifier.tappable { onTap(m) } else Modifier)
-                    .clearAndSetSemantics { contentDescription = spoken; if (marked) stateDescription = L("a11y.meldHint") }.padding((SmallLayout.GAP / 2).dp),
+                // The plus of a marked group lies over the group beside it.
+                Modifier.zIndex(if (marked) 1f else 0f).then(if (marked) Modifier.reachesOut(more).tappable { onTap(m) } else Modifier)
+                    .clearAndSetSemantics { contentDescription = spoken; if (marked) stateDescription = L("a11y.meldHint") }
+                    .padding(vertical = more).padding((SmallLayout.GAP / 2).dp),
             ) { SmallGroup(m, shown.scale, marked, flying) }
         }
     }
+}
+
+/** What follows is higher by twice as much as the row of groups knows, so a tap a little above or below it counts and nothing moves. */
+private fun Modifier.reachesOut(by: Dp) = layout { content, limits ->
+    val out = by.roundToPx()
+    val placed = content.measure(limits.offset(vertical = 2 * out))
+    layout(placed.width, placed.height - 2 * out) { placed.place(0, -out) }
 }
 
 @Composable

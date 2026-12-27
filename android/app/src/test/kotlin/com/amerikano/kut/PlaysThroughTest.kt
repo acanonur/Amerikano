@@ -26,6 +26,7 @@ import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import com.amerikano.kut.ui.AppScale
 import com.amerikano.kut.ui.OverlayHost
+import com.amerikano.kut.ui.spokenGroup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -139,8 +140,8 @@ class PlaysThroughTest {
         assertTrue("the six is on the table", session.state!!.melds.first { it.id == run.id }.cards.any { it.id == six.id })
     }
 
-    @Test fun `the group her card belongs to rolls into sight`() = runAndroidComposeUiTest<ComponentActivity> {
-        // Three computers have two groups each. Her ten of spades belongs to the very last one, below the edge of the table.
+    @Test fun `every group on a full table is in sight, and the one that takes her card can be tapped`() = runAndroidComposeUiTest<ComponentActivity> {
+        // Three computers have two groups each. Her ten of spades belongs to the very last one.
         val dealt = deal(
             players.map { it.copy(opened = true, turnsTaken = 3) }, contract = 0,
             hands = mapOf(0 to "10s 2h 4c 8d 13c", 1 to "3s 3h 3d 5s 5h 5d", 2 to "6s 6h 6d 12s 12h 12d", 3 to "1s 1h 1d 7s 8s 9s"),
@@ -154,10 +155,11 @@ class PlaysThroughTest {
             ),
         )
         pass(1_000)
-        val run = melds.last().cards.joinToString(", ") { L10n.cardName(it) }
-        assertFalse("this test needs a table that is full", wholeInSight(run))
+        for (m in melds) assertTrue("she can see '${spokenGroup(m)}'", wholeInSight(spokenGroup(m)))
+        val run = spokenGroup(melds.last())
+        assertFalse("it takes no card yet", offers(run))
         touch(session.state!!.players[0].hand.first { it.rank == 10 }); pass(1_000)
-        assertTrue("she can see the group she is asked to tap", wholeInSight(run))
+        for (m in melds) assertTrue("she can still see '${spokenGroup(m)}'", wholeInSight(spokenGroup(m)))
         touch(run); pass(1_000)
         assertEquals("the ten is on the table", 4, session.state!!.melds.last().cards.size)
     }

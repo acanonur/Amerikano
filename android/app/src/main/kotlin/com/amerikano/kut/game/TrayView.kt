@@ -86,16 +86,18 @@ fun TrayView(
                 if (rest != null) CardView(rest, cardW) else CardSlot(cardW)
             }
             if (notice != null) Txt(notice, Theme.bodyStrong, Theme.warning)
-            // The opening has a plate for every group from the start, and cards find their own way to an empty one.
-            if (rules.mode != TrayRules.Mode.opening && !tray.hasEmptyPlate) AppButton(L("tray.newGroup"), ButtonKind.SECONDARY) { onChange(tray.addPlate()) }
+            // The opening has a plate for every group from the start, and a card that fits nowhere opens a plate itself.
+            if (rules.mode == TrayRules.Mode.goOut && !tray.hasEmptyPlate) AppButton(L("tray.newGroup"), ButtonKind.SECONDARY) { onChange(tray.addPlate()) }
         }
         val reason = if (check.ready) null else notReady(rules.mode, check)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
             AppButton(L(if (rules.mode == TrayRules.Mode.goOut) "tray.finishHand" else "tray.put"), ButtonKind.READY, Modifier.weight(1f)) {
                 if (reason == null) onOpen(tray.groups, if (rules.mode == TrayRules.Mode.goOut) check.left.firstOrNull() else null) else onNotReady(reason)
             }
-            // Always in sight while something is missing; it never scrolls away.
+            // Always in sight: they never scroll away.
             if (reason != null) AppButton(L("tray.help"), ButtonKind.QUIET, Modifier.width(138.dp), onClick = onHelp)
+            else if (rules.mode == TrayRules.Mode.newGroups && !tray.hasEmptyPlate)
+                AppButton(L("tray.newGroup"), ButtonKind.QUIET, Modifier.width(150.dp), height = M.buttonPrimary) { onChange(tray.addPlate()) }
         }
         if (reason != null) FitText(reason, Theme.body, Theme.warning, Modifier.fillMaxWidth(), TextAlign.Start, maxLines = 2, least = 0.8f)
     }

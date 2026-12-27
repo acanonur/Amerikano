@@ -150,11 +150,12 @@ fun ComposeUiTest.touch(card: Card) {
     pass(200)
 }
 
-/** Can all of it be seen, or is it (partly) further up or down on a page that rolls? */
+/** Can all of it be seen? No: it is not there, or (partly) further up or down on a page that rolls. */
 fun ComposeUiTest.wholeInSight(text: String): Boolean {
-    check(offers(text)) { "no button '$text'" }
-    val seen = buttons(text)[0].getBoundsInRoot()
-    val whole = buttons(text)[0].getUnclippedBoundsInRoot()
+    val all = onAllNodes(says(text))
+    if (all.fetchSemanticsNodes().isEmpty()) return false
+    val seen = all[0].getBoundsInRoot()
+    val whole = all[0].getUnclippedBoundsInRoot()
     return abs((seen.bottom - seen.top - (whole.bottom - whole.top)).value) < 1f
 }
 

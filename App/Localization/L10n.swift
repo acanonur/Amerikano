@@ -774,7 +774,7 @@ enum L10n {
         "tray.titleNewGroup": "New Group",
         "tray.needed": "This hand needs:",
         "tray.groupN": "Group %d",
-        "tray.newGroup": "Add another group",
+        "tray.newGroup": "One more group",
         "tray.help": "Help me",
         "tray.ok": "%@ — good",
         "tray.needMore": "more cards needed",

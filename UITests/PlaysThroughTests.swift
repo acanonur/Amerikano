@@ -43,6 +43,8 @@ final class PlaysThroughTests: XCTestCase {
         try wait("hand.title")
         try dragACard()
         try check(!play(turns: 3, hints: false, within: 240).over, "a hand that is over after three turns")
+        let table = read()
+        try check(table.contains { matches($0, "a11y.hand") }, "VoiceOver does not read the table: \(table)")
 
         try press("game.help")
         pause(1)
@@ -65,7 +67,7 @@ final class PlaysThroughTests: XCTestCase {
         try press("game.exit")
         pause(1.5)
         picture("leave")
-        try onlyThePanelIsRead()
+        try onlyThePanelIsRead("game.exitStay")
         try press("game.exit")
         try wait("home.continue")
         pause(1)
@@ -97,6 +99,7 @@ final class PlaysThroughTests: XCTestCase {
               + "\(played.openings) openings and new groups, \(played.added) cards added to groups, \(played.questions) questions")
         pause(2)
         picture("result")
+        try onlyThePanelIsRead("result.next")
         try press("game.scoreboard")
         pause(1)
         picture("scores")
@@ -254,9 +257,10 @@ final class PlaysThroughTests: XCTestCase {
     }
 
     /// With a panel or a question in front, the table behind it is not read, or she would look for "close" among all her cards.
-    private func onlyThePanelIsRead() throws {
-        let read = look()
-        try check(!says("hand.title", read) && !says("game.drawDeckCount", read), "VoiceOver would also read the table behind the panel: \(read.map(\.words))")
+    private func onlyThePanelIsRead(_ button: String = "common.close") throws {
+        let panel = read()
+        try check(panel.contains { matches($0, button) }, "VoiceOver does not read “\(Self.texts[button] ?? button)”: \(panel)")
+        try check(!panel.contains { matches($0, "a11y.hand") }, "VoiceOver would also read the table behind the panel: \(panel)")
     }
 
     // MARK: Reading the screen
@@ -267,6 +271,13 @@ final class PlaysThroughTests: XCTestCase {
         let frame: CGRect
         let type: XCUIElement.ElementType
         var isButton: Bool { type == .button }
+    }
+
+    /// What VoiceOver reads (App/Debug/WhatIsRead.swift). `look` also finds what is hidden from it.
+    private func read() -> [String] {
+        let words = (app.otherElements["what-is-read"].value as? String ?? "").components(separatedBy: "\n")
+        print("READ: \(words)")
+        return words
     }
 
     private func look() -> [Item] {
@@ -357,7 +368,7 @@ final class PlaysThroughTests: XCTestCase {
     /// `fresh`: as after the installation (App/Debug/ScreenshotMode.swift; Debug builds only).
     private func open(fresh: Bool) {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"] + (fresh ? ["-fresh"] : [])
+        app.launchArguments = ["-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR", "-tellsWhatIsRead"] + (fresh ? ["-fresh"] : [])
         app.launch()
     }
 

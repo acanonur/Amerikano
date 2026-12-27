@@ -11,8 +11,12 @@ struct SmallCards: View {
     let flyingIDs: Set<Int>
     let onTap: (Meld) -> Void
     @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.fingerHeight) private var finger
 
     private var gap: CGFloat { pt(SmallLayout.gap) }
+    /// The space between two groups belongs to them as well. On a small phone that is too low for a finger, so a tap a little
+    /// above or below a marked group counts too. Nothing moves for it.
+    private var more: CGFloat { max(0, (finger - pt(SmallLayout.height * shown.scale) - gap) / 2) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -22,7 +26,8 @@ struct SmallCards: View {
                         let marked = targetIDs.contains(m.id)
                         group(m, marked: marked)
                             .spot(.meld(m.id))
-                            .padding(gap / 2)                       // the space between two groups belongs to them as well
+                            .padding(gap / 2)
+                            .padding(.vertical, marked ? more : 0)
                             .contentShape(Rectangle())
                             .onTapGesture { onTap(m) }
                             .allowsHitTesting(marked)
@@ -30,6 +35,7 @@ struct SmallCards: View {
                             .accessibilityLabel(MeldView.spoken(m))
                             .accessibilityHint(marked ? L("a11y.meldHint") : "")
                             .accessibilityAddTraits(marked ? .isButton : [])
+                            .padding(.vertical, marked ? -more : 0)
                             .zIndex(marked ? 1 : 0)                 // its plus lies over the group beside it
                     }
                 }
@@ -81,6 +87,7 @@ struct SmallCards: View {
                     .frame(width: pt(20 * k), height: pt(21 * k))
             } else {
                 Text(c.rankLabel).font(.system(size: pt(17 * k), weight: .bold, design: .rounded))
+                    .tracking(c.rank == 10 ? pt(-1.5 * k) : 0)          // or its 1 lies on the edge of the card
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .frame(width: pt(20 * k), height: pt(20 * k))
                 Text(c.suit?.symbol ?? "").font(.system(size: pt(14 * k)))

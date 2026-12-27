@@ -49,11 +49,8 @@ struct OpeningTrayView: View {
                         Text(notice).font(Theme.bodyStrong).foregroundStyle(Theme.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    // The opening has a plate for every group from the start, and cards find their own way to an empty one.
-                    if rules.mode != .opening && !tray.hasEmptyPlate {
-                        Button(L("tray.newGroup")) { withAnimation(Theme.anim(0.2)) { tray.addPlate() } }
-                            .buttonStyle(SecondaryButtonStyle())
-                    }
+                    // The opening has a plate for every group from the start, and a card that fits nowhere opens a plate itself.
+                    if rules.mode == .goOut && !tray.hasEmptyPlate { Button(L("tray.newGroup"), action: addPlate).buttonStyle(SecondaryButtonStyle()) }
                 }
                 .padding(.bottom, Theme.M.s)
             }
@@ -63,9 +60,11 @@ struct OpeningTrayView: View {
                         if check.ready { onOpen(tray.groups, rules.mode == .goOut ? check.left.first : nil) } else { onNotReady(reason(check)) }
                     }
                     .buttonStyle(ReadyButtonStyle())
-                    // Always in sight while something is missing; it never scrolls away.
+                    // Always in sight: they never scroll away.
                     if !check.ready {
                         Button(L("tray.help"), action: onHelp).buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("tray.help"), least: pt(138)))
+                    } else if rules.mode == .newGroups && !tray.hasEmptyPlate {
+                        Button(L("tray.newGroup"), action: addPlate).buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("tray.newGroup"), least: pt(150)))
                     }
                 }
                 if !check.ready {
@@ -78,6 +77,8 @@ struct OpeningTrayView: View {
         .padding(Theme.M.m)
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.surface))
     }
+
+    private func addPlate() { withAnimation(Theme.anim(0.2)) { tray.addPlate() } }
 
     /// What is still missing before the tray can go to the table.
     private func reason(_ check: TrayRules.Check) -> String {

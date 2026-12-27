@@ -438,8 +438,8 @@ They stand in the order of the players, beginning with her. How they look depend
 | neither (`MiniGroups`) | In short, see below: a crowded table while the others play. |
 
 While nobody has opened, the empty table shows what this hand asks for as pictures. Nothing scrolls. When a card of hers is
-selected, every group that takes it gets a gold frame and a “+”; only these are buttons. A tap anywhere else on the small cards
-opens all groups with whole cards. The table keeps its height, so nothing below it moves.
+selected, every group that takes it gets a gold frame and a “+”; only these are buttons, at least 48 high on the glass. A tap anywhere
+else on the small cards opens all groups with whole cards. The table keeps its height, so nothing below it moves.
 
 Measured over 60 games of four hands: in her turn there is room for whole cards in 15 to 32 % of the positions and for small cards in
 nearly all others. With whole cards only, some groups were out of sight in four of five positions.
@@ -490,7 +490,8 @@ Bu el için gereken:
 ```
 A tapped card goes to the plate **where it fits** (`TrayRules`), or starts a new one; she never has to choose a plate first, but she
 can. Cards stay in the hand with a gold “tepside” ribbon. The guided path takes two taps: “Açılışı göster”, “Masaya aç”.
-**Nothing goes to the table by itself.** After opening, the same tray puts down further groups (“Yeni Grup”). Arabitiş: “Tüm
+**Nothing goes to the table by itself.** After opening, the same tray puts down further groups (“Yeni Grup”); once a group is
+complete, `Bir grup daha ekle` stands where `Yardım et` was. Arabitiş: “Tüm
 kartlarınız gruplara girmeli, en fazla 1 kart atabilirsiniz.”
 
 **Lay-off.** Select a card → groups that take it light up → tap the group. Two possibilities ⇒ a panel with **two pictures**.
@@ -537,11 +538,13 @@ let that happen, the list scrolls to her own row by itself.
 Puan Tablosu                               title 30
 En düşük puan kazanır                      body 20 inkSoft
 
-        Siz   Ayşe  Mehmet  Zeynep         header row, label 18
-1. el    12     0     34      22           60 pt rows, number 22
-2. el   100    18      0      45           tap a row → that hand in detail
-─────────────────────────────
-Toplam  112    18     34      67           bold, accent background row
+El    Siz    Ayşe   Mehmet  Zeynep         header row, label 18; the first column is narrow, the names get the room
+1.     12      0      34      22           60 pt rows, number 22
+2.    100     18       0      45           tap a row → that hand in detail
+┌─────────────────────────────────┐
+│ Toplam                          │        bold, accent background; the word stands above the totals
+│     112     18      34      67  │
+└─────────────────────────────────┘
 ```
 One hand in detail: contract name in plain words, who finished, the multiplier **in words** (“Jokerle
 bitti — puanlar iki katı”), each player’s remaining cards as real card pictures, and the +100 penalty

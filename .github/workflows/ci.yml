@@ -216,7 +216,7 @@ jobs:
           done
           result=0
           wait $run || result=$?
-          grep -E "^PLAYED|Test Case .*(passed|failed)|error:|\*\* TEST" "$log" | cut -c1-1500 || true
+          grep -E "^(PLAYED|READ)|Test Case .*(passed|failed)|error:|\*\* TEST" "$log" | cut -c1-1500 || true
           if [ $result = 143 ] && grep -qE "^Test Suite '(Selected|All) tests' passed" "$log"; then result=0; fi
           exit $result
 

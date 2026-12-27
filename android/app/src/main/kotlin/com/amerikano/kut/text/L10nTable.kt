@@ -644,7 +644,7 @@ internal object L10nTable {
         put("tray.titleNewGroup", "New Group")
         put("tray.needed", "This hand needs:")
         put("tray.groupN", "Group %d")
-        put("tray.newGroup", "Add another group")
+        put("tray.newGroup", "One more group")
         put("tray.help", "Help me")
         put("tray.ok", "%s — good")
         put("tray.needMore", "more cards needed")

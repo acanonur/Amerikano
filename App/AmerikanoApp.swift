@@ -10,6 +10,7 @@ struct AmerikanoApp: App {
         Theme.unit = UIDevice.current.userInterfaceIdiom == .pad ? 1.3 : 1
         #if DEBUG
         ScreenshotMode.resetDefaults()   // Debug builds only; see App/Debug/ScreenshotMode.swift
+        WhatIsRead.start()
         #endif
         Backend.configureIfPossible()
         let authService = AuthService()
