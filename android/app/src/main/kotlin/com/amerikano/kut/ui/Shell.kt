@@ -69,7 +69,7 @@ import com.amerikano.kut.text.L
 
 // The parts every screen is made of: big, labelled with words, high contrast.
 
-/** Tests listen here: a text that does not fit its place, even after getting smaller. Null in the app. */
+/** Tests listen here: a text (or a sign) that does not fit its place, even after getting smaller. Null in the app. */
 internal var onCutText: ((String) -> Unit)? = null
 private fun check(text: String): ((TextLayoutResult) -> Unit)? = onCutText?.let { report -> { it.flaw()?.let { flaw -> report("'$text' $flaw") } } }
 

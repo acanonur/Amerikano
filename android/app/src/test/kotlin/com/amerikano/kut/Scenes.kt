@@ -152,12 +152,25 @@ fun ComposeUiTest.touch(card: Card) {
 }
 
 /** Can all of it be seen? No: it is not there, or (partly) further up or down on a page that rolls. */
-fun ComposeUiTest.wholeInSight(text: String): Boolean {
-    val all = onAllNodes(says(text))
-    if (all.fetchSemanticsNodes().isEmpty()) return false
-    val seen = all[0].getBoundsInRoot()
-    val whole = all[0].getUnclippedBoundsInRoot()
-    return abs((seen.bottom - seen.top - (whole.bottom - whole.top)).value) < 1f
+fun ComposeUiTest.wholeInSight(text: String): Boolean = inSight(says(text)).firstOrNull() == true
+
+/** The same for everything of this kind on the page. */
+private fun ComposeUiTest.inSight(kind: SemanticsMatcher): List<Boolean> {
+    val all = onAllNodes(kind)
+    return all.fetchSemanticsNodes().indices.map {
+        val seen = all[it].getBoundsInRoot()
+        val whole = all[it].getUnclippedBoundsInRoot()
+        abs((seen.bottom - seen.top - (whole.bottom - whole.top)).value) < 1f
+    }
+}
+
+/** After a hand everybody's points have to be in sight. With large letters on a small phone the list may roll, but hers are there. */
+private fun ComposeUiTest.pointsOf(players: Int) {
+    val points = says("${L("score.total")} ")
+    val rows = inSight(points)
+    check(rows.size == players) { "the points of ${rows.size} instead of $players players" }
+    if (density.fontScale <= 1f) check(rows.all { it }) { "only ${rows.count { it }} of $players players are in sight" }
+    check(inSight(points and says("${L("common.you")}, ")).single()) { "her own points are not in sight" }
 }
 
 /** A card she holds in the lesson. */
@@ -325,12 +338,12 @@ class Scenes {
         table("28-table-hint", { press(L("hand.hint")) }) { demo.table() },
         table("29-new-group", { press(L("game.showNewGroup")) }) { demo.table() },
         table("30-arranged", { press(L("hand.autoArrange")) }) { demo.table() },
-        table("31-result") { demo.finishedHand() },
+        table("31-result", { pointsOf(4) }) { demo.finishedHand() },
         table("31-won", rest = 0) { demo.wonHand() },                       // the suit signs are still falling
-        table("32-game-over") { demo.finishedGame() },
+        table("32-game-over", { pointsOf(4) }) { demo.finishedGame() },
         table("32-five") { five.table(28uL) },
-        table("32-five-result") { five.finishedHand(1uL) },
-        table("32-five-over") { five.finishedGame(4uL) },
+        table("32-five-result", { pointsOf(5) }) { five.finishedHand(1uL) },
+        table("32-five-over", { pointsOf(5) }) { five.finishedGame(4uL) },
         table("32-five-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { five.thirdHand(1uL) },
         table("32-three") { DemoScenes(her, listOf("Ayşe", "Mehmet")).table(1uL) },
         table("33-help", { press(L("game.help")) }) { demo.table() },

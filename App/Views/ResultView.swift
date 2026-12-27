@@ -32,20 +32,31 @@ struct ResultView: View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
             if iWon { Celebration() }
-            VStack(spacing: Theme.M.l) {
-                HuggingScroll { content }
-                buttons
+            // On a screen that is too low (five at the table on a small phone) it gets `tight`: one line for the title, and the way
+            // to the scoreboard beside the main button, so that everybody's points are in sight. It scrolls only where even that is
+            // too high.
+            ViewThatFits(in: .vertical) {
+                paper(tight: false) { content(tight: false) }
+                paper(tight: true) { content(tight: true) }
+                paper(tight: false) { HuggingScroll { content(tight: false) } }
             }
-            .padding(Theme.M.l)
-            .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.surface))
-            .frame(maxWidth: pt(560))
             .padding(Theme.M.m)
         }
     }
 
-    private var content: some View {
+    private func paper<Rows: View>(tight: Bool, @ViewBuilder _ rows: () -> Rows) -> some View {
+        VStack(spacing: Theme.M.l) {
+            rows()
+            buttons(tight: tight)
+        }
+        .padding(Theme.M.l)
+        .background(RoundedRectangle(cornerRadius: Theme.M.radiusTray, style: .continuous).fill(Theme.surface))
+        .frame(maxWidth: pt(560))
+    }
+
+    private func content(tight: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.M.m) {
-            if over { gameOver } else { handOver }
+            if over { gameOver(tight: tight) } else { handOver(tight: tight) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -53,13 +64,14 @@ struct ResultView: View {
     // MARK: End of hand
 
     @ViewBuilder
-    private var handOver: some View {
+    private func handOver(tight: Bool) -> some View {
         if let r = state.lastResult {
-            headline(title: L("result.handOver"), text: winnerText(r), person: r.winnerSeat, trophy: false)
+            headline(title: L("result.handOver"), text: winnerText(r), person: r.winnerSeat, trophy: false, tight: tight)
             if let m = ScoreText.multiplier(state: state, result: r) {
-                chip(m)
+                chip(m, tight: tight)
             } else if ScoreText.deckRanOut(r) {
                 Text(L("result.deckEmpty")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                    .lineLimit(tight ? 1 : 2).minimumScaleFactor(0.7)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(spacing: pt(6)) {
@@ -69,7 +81,7 @@ struct ResultView: View {
                     let penalty = p.id != r.winnerSeat && !p.opened && state.config.notOpenedPenalty > 0
                     row(p, numbers: [L("result.plus", points(p, r)), "\(p.totalScore)"],
                         note: penalty ? L("result.notOpened", state.config.notOpenedPenalty) : (leads ? L("result.leads") : nil),
-                        warning: penalty, leader: leads)
+                        warning: penalty, leader: leads, tight: tight)
                 }
             }
             if nextHand == nil {
@@ -91,8 +103,9 @@ struct ResultView: View {
 
     private func points(_ p: PlayerState, _ r: HandResult) -> Int { r.points.indices.contains(p.id) ? r.points[p.id] : 0 }
 
-    private func chip(_ text: String) -> some View {
+    private func chip(_ text: String, tight: Bool) -> some View {
         Text(text).font(Theme.bodyStrong).foregroundStyle(Theme.onAccent)
+            .lineLimit(tight ? 1 : nil).minimumScaleFactor(tight ? 0.6 : 1)
             .padding(.horizontal, Theme.M.m).padding(.vertical, pt(8))
             .background(Capsule().fill(Theme.accent))
             .fixedSize(horizontal: false, vertical: true)
@@ -101,24 +114,24 @@ struct ResultView: View {
     // MARK: End of game
 
     @ViewBuilder
-    private var gameOver: some View {
+    private func gameOver(tight: Bool) -> some View {
         let ranking = state.standings
         if let first = ranking.first {
             headline(title: L("result.gameOver"),
                      text: first.id == mySeat ? L("result.championYou") : L("result.champion", first.name),
-                     person: first.id, trophy: true)
+                     person: first.id, trophy: true, tight: tight)
         }
         VStack(spacing: pt(6)) {
             columns([L("score.total")], hint: L("result.lowestWins"))
             ForEach(Array(ranking.enumerated()), id: \.element.id) { i, p in
-                row(p, numbers: ["\(p.totalScore)"], note: L("result.handsWon", p.handsWon), leader: i == 0, place: i + 1)
+                row(p, numbers: ["\(p.totalScore)"], note: L("result.handsWon", p.handsWon), leader: i == 0, place: i + 1, tight: tight)
             }
         }
     }
 
     // MARK: Pieces
 
-    private func headline(title: String, text: String, person: Int?, trophy: Bool) -> some View {
+    private func headline(title: String, text: String, person: Int?, trophy: Bool, tight: Bool) -> some View {
         HStack(spacing: Theme.M.m) {
             if trophy {
                 Image(systemName: "trophy.fill").font(.system(size: pt(44))).foregroundStyle(Theme.accent)
@@ -129,7 +142,7 @@ struct ResultView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(Theme.body).foregroundStyle(Theme.inkSoft)
                 Text(text).font(Theme.title).foregroundStyle(Theme.ink)
-                    .lineLimit(2).minimumScaleFactor(0.75)
+                    .lineLimit(tight ? 1 : 2).minimumScaleFactor(tight ? 0.6 : 0.75)
                     .accessibilityAddTraits(.isHeader)
             }
         }
@@ -152,7 +165,8 @@ struct ResultView: View {
     }
 
     /// One player: place, badge, name with a short note, and the points. The last number is the one that counts.
-    private func row(_ p: PlayerState, numbers: [String], note: String?, warning: Bool = false, leader: Bool, place: Int? = nil) -> some View {
+    private func row(_ p: PlayerState, numbers: [String], note: String?, warning: Bool = false, leader: Bool, place: Int? = nil,
+                     tight: Bool) -> some View {
         HStack(spacing: Theme.M.s) {
             if let place { Text("\(place).").font(Theme.number).fixedSize().frame(minWidth: pt(26), alignment: .leading) }
             Avatar(player: p, size: pt(34))
@@ -164,7 +178,7 @@ struct ResultView: View {
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
-            .padding(.vertical, pt(2))
+            .padding(.vertical, tight ? 0 : pt(2))
             Spacer(minLength: 0)
             ForEach(Array(numbers.enumerated()), id: \.offset) { i, n in
                 Text(n).font(i == numbers.count - 1 ? Theme.number.weight(.bold) : Theme.number)
@@ -174,7 +188,7 @@ struct ResultView: View {
         }
         .foregroundStyle(leader ? Theme.onAccent : Theme.ink)
         .padding(.horizontal, Theme.M.s)
-        .frame(minHeight: pt(50))
+        .frame(minHeight: pt(tight ? 46 : 50))
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
             .fill(leader ? Theme.accent : Theme.canvas))
         .id(rowID(p.id))
@@ -187,40 +201,58 @@ struct ResultView: View {
     // MARK: Buttons (no auto-advance, ever)
 
     @ViewBuilder
-    private var buttons: some View {
+    private func buttons(tight: Bool) -> some View {
+        let beside = tight && (over || isHost)          // the sentence for those who wait needs the whole width
         VStack(spacing: Theme.M.s) {
-            if over {
-                if let onExtraHand {
-                    Button(L("result.extraHand"), action: onExtraHand).buttonStyle(PrimaryButtonStyle())
-                    HStack(spacing: Theme.M.s) {
-                        if let onReplay { Button(L("result.playAgain"), action: onReplay).buttonStyle(SecondaryButtonStyle(fills: true)) }
-                        Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle(fills: true))
-                    }
-                    .fixedSize(horizontal: false, vertical: true)          // both as high as the higher one
-                } else {
-                    Button(L("result.home"), action: onHome).buttonStyle(PrimaryButtonStyle())
+            if over, let onExtraHand {
+                main(beside) { Button(L("result.extraHand"), action: onExtraHand).buttonStyle(PrimaryButtonStyle(fills: beside)) }
+                HStack(spacing: Theme.M.s) {
+                    if let onReplay { Button(L("result.playAgain"), action: onReplay).buttonStyle(SecondaryButtonStyle(fills: true)) }
+                    Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle(fills: true))
                 }
-                Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle())
-            } else {
-                if isHost {
+                .fixedSize(horizontal: false, vertical: true)          // both as high as the higher one
+            } else if over {
+                main(beside) { Button(L("result.home"), action: onHome).buttonStyle(PrimaryButtonStyle(fills: beside)) }
+            } else if isHost {
+                main(beside) {
                     Button(action: onNext) {
                         VStack(spacing: 2) {
                             Text(nextHand == nil ? L("result.finish") : L("result.next"))
                             if let nextHand { Text(nextHand).font(Theme.label) }
                         }
                     }
-                    .buttonStyle(PrimaryButtonStyle())
-                } else {
-                    VStack(spacing: 2) {
-                        Text(L("result.waitHost")).font(Theme.bodyStrong)
-                        if let nextHand { Text(nextHand).font(Theme.label) }
-                    }
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: Theme.M.buttonPrimary)
+                    .buttonStyle(PrimaryButtonStyle(fills: beside))
                 }
-                Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle())
+            } else {
+                VStack(spacing: 2) {
+                    Text(L("result.waitHost")).font(Theme.bodyStrong)
+                    if let nextHand, !tight { Text(nextHand).font(Theme.label) }
+                }
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: Theme.M.buttonPrimary)
             }
+            if !beside { scores() }
         }
+    }
+
+    /// The main button, and in the tight version the way to the scoreboard beside it instead of below.
+    @ViewBuilder
+    private func main<Main: View>(_ beside: Bool, @ViewBuilder _ button: () -> Main) -> some View {
+        if beside {
+            HStack(spacing: Theme.M.s) {
+                scores(fills: true).frame(maxWidth: pt(142 * Theme.letters))
+                button()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            button()
+        }
+    }
+
+    private func scores(fills: Bool = false) -> some View {
+        Button(L("game.scoreboard"), action: onScoreboard)
+            .buttonStyle(QuietButtonStyle(fills: fills, side: fills ? Theme.M.s : Theme.M.l))
+            .lineLimit(fills ? 1 : nil)          // then it gets a little smaller instead of breaking the word
     }
 }
 

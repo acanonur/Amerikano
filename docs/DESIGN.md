@@ -435,7 +435,9 @@ ELİNİZ (13 kart)
 
 **Players** (`PlayerPlate`). Name, number of cards as a small card and a number, “açtı” with a tick, and **what they did last** with
 the card (“attı 9♣”, “desteden çekti”). The one whose turn it is has a gold ring. Computers say **Bilgisayar** until their first
-move — never an emoji.
+move — never an emoji. With a long name, or four others on a phone, every name gets the whole first line; on low plates the number of
+cards then stands beside the card that was thrown. All plates keep their lines on one level, and a little card that finds too little
+room gets smaller as a whole: its suit sign is never squeezed.
 
 **Groups on the table.** All of them are in sight at all times, because they are what she decides by: is this card of any use to me?
 They stand in the order of the players, beginning with her. How they look depends on the room:
@@ -543,8 +545,10 @@ When the deck ran out, nobody has finished the hand. Then it says “Ayşe eli k
 Online, everybody but the host reads “Masa sahibinin devam etmesi bekleniyor…” instead of the button.
 Game over: the winner, the ranking with hands won (“En düşük puan kazanır” stands in the line of the column title), then
 **`Bir El Daha`** (one more hand with the same people, the points go on), `Yeniden Oyna`, `Ana Sayfa`, `Puan Tablosu`.
-**All four rows are in sight on the smallest phone**: a row is 50 high and its note always one line. Where large letters still do not
-let that happen, the list scrolls to her own row by itself.
+**Everybody's row is in sight on the smallest phone, also with five players**: a row is 50 high and its note always one line. Where
+that is still too high, the panel gets tighter: one line for the title and for the golden label, no margin inside the rows, and
+`Puan Tablosu` stands beside the main button instead of below it. Where large letters do not let even that fit, the panel looks as
+usual and the list scrolls to her own row by itself. The picture tests complain when a row is out of sight.
 
 ### 4.7 Scoreboard
 

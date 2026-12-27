@@ -191,14 +191,14 @@ fun CardSlot(width: Dp, modifier: Modifier = Modifier, content: @Composable BoxS
 @Composable
 fun chipHeight(): Dp = 24.dp * LocalDensity.current.fontScale
 
-/** A card as a small white label in its suit colour, for use next to text. */
+/** A card as a small white label in its suit colour, for use next to text. `tight`: with less white at the sides. */
 @Composable
-fun CardChip(card: Card, modifier: Modifier = Modifier) {
+fun CardChip(card: Card, modifier: Modifier = Modifier, tight: Boolean = false) {
     val color = Theme.suitColor(card.suit, AppSettings.fourColorDeck)
     val name = L10n.cardName(card)
     Row(
-        modifier.clearAndSetSemantics { contentDescription = name }.height(chipHeight() - 2.dp).background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier.clearAndSetSemantics { contentDescription = name }.height(chipHeight() - 2.dp).background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = if (tight) 4.dp else 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 1.dp else 2.dp),
     ) {
         val suit = card.suit
         val grown = LocalDensity.current.fontScale

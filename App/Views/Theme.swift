@@ -184,6 +184,7 @@ private struct ButtonBody: View {
     var scaleOnPress = false
     /// As high as the place it is put in, so that two buttons next to each other look like a pair.
     var fills = false
+    var side: CGFloat = Theme.M.l
 
     var body: some View {
         configuration.label
@@ -191,7 +192,7 @@ private struct ButtonBody: View {
             .foregroundStyle(text)
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.85)
-            .padding(.horizontal, Theme.M.l)
+            .padding(.horizontal, side)
             .padding(.vertical, Theme.M.xs)          // two lines keep a little distance from the edge
             .frame(maxWidth: .infinity, minHeight: max(height, finger), maxHeight: fills ? .infinity : nil)
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(fill))
@@ -209,12 +210,12 @@ private struct ButtonBody: View {
 struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color = Theme.primary
     var text: Color = Theme.onPrimary
-    init(tint: Color = Theme.primary, text: Color = Theme.onPrimary) { self.tint = tint; self.text = text }
+    var fills = false
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         let fill: Color = tint == Theme.primary ? (pressed ? Theme.primaryPressed : Theme.primary) : tint
         ButtonBody(configuration: configuration, fill: fill, text: text,
-                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary)
+                   font: Theme.buttonLarge, height: Theme.M.buttonPrimary, fills: fills)
             .brightness(pressed && tint != Theme.primary ? -0.12 : 0)
     }
 }
@@ -251,9 +252,10 @@ struct GoogleButtonStyle: ButtonStyle {
 
 struct QuietButtonStyle: ButtonStyle {
     var fills = false
+    var side: CGFloat = Theme.M.l
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration, fill: Theme.canvasDeep, text: Theme.ink,
-                   font: Theme.button, height: Theme.M.buttonQuiet, scaleOnPress: true, fills: fills)
+                   font: Theme.button, height: Theme.M.buttonQuiet, scaleOnPress: true, fills: fills, side: side)
     }
 }
 

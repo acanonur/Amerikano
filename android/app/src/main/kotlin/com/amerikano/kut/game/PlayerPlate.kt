@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -67,13 +68,15 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
     ).joinToString(", ")
     val shape = RoundedCornerShape(M.radiusChip)
     val seat = Modifier.spot(Spot.Seat(player.id))
+    val font = LocalDensity.current.fontScale
     Column(
-        modifier.height(plateHeight(compact, LocalDensity.current.fontScale).dp).then(if (compact || stacked) seat else Modifier).clearAndSetSemantics { contentDescription = spoken }
-            .background(Theme.feltDeep, shape).then(if (active) Modifier.border(4.dp, Theme.accent, shape) else Modifier).padding(horizontal = PAD, vertical = 4.dp),
+        modifier.height(plateHeight(compact, font).dp).then(if (compact || stacked) seat else Modifier).clearAndSetSemantics { contentDescription = spoken }
+            .background(Theme.feltDeep, shape).then(if (active) Modifier.border(4.dp, Theme.accent, shape) else Modifier).padding(horizontal = if (stacked) 6.dp else PAD, vertical = 4.dp),
         // The frame of the active player needs air inside.
         verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 1.dp, Alignment.CenterVertically),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // As high as a line in any case: a long name in smaller letters does not lift what stands below it.
+        Row(Modifier.heightIn(min = 25.dp * font), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!compact && !stacked) Avatar(player, 28.dp, seat)
             FitText(player.name, Theme.label, Theme.onFelt, Modifier.weight(1f), TextAlign.Start, least = 0.6f)
             if (compact && !stacked) CardCount(player.hand.size)
@@ -85,25 +88,25 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
                 FitText(L("opp.opened"), Theme.small, Theme.onFelt, align = TextAlign.Start)
             }
         }
-        Row(Modifier.height(chipHeight()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (compact && stacked) CardCount(player.hand.size)
-            LastMove(player, active, last)
+        Row(Modifier.height(chipHeight()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (compact && stacked) CardCount(player.hand.size, tight = true)
+            LastMove(player, active, last, tight = stacked)
         }
     }
 }
 
 /** What they did last, as long as there is room for: "yerden aldı 9♣", "aldı 9♣", "aldı". A card that was thrown needs no word. */
 @Composable
-private fun LastMove(player: PlayerState, active: Boolean, last: Move?) {
+private fun LastMove(player: PlayerState, active: Boolean, last: Move?, tight: Boolean) {
     val card = last?.card?.takeUnless { player.isAway }
     @Composable fun wordAndCard(word: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Txt(word, Theme.small, Theme.onFelt, maxLines = 1)
-        if (card != null) CardChip(card)
+        if (card != null) CardChip(card, tight = tight)
     }
     if (last != null && !player.isAway) {
         val word = L(verb(last.kind) + ".short")
         FirstWideEnough({ wordAndCard(L(verb(last.kind))) }, { wordAndCard(word) }, {
-            if (card != null && last.kind == Move.Kind.discard) CardChip(card) else FitText(word, Theme.small, Theme.onFelt, align = TextAlign.Start, least = 0.6f)
+            if (card != null && last.kind == Move.Kind.discard) ShrinkToFit { CardChip(card, tight = tight) } else FitText(word, Theme.small, Theme.onFelt, align = TextAlign.Start, least = 0.6f)
         })
     } else {
         val word = if (player.isAway) L("opp.away") else if (active) L("opp.playing") else if (player.isBot) L("common.computer") else ""
@@ -111,12 +114,12 @@ private fun LastMove(player: PlayerState, active: Boolean, last: Move?) {
     }
 }
 
-/** A small card and a number. */
+/** A small card and a number. `tight`: beside the card that was thrown, as large as the words there. */
 @Composable
-private fun CardCount(count: Int) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun CardCount(count: Int, tight: Boolean = false) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp)) {
     val shape = RoundedCornerShape(2.5.dp)
     Box(Modifier.size(14.dp, 19.dp).background(Theme.cardBack, shape).border(1.5.dp, Color.White, shape))
-    Txt("$count", Theme.label, Theme.onFelt, maxLines = 1)
+    Txt("$count", if (tight) Theme.small.copy(fontWeight = FontWeight.Bold) else Theme.label, Theme.onFelt, maxLines = 1)
 }
 
 /** A round badge with the first letter of a name; every seat has its own colour. */

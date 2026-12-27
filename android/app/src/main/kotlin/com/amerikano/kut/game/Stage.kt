@@ -32,7 +32,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,6 +64,7 @@ import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 import com.amerikano.kut.ui.tappable
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 // The stage: the one place on the table with something to press. While somebody draws it shows the two piles; when she is
@@ -233,4 +236,14 @@ fun FirstWideEnough(vararg versions: @Composable () -> Unit) = SubcomposeLayout 
         chosen = subcompose(i, versions[i]).map { it.measure(if (i == versions.size - 1) place else place.copy(maxWidth = Constraints.Infinity)) }
     }
     layout(chosen.maxOfOrNull { it.width } ?: 0, chosen.maxOfOrNull { it.height } ?: 0) { for (p in chosen) p.place(0, 0) }
+}
+
+/** As large as it wants to be, or smaller as a whole where its place is too narrow for that. */
+@Composable
+fun ShrinkToFit(content: @Composable () -> Unit) = Layout(content) { parts, constraints ->
+    val part = parts.single().measure(Constraints())
+    val k = if (part.width > constraints.maxWidth) constraints.maxWidth / part.width.toFloat() else 1f
+    layout((part.width * k).roundToInt(), (part.height * k).roundToInt()) {
+        part.placeWithLayer(0, 0) { scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0f, 0f) }
+    }
 }

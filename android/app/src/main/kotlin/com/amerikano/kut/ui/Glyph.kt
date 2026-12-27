@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import com.amerikano.core.Suit
 import kotlin.math.PI
@@ -26,7 +27,16 @@ import kotlin.math.sin
 enum class Glyph { LEFT, RIGHT, UP, DOWN, CHECK, CLOSE, MORE, PENCIL, TROPHY, STAR, PLUS }
 
 @Composable
-fun Glyph(glyph: Glyph, size: Dp, color: Color, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { draw(glyph, color) }
+fun Glyph(glyph: Glyph, size: Dp, color: Color, modifier: Modifier = Modifier) = Canvas(modifier.signSize(size)) { draw(glyph, color) }
+
+/** A square for a sign. Tests hear of it when there is no room for it: a squeezed sign gets tiny or vanishes, without a word. */
+private fun Modifier.signSize(side: Dp): Modifier = onCutText.let { report ->
+    if (report == null) size(side) else layout { sign, constraints ->
+        val it = sign.measure(constraints)
+        if (minOf(it.width, it.height) < side.roundToPx() - 1) report("(a sign of ${side.roundToPx()} px) has a place of ${it.width} x ${it.height} px")
+        layout(it.width, it.height) { it.place(0, 0) }
+    }.size(side)
+}
 
 fun DrawScope.draw(glyph: Glyph, color: Color) {
     val k = size.minDimension / 24f
@@ -109,7 +119,7 @@ fun suitPath(suit: Suit, at: Offset, side: Float): Path = Path().apply {
 }
 
 @Composable
-fun SuitIcon(suit: Suit, size: Dp, color: Color, modifier: Modifier = Modifier) = Spacer(modifier.size(size).drawWithCache {
+fun SuitIcon(suit: Suit, size: Dp, color: Color, modifier: Modifier = Modifier) = Spacer(modifier.signSize(size).drawWithCache {
     val path = suitPath(suit, Offset.Zero, this.size.minDimension)
     onDrawBehind { drawPath(path, color) }
 })

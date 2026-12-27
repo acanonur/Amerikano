@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,13 +82,17 @@ internal fun winnerText(w: PlayerState, r: HandResult?, mySeat: Int): String =
     else if (w.id == mySeat) L("result.winnerYou") else L("result.winner", w.name)
 
 @Composable
-private fun GoldChip(text: String) = Txt(text, Theme.bodyStrong, Theme.onAccent, Modifier.background(Theme.accent, RoundedCornerShape(50)).padding(M.m, 8.dp))
+private fun GoldChip(text: String, tight: Boolean = false) = Modifier.background(Theme.accent, RoundedCornerShape(50)).padding(M.m, 8.dp).let {
+    if (tight) FitText(text, Theme.bodyStrong, Theme.onAccent, it, least = 0.6f) else Txt(text, Theme.bodyStrong, Theme.onAccent, it)
+}
 
 // MARK: End of a hand, end of the game
 
 /**
  * Who finished, what this hand cost everybody, how the game stands now and what the next hand asks for. Nothing goes on by
- * itself. As high as its content; it scrolls only when the screen is too low for that.
+ * itself. As high as its content. On a screen that is too low for that (five at the table on a small phone) it gets `tight`: one
+ * line for the title, and the way to the scoreboard beside the main button, so that everybody's points are in sight. It scrolls only
+ * where even that is too high.
  */
 @Composable
 fun ResultPanel(
@@ -97,80 +102,88 @@ fun ResultPanel(
     val over = s.phase == Phase.gameOver
     // "3. el · 3 üçlü seri": stands on the button that starts it, so it is in sight on the smallest phone too.
     val next = s.contracts.getOrNull(s.handIndex + 1)?.let { L("common.handDetail", s.handIndex + 2, L10n.contractPhrase(it)) }
+    val page = rememberScrollState()
+    // Too high the first time: tight. Too high again (large letters): as usual, and it scrolls.
+    var tooHigh by remember(s.handIndex, over) { mutableIntStateOf(0) }
+    LaunchedEffect(page.maxValue) { if (page.maxValue in 1..<Int.MAX_VALUE) tooHigh += 1 }
+    val tight = tooHigh == 1
+    val beside = tight && (over || isHost)                 // the sentence for those who wait needs the whole width
+    @Composable fun scores(place: Modifier) = AppButton(L("game.scoreboard"), ButtonKind.QUIET, place, onClick = onScores)
+    @Composable fun main(button: @Composable (Modifier) -> Unit) = if (!beside) button(Modifier.fillMaxWidth()) else
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(M.s)) { scores(Modifier.weight(2f).fillMaxHeight()); button(Modifier.weight(3f).fillMaxHeight()) }
     Column(modifier.fillMaxWidth().background(Theme.surface, RoundedCornerShape(M.radiusTray)).padding(M.l), verticalArrangement = Arrangement.spacedBy(M.l)) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(M.m)) {
-            if (over) GameOver(s, mySeat) else HandOver(s, mySeat, last = next == null)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(page), verticalArrangement = Arrangement.spacedBy(M.m)) {
+            if (over) GameOver(s, mySeat, tight) else HandOver(s, mySeat, last = next == null, tight)
         }
         Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
-            if (over) {
-                if (onExtraHand != null) {
-                    AppButton(L("result.extraHand"), ButtonKind.PRIMARY, onClick = onExtraHand)
-                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(M.s)) {
-                        if (onReplay != null) AppButton(L("result.playAgain"), ButtonKind.SECONDARY, Modifier.weight(1f).fillMaxHeight(), onClick = onReplay)
-                        AppButton(L("result.home"), ButtonKind.SECONDARY, Modifier.weight(1f).fillMaxHeight(), onClick = onHome)
-                    }
-                } else AppButton(L("result.home"), ButtonKind.PRIMARY, onClick = onHome)
-            } else if (isHost) AppButton(L(if (next == null) "result.finish" else "result.next"), ButtonKind.PRIMARY, detail = next, onClick = onNext)
-            else Column(Modifier.fillMaxWidth().padding(vertical = M.m), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (over && onExtraHand != null) {
+                main { AppButton(L("result.extraHand"), ButtonKind.PRIMARY, it, onClick = onExtraHand) }
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(M.s)) {
+                    if (onReplay != null) AppButton(L("result.playAgain"), ButtonKind.SECONDARY, Modifier.weight(1f).fillMaxHeight(), onClick = onReplay)
+                    AppButton(L("result.home"), ButtonKind.SECONDARY, Modifier.weight(1f).fillMaxHeight(), onClick = onHome)
+                }
+            } else if (over) main { AppButton(L("result.home"), ButtonKind.PRIMARY, it, onClick = onHome) }
+            else if (isHost) main { AppButton(L(if (next == null) "result.finish" else "result.next"), ButtonKind.PRIMARY, it, detail = next, onClick = onNext) }
+            else Column(Modifier.fillMaxWidth().padding(vertical = if (tight) M.s else M.m), horizontalAlignment = Alignment.CenterHorizontally) {
                 Txt(L("result.waitHost"), Theme.bodyStrong, Theme.ink, align = TextAlign.Center)
-                if (next != null) Txt(next, Theme.label, Theme.ink, align = TextAlign.Center)
+                if (next != null && !tight) Txt(next, Theme.label, Theme.ink, align = TextAlign.Center)
             }
-            AppButton(L("game.scoreboard"), ButtonKind.QUIET, onClick = onScores)
+            if (!beside) scores(Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun Headline(title: String, text: String, sign: @Composable () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
+private fun Headline(title: String, text: String, tight: Boolean, sign: @Composable () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
     sign()
     Column(Modifier.weight(1f)) {
         Txt(title, Theme.body, Theme.inkSoft)
-        FitText(text, Theme.title, Theme.ink, align = TextAlign.Start, maxLines = 2, least = 0.75f)
+        FitText(text, Theme.title, Theme.ink, align = TextAlign.Start, maxLines = if (tight) 1 else 2, least = if (tight) 0.6f else 0.75f)
     }
 }
 
 @Composable
-private fun ColumnScope.HandOver(s: GameState, mySeat: Int, last: Boolean) {
+private fun ColumnScope.HandOver(s: GameState, mySeat: Int, last: Boolean, tight: Boolean) {
     val r = s.lastResult ?: return
     val winner = r.winnerSeat
-    Headline(L("result.handOver"), if (winner == null) L("result.draw") else winnerText(s.players[winner], r, mySeat)) {
+    Headline(L("result.handOver"), if (winner == null) L("result.draw") else winnerText(s.players[winner], r, mySeat), tight) {
         if (winner != null) Avatar(s.players[winner], 52.dp)
     }
     val doubled = multiplierText(s, r)
-    if (doubled != null) GoldChip(doubled) else if (deckRanOut(r)) Txt(L("result.deckEmpty"), Theme.body, Theme.inkSoft)
+    if (doubled != null) GoldChip(doubled, tight) else if (deckRanOut(r)) FitText(L("result.deckEmpty"), Theme.body, Theme.inkSoft, align = TextAlign.Start, maxLines = if (tight) 1 else 2, least = 0.7f)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ColumnTitles(L("result.thisHand"), L("score.total"))
         val ranking = s.standings
-        val hers = rowInSight()
+        val hers = rowInSight(tight)
         for (p in ranking) {
             val leads = p.id == ranking.first().id
             val penalty = p.id != winner && !p.opened && s.config.notOpenedPenalty > 0
             PlayerRow(p, mySeat, listOf(L("result.plus", r.points.getOrElse(p.id) { 0 }), "${p.totalScore}"), listOf(L("result.thisHand"), L("score.total")),
-                if (penalty) L("result.notOpened", s.config.notOpenedPenalty) else if (leads) L("result.leads") else null, if (p.id == mySeat) hers else Modifier, warning = penalty, leads = leads)
+                if (penalty) L("result.notOpened", s.config.notOpenedPenalty) else if (leads) L("result.leads") else null, if (p.id == mySeat) hers else Modifier, warning = penalty, leads = leads, tight = tight)
         }
     }
     if (last) Txt(L("result.lastHandDone"), Theme.body, Theme.inkSoft)
 }
 
 @Composable
-private fun ColumnScope.GameOver(s: GameState, mySeat: Int) {
+private fun ColumnScope.GameOver(s: GameState, mySeat: Int, tight: Boolean) {
     val ranking = s.standings
     val first = ranking.first()
-    Headline(L("result.gameOver"), if (first.id == mySeat) L("result.championYou") else L("result.champion", first.name)) { Glyph(Glyph.TROPHY, 48.dp, Theme.accent) }
+    Headline(L("result.gameOver"), if (first.id == mySeat) L("result.championYou") else L("result.champion", first.name), tight) { Glyph(Glyph.TROPHY, 48.dp, Theme.accent) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ColumnTitles(L("score.total"), hint = L("result.lowestWins"))
-        val hers = rowInSight()
+        val hers = rowInSight(tight)
         ranking.forEachIndexed { i, p ->
-            PlayerRow(p, mySeat, listOf("${p.totalScore}"), listOf(L("score.total")), L("result.handsWon", p.handsWon), if (p.id == mySeat) hers else Modifier, leads = i == 0, place = i + 1)
+            PlayerRow(p, mySeat, listOf("${p.totalScore}"), listOf(L("score.total")), L("result.handsWon", p.handsWon), if (p.id == mySeat) hers else Modifier, leads = i == 0, place = i + 1, tight = tight)
         }
     }
 }
 
 /** On a small phone with large letters her own row could be out of sight. */
 @Composable
-private fun rowInSight(): Modifier {
+private fun rowInSight(tight: Boolean): Modifier {
     val sight = remember { BringIntoViewRequester() }
-    LaunchedEffect(Unit) { withFrameNanos { }; sight.bringIntoView() }
+    LaunchedEffect(tight) { withFrameNanos { }; sight.bringIntoView() }
     return Modifier.bringIntoViewRequester(sight)
 }
 
@@ -183,12 +196,15 @@ private fun ColumnTitles(vararg titles: String, hint: String? = null) = Row(Modi
 
 /** One player: place, badge, name with a short note, and the points. The last number is the one that counts. */
 @Composable
-private fun PlayerRow(p: PlayerState, mySeat: Int, numbers: List<String>, titles: List<String>, note: String?, modifier: Modifier = Modifier, warning: Boolean = false, leads: Boolean, place: Int? = null) {
+private fun PlayerRow(
+    p: PlayerState, mySeat: Int, numbers: List<String>, titles: List<String>, note: String?, modifier: Modifier = Modifier, warning: Boolean = false, leads: Boolean, place: Int? = null, tight: Boolean,
+) {
     val ink = if (leads) Theme.onAccent else Theme.ink
     val name = nameOf(p, mySeat)
     val spoken = (listOfNotNull(place?.let { "$it." }, name, note) + titles.zip(numbers) { t, n -> "$t $n" }).joinToString(", ")
     Row(
-        modifier.fillMaxWidth().heightIn(min = 50.dp).background(if (leads) Theme.accent else Theme.canvas, RoundedCornerShape(M.radiusChip)).clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = M.s, vertical = 2.dp),
+        modifier.fillMaxWidth().heightIn(min = if (tight) 46.dp else 50.dp).background(if (leads) Theme.accent else Theme.canvas, RoundedCornerShape(M.radiusChip))
+            .clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = M.s, vertical = if (tight) 0.dp else 2.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
     ) {
         if (place != null) Txt("$place.", Theme.number, ink, Modifier.widthIn(min = 26.dp), maxLines = 1)
