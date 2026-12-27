@@ -225,7 +225,7 @@ struct SheetPanel<Content: View, Footer: View>: View {
                 }
                 // The button takes the place of the title and "close", so nothing below it moves.
                 .opacity(hurry == nil ? 1 : 0)
-                .accessibilityHidden(hurry != nil)
+                .notRead(when: hurry != nil)
                 .overlay {
                     if let hurry {
                         Button(hurry.text, action: hurry.onBack).buttonStyle(ReadyButtonStyle(fills: true, low: true))
