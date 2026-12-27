@@ -260,10 +260,11 @@ private fun TopBar(s: GameState, code: String?, h: Heights, onExit: () -> Unit, 
 
 /** In turn order from her left, so the ring moves the way the game does. */
 @Composable
-private fun Plates(s: GameState, seat: Int, compact: Boolean) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    for (k in 1 until s.players.size) {
-        val i = (seat + k) % s.players.size
-        PlayerPlate(s.players[i], s.current == i && (s.phase == Phase.draw || s.phase == Phase.play), s.lastMove(i), compact, Modifier.weight(1f))
+private fun Plates(s: GameState, seat: Int, compact: Boolean) = BoxWithConstraints {
+    val others = (1 until s.players.size).map { (seat + it) % s.players.size }
+    val stacked = namesNeedALine(others.map { s.players[it].name }, (maxWidth - 6.dp * (others.size - 1)) / others.size)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (i in others) PlayerPlate(s.players[i], s.current == i && (s.phase == Phase.draw || s.phase == Phase.play), s.lastMove(i), compact, stacked, Modifier.weight(1f))
     }
 }
 

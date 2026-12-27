@@ -56,14 +56,13 @@ struct ScorePanel: View {
     }
 
     private var header: some View {
-        HStack(spacing: pt(4)) {
-            Text(L("score.hands")).frame(width: firstColumn, alignment: .leading)
-            ForEach(state.players) { p in
-                Text(ScoreText.name(p, mySeat: mySeat)).frame(maxWidth: .infinity)
-            }
+        ColumnNames(names: state.players.count, first: firstColumn, gap: pt(4), stroke: pt(1.5)) {
+            Text(L("score.hands"))
+            ForEach(state.players) { Text(ScoreText.name($0, mySeat: mySeat)) }
+            ForEach(state.players) { _ in Rectangle().fill(Theme.line) }
         }
         .font(Theme.label).foregroundStyle(Theme.ink)
-        .lineLimit(1).minimumScaleFactor(0.55)          // a smaller name rather than half of it
+        .lineLimit(1).minimumScaleFactor(0.5)
         .padding(.horizontal, Theme.M.s)
         .accessibilityHidden(true)                      // every row says the names
     }
@@ -109,6 +108,54 @@ struct ScorePanel: View {
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.accent))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(L("score.total")) { $0.totalScore })
+    }
+}
+
+/// The names over their columns. When one of them is wider than its column (five at the table, large letters), every second name
+/// stands a line higher with a thin line down to its numbers. So a name may be as wide as two columns.
+/// The parts: the title of the first column, the names, and a line for every name.
+private struct ColumnNames: Layout {
+    let names: Int
+    let first: CGFloat, gap: CGFloat, stroke: CGFloat
+
+    private struct Place { let x: CGFloat, width: CGFloat, middle: CGFloat, upper: Bool }
+
+    private func places(_ width: CGFloat, _ parts: Subviews) -> (line: CGFloat, two: Bool, names: [Place]) {
+        let column = max(1, (width - first - CGFloat(names) * gap) / CGFloat(max(names, 1)))
+        let sizes = (0...names).map { parts[$0].sizeThatFits(.unspecified) }
+        let line = sizes.map(\.height).max() ?? 0
+        let two = sizes.dropFirst().contains { $0.width > column }
+        var out: [Place] = []
+        for i in 0..<names {
+            // The last name stands in the upper line, where it may reach as far to the left as the one before it leaves room.
+            let last = i == names - 1
+            let before = i > 1 ? out[i - 2].x + out[i - 2].width + 2 * gap : 0
+            let most = !two ? column : last ? width - before : column * 2
+            let w = min(most, parts[1 + i].sizeThatFits(ProposedViewSize(width: most, height: line)).width)
+            let middle = first + gap + CGFloat(i) * (column + gap) + column / 2
+            out.append(Place(x: min(max(middle - w / 2, 0), width - w), width: w, middle: middle, upper: two && (names - 1 - i) % 2 == 0))
+        }
+        return (line, two, out)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let p = places(width, subviews)
+        return CGSize(width: width, height: p.two ? 2 * p.line : p.line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let p = places(bounds.width, subviews)
+        for (i, name) in p.names.enumerated() {
+            subviews[1 + i].place(at: CGPoint(x: bounds.minX + name.x, y: bounds.minY + (p.two && !name.upper ? p.line : 0)),
+                                  proposal: ProposedViewSize(width: name.width, height: p.line))
+            subviews[1 + names + i].place(at: CGPoint(x: bounds.minX + name.middle - stroke / 2, y: bounds.minY + p.line),
+                                          proposal: name.upper ? ProposedViewSize(width: stroke, height: p.line) : .zero)
+        }
+        // Beside the first name if there is room, otherwise above it.
+        let title = subviews[0].sizeThatFits(.unspecified).width
+        let low = p.two && (p.names.first.map { $0.upper || $0.x > title + gap } ?? false)
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + (low ? p.line : 0)), proposal: .unspecified)
     }
 }
 

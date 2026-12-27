@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(758).apply {
+    val tr: Map<String, String> = HashMap<String, String>(774).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -325,6 +325,14 @@ internal object L10nTable {
         put("move.layOff", "işledi")
         put("move.swapJoker", "jokeri aldı")
         put("move.discard", "attı")
+        put("move.drawDeck.short", "çekti")
+        put("move.drawDiscard.short", "aldı")
+        put("move.claim.short", "aldı")
+        put("move.open.short", "açtı")
+        put("move.newGroup.short", "açtı")
+        put("move.layOff.short", "işledi")
+        put("move.swapJoker.short", "joker")
+        put("move.discard.short", "attı")
         put("result.handOver", "El bitti")
         put("result.winner", "%s eli bitirdi")
         put("result.winnerYou", "Elinizi bitirdiniz!")
@@ -386,7 +394,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(758).apply {
+    val en: Map<String, String> = HashMap<String, String>(774).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -503,7 +511,7 @@ internal object L10nTable {
         put("tutorial.start", "Start the practice hand")
         put("tutorial.step1", "These are your cards. You can drag them into any order you like.")
         put("tutorial.step2", "Every hand has a goal. This one needs one set of three (same number) and one run of three (same suit, in order).")
-        put("tutorial.step3", "It is your turn. First draw a card: tap the pile or the card on the table.")
+        put("tutorial.step3", "It is your turn. First draw a card: tap the deck or the thrown card.")
         put("tutorial.step4", "I can tidy your cards for you. Tap “Tidy Up”.")
         put("tutorial.step5", "When you are ready to open, it says so here. Tap here to see your groups.")
         put("tutorial.step6", "Here are your groups. Tap “Put on the table” to lay them down.")
@@ -707,6 +715,14 @@ internal object L10nTable {
         put("move.layOff", "added")
         put("move.swapJoker", "took the joker")
         put("move.discard", "threw")
+        put("move.drawDeck.short", "drew")
+        put("move.drawDiscard.short", "took")
+        put("move.claim.short", "took")
+        put("move.open.short", "open")
+        put("move.newGroup.short", "open")
+        put("move.layOff.short", "added")
+        put("move.swapJoker.short", "joker")
+        put("move.discard.short", "threw")
         put("result.handOver", "Hand over")
         put("result.winner", "%s went out")
         put("result.winnerYou", "You went out!")
@@ -716,7 +732,7 @@ internal object L10nTable {
         put("result.doubleJoker", "Finished on a joker — points are doubled")
         put("result.doubleGoOut", "All cards at once — points are doubled")
         put("result.doubleNobody", "Nobody else had opened — points are doubled")
-        put("result.deckEmpty", "The pile ran out; the smallest hand wins")
+        put("result.deckEmpty", "The deck ran out; the smallest hand wins")
         put("result.notOpened", "not open +%d")
         put("result.plus", "+%d")
         put("result.thisHand", "Hand")

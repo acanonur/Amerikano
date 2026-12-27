@@ -221,3 +221,16 @@ fun FirstThatFits(vararg versions: @Composable () -> Unit) = SubcomposeLayout { 
     val h = minOf(chosen.maxOfOrNull { it.height } ?: 0, constraints.maxHeight)
     layout(w, h) { for (p in chosen) p.place(0, 0) }
 }
+
+/** Shows the first of several versions that is not too wide for its place. The last one has to make do with the room there is. */
+@Composable
+fun FirstWideEnough(vararg versions: @Composable () -> Unit) = SubcomposeLayout { constraints ->
+    val place = constraints.copy(minWidth = 0, minHeight = 0)
+    var i = 0
+    var chosen = subcompose(0, versions[0]).map { it.measure(if (versions.size == 1) place else place.copy(maxWidth = Constraints.Infinity)) }
+    while (i < versions.size - 1 && chosen.any { it.width > constraints.maxWidth }) {
+        i += 1
+        chosen = subcompose(i, versions[i]).map { it.measure(if (i == versions.size - 1) place else place.copy(maxWidth = Constraints.Infinity)) }
+    }
+    layout(chosen.maxOfOrNull { it.width } ?: 0, chosen.maxOfOrNull { it.height } ?: 0) { for (p in chosen) p.place(0, 0) }
+}

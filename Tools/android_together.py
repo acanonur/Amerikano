@@ -88,8 +88,10 @@ def plate(name, items):
 
 
 def play(phones, enough, seconds=300):
-    """They play in turn, doing what "Hint" says, until it is enough. What one throws has to arrive on the other's phone."""
+    """They play in turn, doing what "Hint" says, until it is enough. What one throws has to arrive on the other's phone.
+    These phones are slow: when a turn with many cards to add takes longer than the 90 seconds there are, the computer finishes it."""
     end = time.time() + seconds
+    threw, drawing = text("move.discard"), {p.name: time.time() for p in phones}
     while time.time() < end:
         for me in phones:
             at(me)
@@ -97,16 +99,25 @@ def play(phones, enough, seconds=300):
             if enough(me, items):
                 return
             turns = me.done["turns"]
+            if button("game.drawDeck", items):
+                drawing[me.name] = time.time()
             one_tap(items, me.done)
             if me.done["turns"] == turns:
                 continue
-            card = spoken(me.done["thrown"])
+            card, late = spoken(me.done["thrown"]), time.time() - drawing[me.name] > 75
+
+            def arrived(_):
+                seen = look()
+                mine = plate(me.name, seen)
+                return hand_is_over(seen) or (mine if mine and (mine.words.endswith(f"{threw} {card}") or late and f", {threw} " in mine.words) else None)
+
             for other in phones:
                 if other is not me:
                     at(other)
-                    wait(f"{me.name} … {text('move.discard')} {card}", 30,
-                         lambda _: (lambda seen: hand_is_over(seen) or next((i for i in [plate(me.name, seen)] if i and i.words.endswith(f"{text('move.discard')} {card}")), None))(look()))
-            print(f"{me.name} threw the {card.lower()}: seen on the other phone")
+                    seen = wait(f"{me.name} … {threw} {card}", 30, arrived)
+            by_computer = late and f", {threw} " in seen.words and not seen.words.endswith(card)
+            print(f"{me.name}'s time was up, the computer has thrown a card: seen on the other phone" if by_computer else
+                  f"{me.name} threw the {card.lower()}: seen on the other phone")
     stop(f"this takes longer than {seconds} seconds: {[(p.name, p.done) for p in phones]}", "stuck")
 
 

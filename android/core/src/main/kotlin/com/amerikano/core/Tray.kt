@@ -88,6 +88,8 @@ class TrayRules(state: GameState, opened: Boolean) {
 
     private val config = state.config
     val mode = if (opened) Mode.newGroups else if (state.contract.goOutFromHand) Mode.goOut else Mode.opening
+    /** Putting it on the table ends the hand. */
+    val endsHand = !opened && (state.contract.goOutFromHand || state.contract.firstToOpenWins)
     private val wanted = if (mode == Mode.opening) state.contract.expanded else emptyList()
     /** Jokers have to wait until after the opening; from then on they fit every group. */
     private val allowJokers = opened || if (mode == Mode.goOut) config.jokerInGoOut else config.jokerInFirstMeld

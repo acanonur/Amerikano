@@ -89,6 +89,8 @@ public struct TrayRules: Sendable {
     }
 
     public let mode: Mode
+    /// Putting it on the table ends the hand.
+    public let endsHand: Bool
     private let wanted: [(kind: GroupKind, size: Int)]
     private let config: RuleConfig
     private let allowJokers: Bool
@@ -96,6 +98,7 @@ public struct TrayRules: Sendable {
     public init(state: GameState, opened: Bool) {
         config = state.config
         mode = opened ? .newGroups : (state.contract.goOutFromHand ? .goOut : .opening)
+        endsHand = !opened && (state.contract.goOutFromHand || state.contract.firstToOpenWins)
         wanted = mode == .opening ? state.contract.expanded.map { ($0.kind, $0.size) } : []
         // Jokers have to wait until after the opening; from then on they fit every group.
         allowJokers = opened || (mode == .goOut ? config.jokerInGoOut : config.jokerInFirstMeld)

@@ -56,7 +56,7 @@ struct OpeningTrayView: View {
             }
             VStack(spacing: pt(4)) {
                 HStack(spacing: Theme.M.s) {
-                    Button(rules.mode == .goOut ? L("tray.finishHand") : L("tray.put")) {
+                    Button(rules.endsHand ? L("tray.finishHand") : L("tray.put")) {
                         if check.ready { onOpen(tray.groups, rules.mode == .goOut ? check.left.first : nil) } else { onNotReady(reason(check)) }
                     }
                     .buttonStyle(ReadyButtonStyle())

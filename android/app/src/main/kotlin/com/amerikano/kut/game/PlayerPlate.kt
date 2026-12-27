@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,11 +39,28 @@ import com.amerikano.kut.ui.chipHeight
 fun plateHeight(compact: Boolean, font: Float): Float = if (compact) 8 + 52 * font else 12 + 78 * font
 
 /**
- * One of the other players: who they are, how many cards they hold, whether they have opened, and what they did last
- * ("attı 9♣"). The last line answers the question people ask most at a card table: "what did they just play?"
+ * Do the names get a line of their own? When one of them does not fit beside the number of cards: with four others at the table on
+ * a phone, and with a long name. It is decided for all plates together, so they look alike, and it stays the same during a game.
  */
 @Composable
-fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Boolean, modifier: Modifier = Modifier) {
+fun namesNeedALine(names: List<String>, plate: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    return with(LocalDensity.current) {
+        fun width(text: String) = measurer.measure(text, Theme.label, maxLines = 1).size.width.toDp()
+        val beside = plate - PAD * 2 - 6.dp - (14.dp + 4.dp + width("13"))
+        names.any { width(it) * 0.85f > beside }
+    }
+}
+
+private val PAD = 8.dp
+
+/**
+ * One of the other players: who they are, how many cards they hold, whether they have opened, and what they did last
+ * ("attı 9♣"). The last line answers the question people ask most at a card table: "what did they just play?"
+ * `stacked`: the name has a line of its own (see `namesNeedALine`).
+ */
+@Composable
+fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Boolean, stacked: Boolean, modifier: Modifier = Modifier) {
     val spoken = listOfNotNull(
         player.name, if (player.isAway) L("opp.away") else null, L("common.cards", player.hand.size), if (player.opened) L("opp.opened") else null, if (active) L("opp.playing") else null,
         last?.let { m -> L(verb(m.kind)) + (m.card?.let { " " + L10n.cardName(it) } ?: "") },
@@ -50,15 +68,15 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
     val shape = RoundedCornerShape(M.radiusChip)
     val seat = Modifier.spot(Spot.Seat(player.id))
     Column(
-        modifier.height(plateHeight(compact, LocalDensity.current.fontScale).dp).then(if (compact) seat else Modifier).clearAndSetSemantics { contentDescription = spoken }
-            .background(Theme.feltDeep, shape).then(if (active) Modifier.border(4.dp, Theme.accent, shape) else Modifier).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier.height(plateHeight(compact, LocalDensity.current.fontScale).dp).then(if (compact || stacked) seat else Modifier).clearAndSetSemantics { contentDescription = spoken }
+            .background(Theme.feltDeep, shape).then(if (active) Modifier.border(4.dp, Theme.accent, shape) else Modifier).padding(horizontal = PAD, vertical = 4.dp),
         // The frame of the active player needs air inside.
         verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 1.dp, Alignment.CenterVertically),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!compact) Avatar(player, 28.dp, seat)
-            FitText(player.name, Theme.label, Theme.onFelt, Modifier.weight(1f), TextAlign.Start, least = 0.7f)
-            if (compact) CardCount(player.hand.size)
+            if (!compact && !stacked) Avatar(player, 28.dp, seat)
+            FitText(player.name, Theme.label, Theme.onFelt, Modifier.weight(1f), TextAlign.Start, least = 0.6f)
+            if (compact && !stacked) CardCount(player.hand.size)
         }
         if (!compact) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CardCount(player.hand.size)
@@ -67,18 +85,29 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
                 FitText(L("opp.opened"), Theme.small, Theme.onFelt, align = TextAlign.Start)
             }
         }
-        Row(Modifier.height(chipHeight()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val card = last?.card
-            val line = when {
-                player.isAway -> L("opp.away")
-                last != null -> L(verb(last.kind))
-                active -> L("opp.playing")
-                player.isBot -> L("common.computer")
-                else -> ""
-            }
-            FitText(line, Theme.small, Theme.onFelt, Modifier.weight(1f, fill = false), TextAlign.Start, least = 0.7f)
-            if (card != null && !player.isAway) CardChip(card)
+        Row(Modifier.height(chipHeight()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (compact && stacked) CardCount(player.hand.size)
+            LastMove(player, active, last)
         }
+    }
+}
+
+/** What they did last, as long as there is room for: "yerden aldı 9♣", "aldı 9♣", "aldı". A card that was thrown needs no word. */
+@Composable
+private fun LastMove(player: PlayerState, active: Boolean, last: Move?) {
+    val card = last?.card?.takeUnless { player.isAway }
+    @Composable fun wordAndCard(word: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Txt(word, Theme.small, Theme.onFelt, maxLines = 1)
+        if (card != null) CardChip(card)
+    }
+    if (last != null && !player.isAway) {
+        val word = L(verb(last.kind) + ".short")
+        FirstWideEnough({ wordAndCard(L(verb(last.kind))) }, { wordAndCard(word) }, {
+            if (card != null && last.kind == Move.Kind.discard) CardChip(card) else FitText(word, Theme.small, Theme.onFelt, align = TextAlign.Start, least = 0.6f)
+        })
+    } else {
+        val word = if (player.isAway) L("opp.away") else if (active) L("opp.playing") else if (player.isBot) L("common.computer") else ""
+        FirstWideEnough({ wordAndCard(word) }, { if (player.isAway) FitText(word, Theme.small, Theme.onFelt, align = TextAlign.Start, least = 0.6f) })
     }
 }
 

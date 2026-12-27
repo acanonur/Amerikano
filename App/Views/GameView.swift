@@ -303,7 +303,7 @@ private struct GameScreen: View {
                                 onClose: closeTray)
                     .frame(maxHeight: .infinity)
             } else {
-                plates(s, compact: m.compactPlates)
+                plates(s, compact: m.compactPlates, width: min(size.width, maxTableWidth) - 2 * Theme.M.gutter)
                 tableSection(s, targetIDs: targetIDs, flying: toTable)
                     .spot(.table)
                 CoachBanner(text: coach.text, myTurn: myTurn, tone: coach.tone, step: stepIndex(s, myTurn: myTurn, targets: !targets.isEmpty),
@@ -457,14 +457,16 @@ private struct GameScreen: View {
     // MARK: The other players
 
     /// In turn order from her left, so the ring moves the way the game does.
-    private func plates(_ s: GameState, compact: Bool) -> some View {
+    private func plates(_ s: GameState, compact: Bool, width: CGFloat) -> some View {
         let n = s.players.count
         let order = (1..<max(n, 2)).map { (mySeat + $0) % n }.filter { $0 != mySeat }
+        let plate = (width - pt(6) * CGFloat(order.count - 1)) / CGFloat(max(order.count, 1))
+        let stacked = PlayerPlate.namesNeedALine(order.map { s.players[$0].name }, plate: plate)
         return HStack(spacing: pt(6)) {
             ForEach(order, id: \.self) { i in
                 PlayerPlate(player: s.players[i],
                             active: s.current == i && (s.phase == .draw || s.phase == .play),
-                            last: s.lastMove(of: i), compact: compact)
+                            last: s.lastMove(of: i), compact: compact, stacked: stacked)
             }
         }
     }

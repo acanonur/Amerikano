@@ -90,6 +90,12 @@ enum Theme {
         let longest = text.split(separator: " ").map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         return max(least, longest.rounded(.up) + 2 * M.l + pt(4))
     }
+    /// How wide a text is in the letters of `label`.
+    static func labelWidth(_ text: String) -> CGFloat {
+        let plain = UIFont.systemFont(ofSize: scaled(18) * unit, weight: .semibold)
+        let font = plain.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: 0) } ?? plain
+        return (text as NSString).size(withAttributes: [.font: font]).width
+    }
     #endif
     static func display(_ s: CGFloat = 40) -> Font { font(s, .bold) }
     static var title: Font { font(30, .bold) }

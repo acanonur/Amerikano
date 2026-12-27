@@ -120,6 +120,7 @@ final class PlayabilityTests: XCTestCase {
         XCTAssertTrue(s.contract.firstToOpenWins)
         s.players[0].turnsTaken = 4
         try s.apply(.drawDeck, by: 0)
+        XCTAssertTrue(TrayRules(state: s, opened: false).endsHand, "the button says so")
         try s.apply(.open(groups: sets.map { $0.map { $0.id } }, discard: nil), by: 0)
         XCTAssertEqual(s.phase, .handOver)
         XCTAssertEqual(s.lastResult?.winnerSeat, 0)

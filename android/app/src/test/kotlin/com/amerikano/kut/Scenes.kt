@@ -330,6 +330,7 @@ class Scenes {
         table("32-game-over") { demo.finishedGame() },
         table("32-five") { five.table(28uL) },
         table("32-five-result") { five.finishedHand(1uL) },
+        table("32-five-over") { five.finishedGame(4uL) },
         table("32-five-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { five.thirdHand(1uL) },
         table("32-three") { DemoScenes(her, listOf("Ayşe", "Mehmet")).table(1uL) },
         table("33-help", { press(L("game.help")) }) { demo.table() },

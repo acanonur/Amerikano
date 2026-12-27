@@ -45,7 +45,7 @@ enum ScreenshotMode {
         case result, won
         case gameOver = "game-over"
         // The same for a table of five, one of them with a long name, and the table for three.
-        case table5 = "table-5", result5 = "result-5", scores5 = "scores-5"
+        case table5 = "table-5", result5 = "result-5", scores5 = "scores-5", over5 = "over-5"
         case table3 = "table-3"
         case delete
         case deleteVerify = "delete-verify"
@@ -155,6 +155,7 @@ enum ScreenshotMode {
         case .table5: return game(five.table(seed: 28))
         case .result5: return game(five.finishedHand(seed: 1))
         case .scores5: return game(five.thirdHand(seed: 1))
+        case .over5: return game(five.finishedGame(seed: 4))
         case .table3: return game(DemoScenes(playerName: playerName, botNames: ["Ayşe", "Mehmet"]).table(seed: 1))
         }
     }

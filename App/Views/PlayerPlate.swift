@@ -10,21 +10,31 @@ struct PlayerPlate: View {
     let last: Move?
     /// Two lines instead of three (short phones).
     let compact: Bool
+    /// The name has a line of its own (see `namesNeedALine`).
+    let stacked: Bool
 
     /// Two or three lines of text, whatever size the letters have on this phone.
     static func height(compact: Bool) -> CGFloat { compact ? pt(8 + 52 * Theme.letters) : pt(12 + 78 * Theme.letters) }
+
+    /// Do the names get a line of their own? When one of them does not fit beside the number of cards: with four others at the
+    /// table on a phone, and with a long name. It is decided for all plates together, so they look alike, and it stays the same
+    /// during a game.
+    static func namesNeedALine(_ names: [String], plate: CGFloat) -> Bool {
+        let beside = plate - 2 * pt(8) - pt(6) - (pt(14) + pt(4) + Theme.labelWidth("13"))
+        return names.contains { Theme.labelWidth($0) * 0.85 > beside }
+    }
 
     var body: some View {
         // The frame of the active player needs air inside.
         VStack(alignment: .leading, spacing: compact ? 0 : pt(1)) {
             HStack(spacing: pt(6)) {
-                if !compact {
+                if !compact && !stacked {
                     Avatar(player: player, size: pt(28)).spot(.seat(player.id))
                 }
                 Text(player.name)
-                    .font(Theme.label).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(Theme.label).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
-                if compact { count }
+                if compact && !stacked { count }
             }
             if !compact {
                 HStack(spacing: pt(6)) {
@@ -38,7 +48,11 @@ struct PlayerPlate: View {
                     Spacer(minLength: 0)
                 }
             }
-            lastLine.frame(height: pt(24 * Theme.letters), alignment: .leading)
+            HStack(spacing: pt(6)) {
+                if compact && stacked { count }
+                lastMove
+            }
+            .frame(height: pt(24 * Theme.letters), alignment: .leading)
         }
         .foregroundStyle(Theme.onFelt)
         .padding(.vertical, pt(4)).padding(.horizontal, pt(8))
@@ -46,7 +60,7 @@ struct PlayerPlate: View {
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.feltDeep))
         .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
             .strokeBorder(active ? Theme.accent : Color.clear, lineWidth: pt(4)))
-        .modifier(SpotIf(compact, .seat(player.id)))
+        .modifier(SpotIf(compact || stacked, .seat(player.id)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
@@ -62,23 +76,33 @@ struct PlayerPlate: View {
         }
     }
 
-    @ViewBuilder private var lastLine: some View {
-        if player.isAway {
-            line(L("opp.away"))
-        } else if let last {
-            HStack(spacing: pt(4)) {
-                line(L(Self.verbKey(last.kind)))
-                if let c = last.card { CardChip(card: c) }
+    /// What they did last, as long as there is room for: "yerden aldı 9♣", "aldı 9♣", "aldı". A card that was thrown needs no word.
+    @ViewBuilder private var lastMove: some View {
+        if let last, !player.isAway {
+            let word = L(Self.verbKey(last.kind) + ".short")
+            ViewThatFits(in: .horizontal) {
+                wordAndCard(L(Self.verbKey(last.kind)), last.card)
+                wordAndCard(word, last.card)
+                if last.kind == .discard, let card = last.card { CardChip(card: card) } else { line(word) }
             }
-        } else if active {
-            line(L("opp.playing"))
         } else {
-            line(player.isBot ? L("common.computer") : " ")
+            let word = player.isAway ? L("opp.away") : active ? L("opp.playing") : player.isBot ? L("common.computer") : " "
+            ViewThatFits(in: .horizontal) {
+                wordAndCard(word, nil)
+                line(player.isAway ? word : " ")
+            }
+        }
+    }
+
+    private func wordAndCard(_ word: String, _ card: Card?) -> some View {
+        HStack(spacing: pt(4)) {
+            Text(word).font(Theme.small).lineLimit(1)
+            if let card { CardChip(card: card) }
         }
     }
 
     private func line(_ text: String) -> some View {
-        Text(text).font(Theme.small).lineLimit(1).minimumScaleFactor(0.7)
+        Text(text).font(Theme.small).lineLimit(1).minimumScaleFactor(0.6)
     }
 
     static func verbKey(_ k: Move.Kind) -> String {

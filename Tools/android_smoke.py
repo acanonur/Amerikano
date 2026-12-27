@@ -72,9 +72,10 @@ def can_be_pressed(item, items):
 
 
 def button(key, items):
-    """A button with just these words, or else the tile that has them among others ("Draw a card. 53 cards left")."""
+    """A button with just these words, or else the tile that has them among others ("Draw a card. 53 cards left"), as a sentence of
+    their own: "Your last card! Throw it and you go out." can be pressed, but is not the button "Throw 8♣"."""
     exact = [i for i in items if re.fullmatch(pattern(key), i.words)]
-    return next(iter(exact + [i for i in items if re.search(pattern(key), i.words) and can_be_pressed(i, items)]), None)
+    return next(iter(exact + [i for i in items if re.search(r"(^|\. )" + pattern(key), i.words) and can_be_pressed(i, items)]), None)
 
 
 def find(words, items=None):

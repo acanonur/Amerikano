@@ -91,7 +91,7 @@ fun TrayView(
         }
         val reason = if (check.ready) null else notReady(rules.mode, check)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
-            AppButton(L(if (rules.mode == TrayRules.Mode.goOut) "tray.finishHand" else "tray.put"), ButtonKind.READY, Modifier.weight(1f)) {
+            AppButton(L(if (rules.endsHand) "tray.finishHand" else "tray.put"), ButtonKind.READY, Modifier.weight(1f)) {
                 if (reason == null) onOpen(tray.groups, if (rules.mode == TrayRules.Mode.goOut) check.left.firstOrNull() else null) else onNotReady(reason)
             }
             // Always in sight: they never scroll away.

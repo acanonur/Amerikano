@@ -56,5 +56,5 @@ class DemoScenes(private val playerName: String, private val others: List<String
     /** The same, but she has won it and leads by two points: for the pictures in the stores. */
     fun wonHand(): GameState = finishedHand(323uL)
     /** The end of a short game. */
-    fun finishedGame(): GameState = play(2uL) { s -> s.phase == Phase.handOver && s.handIndex == s.handCount - 1 }.applying(Action.NextHand, 0)
+    fun finishedGame(seed: ULong = 2uL): GameState = play(seed) { s -> s.phase == Phase.handOver && s.handIndex == s.handCount - 1 }.applying(Action.NextHand, 0)
 }

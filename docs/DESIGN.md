@@ -305,7 +305,9 @@ some places they leave out the button for “no”.
 
 She must be able to follow what the others do without reading a log. So **every public move is a card that travels** from one
 place to another: pile → plate of the player, plate → pile, hand → table. One card takes 0.36 s × speed; its sound comes when it
-lands. What somebody did last stays written on their plate (“attı 9♣”).
+lands. What somebody did last stays written on their plate: “yerden aldı 9♣”, where there is less room “aldı 9♣” or “aldı”. A name is
+not cut there: when one does not fit beside the number of cards (four others on a phone, a long name), all names get a line of their
+own and the number stands in the last line.
 
 | Event | Motion | Sound | Haptic |
 |---|---|---|---|
@@ -475,7 +477,7 @@ points of the others count twice, so it does not ask whether she is sure, as it 
 | Moment | Content | Height |
 |---|---|---|
 | Her draw | two gold tiles: `Desteden çek` with the number of cards left, `Yerden al (7♥)` with who threw it | 190 |
-| Her draw, deck empty | The thrown cards are the next deck, twice in a hand. The tile counts them already; in one of four games it said “0 kart kaldı”, as if she could not draw. With really nothing left (1 to 4 % of the hard hands) it says `Eli bitir`, because that is what it does. | 190 |
+| Her draw, deck empty | The thrown cards are the next deck, twice in a hand. The tile counts them already; in one of five games it said “0 kart kaldı”, as if she could not draw. With really nothing left (1 to 4 % of the hard hands) it says `Eli bitir`, because that is what it does. | 190 |
 | Somebody else’s turn | the same two tiles, dark. She may tap the thrown card to ask for it. | 190 |
 | Asked for a thrown card | `Kartı al` / `İstemiyorum` take the place of the deck and fill it, the card stays where it is; online with a ring of 8 s. What it costs is on the button that takes it (“Fazladan 1 kart çekersiniz”), how often she still may is under the question in the banner. | 190 |
 | Her play, groups ready | `Açılışı göster` / `Yeni grubu göster` + `Kendim dizeyim` | 76 |
@@ -558,6 +560,9 @@ El    Siz    Ayşe   Mehmet  Zeynep         header row, label 18; the first colu
 │     112     18      34      67  │
 └─────────────────────────────────┘
 ```
+When a name is wider than its column (five at the table, large letters), every second name stands a line higher, with a thin line down
+to its numbers; so a name may be as wide as two columns.
+
 One hand in detail: contract name in plain words, who finished, the multiplier **in words** (“Jokerle
 bitti — puanlar iki katı”), each player’s remaining cards as real card pictures, and the +100 penalty
 shown as its own line. This is the feature the standalone scoreboard apps exist for; it must be perfect.

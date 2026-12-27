@@ -34,11 +34,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.amerikano.core.GameState
 import com.amerikano.core.HandResult
@@ -190,7 +194,7 @@ private fun PlayerRow(p: PlayerState, mySeat: Int, numbers: List<String>, titles
         if (place != null) Txt("$place.", Theme.number, ink, Modifier.widthIn(min = 26.dp), maxLines = 1)
         Avatar(p, 34.dp)
         Column(Modifier.weight(1f)) {
-            FitText(name, Theme.bodyStrong, ink, align = TextAlign.Start, least = 0.75f)
+            FitText(name, Theme.bodyStrong, ink, align = TextAlign.Start, least = 0.7f)
             // Always one line: then all rows are in sight on a small phone, hers too.
             if (note != null) FitText(note, Theme.small, if (leads) Theme.onAccent else if (warning) Theme.warning else Theme.inkSoft, align = TextAlign.Start, least = 0.7f)
         }
@@ -224,8 +228,7 @@ private fun ColumnScope.AllHands(s: GameState, mySeat: Int, onHand: (Int) -> Uni
     val played = s.players.first().handScores.size
     Txt(L("result.lowestWins"), Theme.body, Theme.inkSoft)
     if (played > 0) Txt(L("score.tapRow"), Theme.body, Theme.inkSoft)
-    // Every row says the names, so TalkBack does not need this line.
-    Columns(s, L("score.hands"), Modifier.padding(horizontal = M.s).clearAndSetSemantics { }) { FitText(nameOf(it, mySeat), Theme.label, Theme.ink, Modifier.weight(1f), least = 0.55f) }
+    ColumnNames(L("score.hands"), s.players.map { nameOf(it, mySeat) })
     for (i in 0 until played) {
         val shape = RoundedCornerShape(M.radiusChip)
         val spoken = spoken(s, mySeat, L("score.hand", i + 1)) { it.handScores.getOrElse(i) { 0 } }
@@ -240,13 +243,59 @@ private fun ColumnScope.AllHands(s: GameState, mySeat: Int, onHand: (Int) -> Uni
 private fun spoken(s: GameState, mySeat: Int, row: String, points: (PlayerState) -> Int): String =
     row + ": " + s.players.joinToString(", ") { nameOf(it, mySeat) + " " + L("common.points", points(it)) }
 
+private val FIRST = 46.dp
+private val GAP = 4.dp
+
 /** One line of the score table: a narrow column (the names need the room), then one for every player. */
 @Composable
 private fun Columns(s: GameState, first: String, modifier: Modifier = Modifier, cell: @Composable RowScope.(PlayerState) -> Unit) =
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        FitText(first, Theme.label, Theme.ink, Modifier.width(46.dp), TextAlign.Start)
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GAP)) {
+        FitText(first, Theme.label, Theme.ink, Modifier.width(FIRST), TextAlign.Start)
         for (p in s.players) cell(p)
     }
+
+/**
+ * The names over their columns. When one of them is wider than its column (five at the table, large letters), every second name stands
+ * a line higher with a thin line down to its numbers. So a name may be as wide as two columns.
+ */
+@Composable
+private fun ColumnNames(title: String, names: List<String>) {
+    val measurer = rememberTextMeasurer(16)
+    val longest = names.maxOf { measurer.measure(it, Theme.label, maxLines = 1).size.width }
+    Layout({
+        Txt(title, Theme.label, Theme.ink, maxLines = 1)
+        for (name in names) FitText(name, Theme.label, Theme.ink, least = 0.5f)
+        repeat(names.size) { Box(Modifier.background(Theme.line)) }
+    }, Modifier.fillMaxWidth().padding(horizontal = M.s).clearAndSetSemantics { }) { parts, constraints ->      // every row says the names
+        val n = names.size
+        val width = constraints.maxWidth
+        val first = FIRST.roundToPx()
+        val gap = GAP.roundToPx()
+        val column = (width - first - n * gap) / n
+        val two = longest > column
+        /** The last name stands in the upper line, where it may reach as far to the left as the one before it leaves room. */
+        fun upper(i: Int) = two && (n - 1 - i) % 2 == 0
+        fun middle(i: Int) = first + gap + i * (column + gap) + column / 2
+        val head = parts[0].measure(Constraints())
+        val texts = ArrayList<Placeable>()
+        val left = ArrayList<Int>()
+        for (i in 0 until n) {
+            val before = left.getOrNull(i - 2)?.let { it + texts[i - 2].width + 2 * gap } ?: 0
+            texts += parts[1 + i].measure(Constraints(maxWidth = if (!two) column else if (i == n - 1) width - before else column * 2))
+            left += (middle(i) - texts[i].width / 2).coerceIn(0, width - texts[i].width)
+        }
+        val line = maxOf(head.height, texts.maxOf { it.height })
+        val stroke = 1.5.dp.roundToPx()
+        val strokes = (0 until n).map { parts[1 + n + it].measure(if (upper(it)) Constraints.fixed(stroke, line) else Constraints.fixed(0, 0)) }
+        layout(width, if (two) 2 * line else line) {
+            head.place(0, if (two && (upper(0) || left[0] > head.width + gap)) line else 0)
+            for (i in 0 until n) {
+                texts[i].place(left[i], if (two && !upper(i)) line else 0)
+                strokes[i].place(middle(i) - stroke / 2, line)
+            }
+        }
+    }
+}
 
 @Composable
 private fun RowScope.Number(text: String, ink: androidx.compose.ui.graphics.Color, bold: Boolean = false, gold: Boolean = false) = Box(
