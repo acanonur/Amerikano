@@ -71,6 +71,9 @@ struct LogoView: View {
 
     init(size: CGFloat, style: Style = .full) { self.size = size; self.style = style }
 
+    /// Without the empty space above and below the drawing, so that a page has more room for its words.
+    func tight() -> some View { padding(.top, -size * 0.24).padding(.bottom, -size * 0.18) }
+
     private var k: CGFloat { size / 1024 }
     private func scaled(_ p: Path) -> Path { p.applying(CGAffineTransform(scaleX: k, y: k)) }
 

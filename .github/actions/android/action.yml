@@ -1,0 +1,25 @@
+name: Java and Gradle
+description: Java 21, and what Gradle has downloaded before. Every job keeps its own copy, because each needs other libraries.
+inputs:
+  cache:
+    description: A name for this job's copy.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 21
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: android-${{ inputs.cache }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/**') }}
+        restore-keys: android-${{ inputs.cache }}-
+    # Maven Central turns busy addresses away for a while (status 429): ask again a little later instead of giving up.
+    - shell: bash
+      run: |
+        mkdir -p ~/.gradle
+        printf 'systemProp.org.gradle.internal.repository.max.tentatives=8\nsystemProp.org.gradle.internal.repository.initial.backoff=1000\n' >> ~/.gradle/gradle.properties

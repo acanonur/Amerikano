@@ -1,0 +1,69 @@
+# Store pictures
+
+Both stores want real pictures of the app in use. GitHub makes them from the app itself, in Turkish and English, so you need neither a
+Mac nor an Android phone. They show prepared games with made-up names (Hatice, Ayşe, Mehmet, Zeynep, Ahmet) and nothing of real people.
+
+| Store | Workflow (GitHub → **Actions** → name → **Run workflow**) | Where the pictures are |
+| --- | --- | --- |
+| App Store | **Screenshots** (about 25 minutes) | artifact `screenshots`, and the branch `ci-store-screenshots` to look at them without a zip |
+| Google Play | **Android** (about 25 minutes; also runs for every pull request) | artifact `play-store-pictures`; the icon is in `docs/store/play/` |
+
+Run the workflow again whenever a screen has changed. An artifact is at the bottom of the page of its run and is kept for 90 days.
+
+## App Store
+
+### Sizes (checked against Apple's page in November 2026)
+
+| Device class | Pixels (upright) | Needed? |
+| --- | --- | --- |
+| iPhone 6.9″ (iPhone 17 Pro Max, 16 Pro Max…) | **1320 × 2868** (also 1290 × 2796, 1260 × 2736) | One of the two iPhone sets |
+| iPhone 6.3″ (iPhone 17 Pro, 16 Pro…) | **1206 × 2622** (also 1179 × 2556) | The other one; Apple scales the 6.9″ set down for it. We make both. |
+| iPad 13″ (iPad Pro M5/M4, iPad Air 13″) | **2064 × 2752** (also 2048 × 2732) | **Yes**, because the app runs on iPad |
+
+1 to 10 pictures for each class, `.jpg` or `.png` without transparency. They are JPEG on purpose: the simulator's PNG files have an
+alpha channel, which App Store Connect rejects.
+
+### Uploading
+
+Open the folder of the language (`tr` for Turkish, `en` for English (U.S.)), then the one of the device, and drag `01` to `10` into the
+box of that device on the version page in App Store Connect. They are already in the order that tells the story best:
+
+| File | What it shows |
+| --- | --- |
+| `01-table` | The table in the middle of a game: groups, the yellow box that says what to do, her hand |
+| `02-question` | “Mehmet 4♥ attı. İster misiniz?” |
+| `03-opening` | The opening tray, ready for the table |
+| `04-home` | Home with “Devam Et” and “Online Oyna” |
+| `05-result` | A hand she has won: everybody's points, and what the next hand needs |
+| `06-new-game` | How many players, how strong, how many hands |
+| `07-random-table` | A random table before the game starts |
+| `08-tutorial` | The lesson |
+| `09-settings` | Card size, four-colour deck, speed |
+| `10-rules` | The rules with real cards |
+| `11-login`, `12-delete-account`, `13-delete-account-verify` | **Do not upload.** Apple does not want sign-in screens; these are only for checking. |
+
+Files from `20` on (first turn, tray, lobbies…) come from the workflow **Layout check** and are only for checking the layout on more
+phones.
+
+The workflow uses a launch mode of the Debug build (`App/Debug/ScreenshotMode.swift`) that opens a screen by its name. It is not in the
+Release build, so it can never reach the App Store.
+
+## Google Play
+
+### Sizes (checked against [Google's page](https://support.google.com/googleplay/android-developer/answer/9866151) in December 2026)
+
+| Picture | Google wants | Ours |
+| --- | --- | --- |
+| App icon | 512 × 512, PNG with 32 bits, at most 1 MB | `docs/store/play/icon-512.png` |
+| Feature graphic (the wide picture) | 1024 × 500, JPEG or PNG without transparency | `<language>/feature-graphic.png` |
+| Phone | 2 to 8, no side longer than 2.3 times the other | 8 in `<language>/phone`, 1080 × 2340 |
+| Tablet 7″ and 10″ | 16:9 or 9:16, 1080 to 7680 pixels a side for 10″ | 8 in `<language>/tablet`, 1440 × 2560: the same files fit both boxes |
+
+### Uploading
+
+Play Console → *Grow users* → *Store presence* → **Store listings**. Choose the language first (Turkish is the default), then drag the
+files into their boxes: `01-table`, `02-first-turn`, `03-opening`, `04-question`, `05-result`, `06-home`, `07-random-table`,
+`08-settings`. Google asks for a short description of every picture for people who cannot see it: they are in `PLAY_LISTING.md`.
+
+The pictures are drawn by the app's own screens (`android/app/src/test/kotlin/com/amerikano/kut/PlayStoreTest.kt`); the test fails when a
+text is cut off or a picture has the wrong size.

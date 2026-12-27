@@ -1,0 +1,464 @@
+bots 0 [] [3, 3, 3, 3, 4, 5] [3, 4, 5]
+bots 1 [2, 3, 4] [3, 3, 3, 4, 5, 5] [2, 3, 4]
+bots 2 [1, 2, 3] [3, 3, 4, 5, 5, 5] [1, 2, 3]
+bots 3 [0, 1, 2] [3, 4, 5, 5, 5, 5] [0, 1, 2]
+bots 4 [0, 1] [4, 5, 5, 5, 5, 5] [0, 0, 1]
+bots 5 [0] [5, 5, 5, 5, 5, 5] [0, 0, 0]
+bots 6 [] [5, 5, 5, 5, 5, 5] [0, 0, 0]
+names Mehmet,Zeynep,Kemal,Elif,Burak,Selin,Bot 1,Bot 2,Bot 3
+limits 90.0 180.0 30.0
+lobby 3 5 4 20.0 10.0 8.0 4 2
+rules kolay-set-16 1:set3+run3 2:set4+run3 3:run4+set3 4:set3+set3 5:run3+run3 6:set4 7:run4 8:set4+run4 9:set4+set4 10:run4+run4 11:run3+run3+run3 12:set3+set3+set3 13:run6 14:run3+run3+set3+set3 15:pair2+pair2+pair2+pair2 16:!
+schedule kolay-set-16 1 1
+schedule kolay-set-16 2 1,16
+schedule kolay-set-16 4 1,6,11,16
+schedule kolay-set-16 8 1,3,5,7,10,12,14,16
+schedule kolay-set-16 30 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
+rules klasik-13 1:set3 2:run3 3:run3+set3 4:set3+set3 5:run3+run3 6:set3+run3 7:set4 8:run4 9:set4+run4 10:set4+set4 11:run4+run4 12:set4+run4 13:run5!
+schedule klasik-13 1 1
+schedule klasik-13 2 1,13
+schedule klasik-13 4 1,5,9,13
+schedule klasik-13 8 1,3,4,6,8,10,11,13
+schedule klasik-13 30 1,2,3,4,5,6,7,8,9,10,11,12,13
+rules zor-set-1 1:pair2+pair2+pair2+pair2+pair2 2:pair2+pair2+pair2+pair2+pair2+pair2 3:pair2+pair2+pair2+pair2+pair2+pair2+pair2 4:set4+set4+set4 5:run4+run4+run4 6:run5+run5 7:run7 8:run8 9:set4+run4 10:run6+set4 11:set3+set3+set3+set3 12:run3+run3+run3+run3 13:run3+run3+set3+set3 14:!
+schedule zor-set-1 1 1
+schedule zor-set-1 2 1,14
+schedule zor-set-1 4 1,5,10,14
+schedule zor-set-1 8 1,3,5,7,8,10,12,14
+schedule zor-set-1 30 1,2,3,4,5,6,7,8,9,10,11,12,13,14
+rules zor-set-2 1:pair2+pair2+pair2+pair2+pair2+pair2 2:pair2+pair2+pair2+pair2+run3 3:set4+set4+run4 4:run4+run4+set4 5:run3+run3+set3+set3 6:run6+set4 7:run5+run5 8:set4+set4 9:run4+run4 10:set4+set4+set4 11:run4+run4+run4 12:run7 13:run8+set3 14:set4+run4 15:run3+run3+run3+set3 16:set3+set3+set3+run3 17:!
+schedule zor-set-2 1 1
+schedule zor-set-2 2 1,17
+schedule zor-set-2 4 1,6,12,17
+schedule zor-set-2 8 1,3,6,8,10,12,15,17
+schedule zor-set-2 30 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17
+tutorial 0 3 0 draw 1 -1 false 0 1 false -1|1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16|0 false normal 6,19,45,30,31,1,47,25,41,36,0,22,50 false 0 0 0 [] 0 0 []|1 true hard 15,93,4,43,33,20,9,48,21,8,83,5,11 false 0 0 0 [] 0 0 []|2 true hard 28,2,3,42,18,44,71,32,23,49,46,34,38 false 0 0 0 [] 0 0 []|3 true hard 86,99,74,61,96,57,72,98,53,40,67,54,29 false 0 0 0 [] 0 0 []|deck 7,12,13,14,24,26,27,35,37,39,51,52,55,56,58,59,60,62,63,64,65,66,68,69,70,75,76,77,78,79,80,81,82,84,85,87,88,89,90,91,92,95,97,100,101,102,103,104,105,73,16,17,10|pile 94|moves|El 1: Bir üçlü küt + Bir üçlü seri
+lesson 0 3 0 draw 1 -1 false 0 1 false -1|1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16|0 false normal 6,19,45,30,31,1,47,25,41,36,0,22,50 false 0 1 0 [] 0 0 []|1 true hard 15,93,4,43,33,20,9,48,21,8,83,5,11 false 0 0 0 [] 0 0 []|2 true hard 28,2,3,42,18,44,71,32,23,49,46,34,38 false 0 0 0 [] 0 0 []|3 true hard 86,99,74,61,96,57,72,98,53,40,67,54,29 false 0 0 0 [] 0 0 []|deck 7,12,13,14,24,26,27,35,37,39,51,52,55,56,58,59,60,62,63,64,65,66,68,69,70,75,76,77,78,79,80,94,82,10,85,87,88,89,90,91,92,95,97,100,101,102,103,104,105,73,16,17,84|pile 81|moves|El 1: Bir üçlü küt + Bir üçlü seri
+timeout 1 false 1d42274cd1295921
+timeout 2 true 2991e07a5e605b6a
+left true - P0 masadan ayrıldı, bilgisayar devam ediyor
+name Ayşe true
+name Göktuğ true
+name Nigâr true
+name Nazife true
+name Amina true
+name Musiker true
+name Pınar Işık true
+name Dick Got false
+name GÖT false
+name S1KTİR git false
+name Orospuçocuğu false
+name ｆｕｃｋ you false
+name a.q true
+name A Q true
+name Pic‍ false
+name çok $hit false
+first Hatice Yılmaz > Hatice
+first Dr. Ayşe Yılmaz > Ayşe
+first Fatma Nur Kaya > Fatma
+first   Ali   > Ali
+first Ömer > Ömer
+first  > 
+first 53 Ömer Kaya > Ömer
+first ... > 
+first J. R. Smith > J.
+watch 1010875 0 wait 49125
+watch 1015125 0 wait 54875
+watch 1023250 0 wait 46750
+watch 1027000 0 wait 43000
+watch 1027875 0 wait 32125
+watch 1032875 0 wait 27125
+watch 1039750 1 wait 10000
+watch 1044625 1 remind 30 5125
+watch 1058625 2 wait 70000
+watch 1068750 2 wait 59875
+watch 1077375 2 wait 41250
+watch 1086500 2 wait 42125
+watch 1091750 2 wait 26875
+watch 1095500 2 wait 33125
+watch 1103750 2 wait 24875
+watch 1111500 2 wait 7125
+watch 1112250 2 wait 16375
+watch 1126500 2 wait 2125
+watch 1126500 2 ask true
+watch 1127875 2 wait 60750
+watch 1130625 2 wait 58000
+watch 1140250 2 wait 38375
+watch 1142500 2 wait 36125
+watch 1143875 2 wait 34750
+watch 1145625 2 wait 33000
+watch 1158375 2 wait 30250
+watch 1171000 3 wait 150000
+watch 1177250 3 wait 153750
+watch 1191500 3 wait 129500
+watch 1196875 3 wait 134125
+watch 1201500 3 wait 129500
+watch 1215500 3 wait 115500
+watch 1216500 3 wait 114500
+watch 1219625 3 wait 101375
+watch 1222500 3 wait 98500
+watch 1235000 3 wait 86000
+watch 1244500 3 wait 86500
+watch 1258250 3 wait 62750
+watch 1259125 3 wait 71875
+watch 1272875 3 wait 48125
+watch 1283125 3 wait 37875
+watch 1290375 3 wait 30625
+watch 1299375 3 wait 21625
+watch 1304250 3 wait 26750
+watch 1310625 3 wait 20375
+watch 1323500 3 ask true
+watch 1332250 3 ask false
+watch 1337625 3 wait 53375
+watch 1338375 3 wait 52625
+watch 1351250 3 wait 29750
+watch 1362625 4 wait 60000
+watch 1374500 4 wait 48125
+watch 1377750 4 wait 54875
+watch 1380125 4 wait 52500
+watch 1389625 4 wait 33000
+watch 1396625 4 wait 26000
+watch 1404625 4 wait 18000
+watch 1418625 4 wait 14000
+watch 1423375 4 ask true
+watch 1424250 4 wait 7125
+watch 1430750 4 wait 1875
+watch 1432000 4 wait 625
+watch 1440500 4 remind 20 2125
+watch 1447000 4 remind 10 5625
+watch 1451500 4 remind 10 1125
+watch 1453250 4 remind 10 10000
+watch 1468000 4 remind 10 10000
+watch 1475875 4 remind 10 10000
+watch 1488375 4 remind 10 10000
+watch 1501625 4 remind 10 10000
+watch 1502500 4 remind 10 10000
+watch 1516000 4 remind 10 10000
+watch 1516625 4 remind 10 10000
+watch 1531250 4 remind 10 10000
+watch 1542375 4 ask false
+watch 1553250 4 remind 10 10000
+watch 1565750 5 remind 30 10000
+watch 1571000 5 remind 30 4750
+watch 1572375 5 wait 3375
+watch 1584000 5 remind 20 1750
+watch 1596375 5 ask true
+watch 1597750 5 wait 28000
+watch 1612375 5 wait 13375
+watch 1626125 5 ask false
+watch 1640500 5 wait 55250
+watch 1644625 5 wait 51125
+watch 1657125 5 wait 28625
+watch 1660750 6 wait 70000
+watch 1662125 6 wait 68625
+watch 1664125 6 wait 66625
+watch 1672250 6 wait 48500
+watch 1676625 6 wait 44125
+watch 1684750 6 wait 36000
+watch 1692750 6 wait 28000
+watch 1705000 6 wait 15750
+watch 1710375 6 wait 10375
+watch 1724125 6 wait 6625
+watch 1729000 6 ask true
+watch 1738875 6 wait 41875
+watch 1749000 6 wait 41750
+watch 1759500 6 wait 21250
+watch 1769875 6 wait 20875
+watch 1783125 6 ask false
+watch 1794000 6 wait 56750
+watch 1799875 6 wait 50875
+watch 1810125 6 wait 40625
+watch 1814000 6 wait 36750
+watch 1820750 6 wait 30000
+watch 1828500 6 wait 12250
+watch 1833000 6 wait 17750
+watch 1837750 6 wait 13000
+watch 1848375 6 wait 2375
+watch 1852750 6 remind 20 8000
+watch 1863750 6 remind 10 7000
+watch 1870125 6 remind 10 625
+watch 1871375 6 remind 10 10000
+watch 1883125 6 remind 10 10000
+watch 1896500 6 remind 10 10000
+watch 1907625 7 wait 160000
+watch 1918250 7 wait 139375
+watch 1925500 7 wait 132125
+watch 1937375 8 wait 60000
+watch 1942750 8 wait 54625
+watch 1952375 8 wait 45000
+watch 1962500 8 wait 44875
+watch 1966750 8 wait 40625
+watch 1968750 8 wait 28625
+watch 1969375 8 wait 38000
+watch 1974625 8 wait 32750
+watch 1983375 8 wait 14000
+watch 1988750 8 wait 18625
+watch 1994750 8 wait 12625
+watch 2006000 8 ask true
+watch 2019000 8 wait 48375
+watch 2030375 8 wait 37000
+watch 2040750 8 wait 16625
+watch 2049250 8 wait 8125
+watch 2056250 9 wait 150000
+watch 2067125 10 wait 70000
+watch 2070750 10 wait 66375
+watch 2080500 10 wait 56625
+watch 2091250 10 wait 45875
+watch 2095000 10 wait 42125
+watch 2104875 10 wait 22250
+watch 2117000 10 wait 10125
+watch 2118750 10 wait 8375
+watch 2124625 10 wait 2500
+watch 2137000 10 wait 125
+watch 2147250 10 ask true
+watch 2160500 10 wait 26625
+watch 2163375 10 wait 23750
+watch 2173750 10 wait 23375
+watch 2177250 10 wait 9875
+watch 2178500 10 wait 18625
+watch 2181750 10 wait 5375
+watch 2184500 10 wait 2625
+watch 2192125 10 wait 5000
+watch 2200000 10 ask false
+watch 2212625 10 wait 44500
+watch 2219375 10 wait 27750
+watch 2222750 10 wait 24375
+watch 2230250 10 wait 16875
+watch 2239375 10 wait 17750
+watch 2246500 10 wait 10625
+watch 2252875 10 wait 4250
+watch 2256125 10 wait 1000
+watch 2257875 10 remind 20 9250
+watch 2263125 10 remind 20 4000
+watch 2273000 10 remind 10 4125
+watch 2280625 10 remind 10 10000
+watch 2287625 10 remind 10 10000
+watch 2292875 10 remind 10 10000
+watch 2299875 10 remind 10 10000
+watch 2311625 10 remind 10 10000
+watch 2315375 10 remind 10 10000
+watch 2317750 10 remind 10 10000
+watch 2325000 10 remind 10 10000
+watch 2333000 10 remind 10 10000
+watch 2335250 10 remind 10 10000
+watch 2337875 10 remind 10 10000
+watch 2345625 10 remind 10 10000
+watch 2345875 11 wait 160000
+watch 2346250 11 wait 159625
+watch 2359375 11 wait 146500
+watch 2373000 11 wait 122875
+watch 2386875 11 wait 119000
+watch 2389000 11 wait 116875
+watch 2397125 11 wait 98750
+watch 2411875 11 wait 84000
+watch 2425375 11 wait 70500
+watch 2437500 12 wait 10000
+watch 2444625 12 remind 30 2875
+watch 2452625 12 ask true
+watch 2467125 12 ask false
+watch 2477875 12 wait 19625
+watch 2481500 12 wait 26000
+watch 2487625 12 wait 9875
+watch 2501000 12 remind 30 6500
+watch 2501000 12 wait 6500
+watch 2501500 12 remind 30 6000
+watch 2503625 12 wait 3875
+watch 2505125 12 remind 30 2375
+watch 2511375 12 remind 20 6125
+watch 2513250 12 remind 20 4250
+watch 2516625 13 wait 70000
+watch 2518250 13 wait 58375
+watch 2532500 13 wait 54125
+watch 2534875 13 wait 41750
+watch 2538625 13 wait 38000
+watch 2544375 13 wait 32250
+watch 2556750 13 wait 19875
+watch 2561750 13 wait 14875
+watch 2562250 13 wait 24375
+watch 2563375 13 wait 13250
+watch 2563500 13 wait 23125
+watch 2569250 13 wait 17375
+watch 2579625 13 ask true
+watch 2590625 13 wait 56000
+watch 2591750 13 wait 54875
+watch 2601250 13 wait 35375
+watch 2608250 13 wait 38375
+watch 2614375 13 wait 22250
+watch 2618250 13 wait 28375
+watch 2631500 13 wait 5125
+watch 2642000 13 ask false
+watch 2654500 14 wait 60000
+watch 2665000 14 wait 49500
+watch 2674500 14 wait 40000
+watch 2685500 14 wait 39000
+watch 2696750 14 wait 17750
+watch 2704375 14 wait 10125
+watch 2706750 14 wait 7750
+watch 2719250 14 ask true
+watch 2729000 14 wait 45500
+watch 2739875 14 wait 34625
+watch 2753875 14 wait 30625
+watch 2766500 15 wait 150000
+watch 2773375 15 wait 153125
+watch 2783375 15 wait 133125
+watch 2793125 15 wait 133375
+watch 2798500 15 wait 118000
+watch 2804750 16 wait 60000
+watch 2806875 16 wait 67875
+watch 2809125 16 wait 65625
+watch 2818000 16 wait 46750
+watch 2832000 16 wait 42750
+watch 2842250 16 wait 32500
+watch 2850000 16 wait 14750
+watch 2862000 16 wait 12750
+watch 2873250 16 wait 1500
+watch 2873500 16 ask true
+watch 2878125 16 wait 46625
+watch 2884500 16 wait 50250
+watch 2894250 16 wait 30500
+watch 2900500 16 wait 34250
+watch 2907000 16 wait 17750
+watch 2915750 16 wait 19000
+watch 2930125 16 wait 4625
+watch 2942125 16 ask false
+watch 2949125 16 wait 45625
+watch 2960625 16 wait 34125
+watch 2960625 16 wait 34125
+watch 2961375 16 wait 23375
+watch 2974625 16 wait 10125
+watch 2988125 16 wait 6625
+watch 2999750 16 remind 20 5000
+watch 3013250 16 remind 10 1500
+watch 3024250 16 remind 10 10000
+watch 3027750 16 remind 10 10000
+watch 3029750 16 remind 10 10000
+watch 3038875 16 remind 10 10000
+watch 3049250 16 remind 10 10000
+watch 3061375 16 remind 10 10000
+watch 3068250 17 wait 160000
+watch 3082750 17 wait 145500
+watch 3092625 17 wait 135625
+watch 3106250 17 wait 112000
+watch 3119250 17 wait 99000
+watch 3125000 17 wait 103250
+watch 3126000 17 wait 92250
+watch 3126000 17 wait 102250
+watch 3129000 17 wait 89250
+watch 3138875 17 wait 79375
+watch 3142875 17 wait 75375
+watch 3154875 17 wait 73375
+watch 3156875 17 wait 61375
+watch 3158625 17 wait 69625
+watch 3173125 17 wait 55125
+watch 3185500 17 wait 32750
+watch 3191875 17 wait 36375
+watch 3194375 17 wait 33875
+watch 3201500 18 remind 30 10000
+watch 3210250 18 wait 1250
+watch 3223750 18 remind 10 7750
+watch 3228500 18 remind 10 3000
+watch 3235000 18 remind 10 10000
+watch 3243500 18 ask true
+watch 3251000 18 wait 500
+watch 3258250 18 ask false
+watch 3259750 18 wait 1750
+watch 3265875 18 wait 375
+watch 3272875 18 remind 20 8625
+watch 3287500 18 remind 10 4000
+watch 3296750 18 remind 10 10000
+watch 3299875 18 remind 10 10000
+watch 3304875 18 remind 10 10000
+watch 3315125 18 remind 10 10000
+watch 3321625 18 remind 10 10000
+watch 3334250 18 remind 10 10000
+watch 3343000 18 remind 10 10000
+watch 3357250 18 remind 10 10000
+watch 3365250 18 remind 10 10000
+watch 3379375 18 remind 10 10000
+watch 3386125 18 remind 10 10000
+watch 3387875 18 remind 10 10000
+watch 3399000 18 remind 10 10000
+watch 3402625 18 remind 10 10000
+watch 3404875 18 remind 10 10000
+watch 3417000 18 remind 10 10000
+watch 3431125 18 remind 10 10000
+watch 3439625 18 remind 10 10000
+watch 3449375 18 remind 10 10000
+watch 3457125 19 wait 150000
+watch 3457250 19 wait 159875
+watch 3465625 19 wait 151500
+watch 3470250 19 wait 136875
+watch 3480250 19 wait 136875
+watch 3489125 19 wait 118000
+watch 3502000 19 wait 105125
+watch 3508000 19 wait 109125
+watch 3521125 19 wait 86000
+watch 3532000 19 wait 75125
+watch 3535625 19 wait 71500
+watch 3537750 19 wait 69375
+watch 3541500 19 wait 65625
+watch 3552875 19 wait 64250
+watch 3559500 19 wait 57625
+watch 3571375 19 wait 45750
+watch 3584750 19 wait 32375
+watch 3594375 19 wait 12750
+watch 3603125 19 wait 14000
+watch 3605125 19 wait 12000
+watch 3615375 19 ask true
+watch 3624375 19 ask false
+watch 3631000 20 remind 30 10000
+watch 3644875 20 ask true
+watch 3655625 20 wait 45375
+watch 3658125 20 wait 32875
+watch 3660000 20 wait 41000
+watch 3663125 20 wait 27875
+watch 3674125 20 wait 16875
+watch 3689000 20 wait 12000
+watch 3694500 20 ask false
+watch 3704250 20 wait 56750
+watch 3713875 20 wait 37125
+watch 3727375 20 wait 33625
+watch 3727750 20 wait 33250
+watch 3731750 20 wait 19250
+watch 3741125 20 wait 19875
+watch 3749750 20 wait 1250
+watch 3754125 20 wait 6875
+watch 3756000 20 remind 30 5000
+watch 3770125 20 remind 20 875
+watch 3779250 20 remind 10 1750
+watch 3792875 20 remind 10 10000
+watch 3802875 20 remind 10 10000
+watch 3805500 20 remind 10 10000
+watch 3813500 20 remind 10 10000
+watch 3816125 20 remind 10 10000
+watch 3830000 21 wait 160000
+watch 3832875 22 wait 70000
+watch 3833875 22 wait 69000
+watch 3845875 22 wait 57000
+watch 3848625 22 wait 54250
+watch 3856875 22 wait 36000
+watch 3870000 22 wait 32875
+watch 3873125 22 wait 19750
+watch 3875500 22 wait 27375
+watch 3884375 22 wait 18500
+watch 3885750 22 wait 7125
+watch 3886625 22 wait 16250
+watch 3887125 22 wait 5750
+watch 3900125 22 wait 2750
+watch 3911000 22 ask true
+watch 3923750 22 ask false
+watch 3931375 22 wait 21500
+watch 3933125 22 wait 29750
+watch 3933125 22 wait 29750
+watch 3938375 22 wait 14500
+watch 3952500 22 wait 10375
+watch 3956625 22 remind 30 6250
+watch 3965375 23 wait 70000
+watch 3976500 23 wait 48875
+watch 3984125 23 wait 41250
+watch 3987250 23 wait 48125
+watch 4001125 23 wait 34250
+watch 4003125 23 wait 32250
+watch 4014000 23 wait 21375
+watch 4023250 23 wait 2125
+watch 4029250 23 remind 30 6125

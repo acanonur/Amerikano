@@ -62,7 +62,7 @@ struct RulesView: View {
                     ForEach(Array(RuleSets.find(ruleSetId).hands.enumerated()), id: \.offset) { i, contract in
                         HStack(alignment: .firstTextBaseline, spacing: Theme.M.s) {
                             Text("\(i + 1).").font(Theme.bodyStrong).foregroundStyle(Theme.primary)
-                                .frame(width: 44, alignment: .trailing)
+                                .fixedSize().frame(minWidth: pt(44), alignment: .trailing)
                             Text(L10n.contractPhrase(contract)).font(Theme.body).foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
@@ -79,7 +79,7 @@ struct RulesView: View {
     }
 
     private var arrow: some View {
-        Image(systemName: "arrow.right").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.inkSoft)
+        Image(systemName: "arrow.right").font(.system(size: pt(20), weight: .bold)).foregroundStyle(Theme.inkSoft)
             .accessibilityHidden(true)
     }
 
@@ -89,14 +89,14 @@ struct RulesView: View {
             Text(title).font(Theme.label).foregroundStyle(Theme.onPrimary)
                 .multilineTextAlignment(.center).minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, minHeight: 72)
+        .frame(maxWidth: .infinity, minHeight: pt(72))
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.primary))
         .accessibilityElement(children: .combine)
     }
 
     private func scoreSample(_ c: Card, _ points: String) -> some View {
         VStack(spacing: Theme.M.xs) {
-            CardView(c, width: 64)
+            CardView(c, width: pt(64))
             Text(points).font(Theme.number).foregroundStyle(Theme.ink)
         }
     }
@@ -119,7 +119,7 @@ private struct RuleTopic<Extra: View>: View {
                 .accessibilityAddTraits(.isHeader)
             if !cards.isEmpty {
                 HStack(spacing: Theme.M.s) {
-                    ForEach(cards) { CardView($0, width: 72) }
+                    ForEach(cards) { CardView($0, width: pt(72)) }
                     Spacer(minLength: 0)
                 }
             }

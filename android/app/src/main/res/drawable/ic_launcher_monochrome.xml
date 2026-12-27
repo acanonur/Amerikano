@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For icons in one colour (Android 13 and later). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.082" android:scaleY="0.082" android:translateX="12.016" android:translateY="9.310">
+            <group android:pivotX="512" android:pivotY="820" android:rotation="-20">
+                <path android:fillColor="#00000000" android:pathData="M398,306H626A40,40 0 0 1 666,346V714A40,40 0 0 1 626,754H398A40,40 0 0 1 358,714V346A40,40 0 0 1 398,306Z" android:strokeWidth="18" android:strokeColor="#FFFFFF" />
+            </group>
+            <group android:pivotX="512" android:pivotY="820" android:rotation="20">
+                <path android:fillColor="#00000000" android:pathData="M398,306H626A40,40 0 0 1 666,346V714A40,40 0 0 1 626,754H398A40,40 0 0 1 358,714V346A40,40 0 0 1 398,306Z" android:strokeWidth="18" android:strokeColor="#FFFFFF" />
+            </group>
+            <path android:fillColor="#00000000" android:pathData="M398,306H626A40,40 0 0 1 666,346V714A40,40 0 0 1 626,754H398A40,40 0 0 1 358,714V346A40,40 0 0 1 398,306Z" android:strokeWidth="18" android:strokeColor="#FFFFFF" />
+            <path android:pathData="M512,628V700" android:strokeWidth="16" android:strokeColor="#FFFFFF" android:strokeLineCap="round" />
+            <path android:fillColor="#FFFFFF" android:pathData="M508,698Q428,660 508,654Q470,674 508,698Z" />
+            <path android:fillColor="#FFFFFF" android:pathData="M516,698Q596,660 516,654Q554,674 516,698Z" />
+            <path android:fillColor="#FFFFFF" android:pathData="M512,628C444,600 410,510 424,428Q420,402 436,376Q456,428 474,450Q486,380 512,352Q538,380 550,450Q568,428 588,376Q604,402 600,428C614,510 580,600 512,628Z" />
+    </group>
+</vector>

@@ -1,49 +1,93 @@
 import Foundation
 
-/// Basit sezgisel bot. Duruma bakıp bir sonraki hamleyi döner.
+/// The computer players. Everything they do follows from the cards a real player in that seat could see, and the same
+/// situation always gives the same move (also at the easy level), so a game can be replayed and undone exactly.
+///
+/// * `.easy` plays like somebody who is still learning: throws the wrong card now and then, opens late, forgets to add cards.
+/// * `.normal` knows which cards it is missing and plays towards them, with the slips of an ordinary player.
+/// * `.hard` makes no slips, counts how many of the missing cards are still out there, takes useful cards out of turn and
+///   does not hand the next player what they need.
 public enum Bot {
 
-    public static func nextAction(state: GameState, seat: Int) -> Action {
-        let p = state.players[seat]
-        switch state.phase {
-        case .draw: return chooseDraw(state, seat)
-        case .play: return choosePlay(state, seat)
-        case .handOver, .gameOver:
-            _ = p
-            return .nextHand
+    /// How often a level slips (0 = never). Tuned with simulated games so that a player of the same strength wins about
+    /// as often as each computer, and the levels are clearly apart.
+    struct Skill {
+        var missesUsefulCard: Double     // leaves a useful thrown card lying
+        var hesitatesToOpen: Double      // could open but waits a turn
+        var forgetsTheTable: Double      // could add cards or lay a group but does not look
+        var throwsWrongCard: Double      // throws the 2nd (easy: up to the 4th) best card instead of the best
+    }
+    static func skill(_ level: BotLevel) -> Skill {
+        switch level {
+        case .easy: return Skill(missesUsefulCard: 0.45, hesitatesToOpen: 0.45, forgetsTheTable: 0.35, throwsWrongCard: 0.60)
+        case .normal: return Skill(missesUsefulCard: 0.25, hesitatesToOpen: 0.25, forgetsTheTable: 0.20, throwsWrongCard: 0.30)
+        case .hard: return Skill(missesUsefulCard: 0, hesitatesToOpen: 0, forgetsTheTable: 0, throwsWrongCard: 0)
         }
     }
 
-    // MARK: Çekme
+    public static func nextAction(state: GameState, seat: Int) -> Action {
+        switch state.phase {
+        case .draw: return chooseDraw(state, seat)
+        case .play: return choosePlay(state, seat)
+        case .handOver, .gameOver: return .nextHand
+        }
+    }
+
+    /// A small deterministic dice for the easy level, thrown from what the seat can see.
+    static func dice(_ state: GameState, _ seat: Int, salt: UInt64) -> Double {
+        var h: UInt64 = 0xCBF2_9CE4_8422_2325 ^ salt
+        func mix(_ v: Int) { h = (h ^ UInt64(bitPattern: Int64(v))) &* 0x0000_0100_0000_01B3 }
+        mix(seat); mix(state.handIndex); mix(state.players[seat].turnsTaken); mix(state.deck.count)
+        for c in state.players[seat].hand { mix(c.id) }
+        var rng = SeededRNG(seed: h)
+        return Double(rng.next() >> 11) / Double(1 << 53)
+    }
+
+    // MARK: Drawing
 
     static func chooseDraw(_ state: GameState, _ seat: Int) -> Action {
         guard let top = state.discard.last else { return .drawDeck }
         let p = state.players[seat]
-        let hand = p.hand
-        let wouldBeTurns = p.turnsTaken + 1
-        if !p.opened && wouldBeTurns >= 2 && opening(hand + [top], state) != nil { return .drawDiscard }
         if p.opened {
-            if state.melds.contains(where: { !$0.options(for: top, config: state.config).isEmpty }) && !top.isJoker { return .drawDiscard }
+            // Taking a card that goes straight to the table gets rid of one more card this turn.
+            if top.isJoker { return .drawDeck }
+            let fits = state.melds.contains { !$0.options(for: top, config: state.config).isEmpty }
+            if fits { return .drawDiscard }
+            if Planner.helps(top, hand: p.hand, opened: true, contract: state.contract, config: state.config) { return .drawDiscard }
             return .drawDeck
         }
-        if p.botLevel == .easy { return .drawDeck }
-        let gain = usefulness(top, in: hand, contract: state.contract)
-        return gain >= (p.botLevel == .hard ? 4 : 5) ? .drawDiscard : .drawDeck
+        if top.isJoker { return p.botLevel == .easy ? .drawDeck : .drawDiscard }
+        if state.contract.goOutFromHand {
+            let now = Planner.loose(p.hand, config: state.config), then = Planner.loose(p.hand + [top], config: state.config)
+            return then <= now ? .drawDiscard : .drawDeck
+        }
+        let now = Planner.missing(p.hand, contract: state.contract, config: state.config)
+        let then = Planner.missing(p.hand + [top], contract: state.contract, config: state.config)
+        if then < now {
+            // Everybody sees a card that makes the opening possible; other useful cards are sometimes missed.
+            if then > 0 && dice(state, seat, salt: 1) < skill(p.botLevel).missesUsefulCard { return .drawDeck }
+            return .drawDiscard
+        }
+        return .drawDeck
     }
 
-    /// Ortadan alma kararı (sadece işe yarıyorsa).
+    /// Taking the thrown card out of turn costs an extra card, so it has to be worth it.
     public static func wantsClaim(state: GameState, seat: Int) -> Bool {
         let p = state.players[seat]
         guard p.botLevel != .easy, let top = state.discard.last, p.claimsUsed < state.config.outOfTurnPickLimit else { return false }
-        guard !p.opened else { return false }
-        if p.turnsTaken >= 1 && opening(p.hand + [top], state) != nil { return true }
-        if p.botLevel == .hard {
-            return usefulness(top, in: p.hand, contract: state.contract) >= 6 && p.claimsUsed < 2
+        guard !top.isHidden, p.turnsTaken >= 1 || top.isJoker else { return false }
+        if p.opened {
+            return p.botLevel == .hard && !top.isJoker
+                && Planner.helps(top, hand: p.hand, opened: true, contract: state.contract, config: state.config)
         }
-        return false
+        if top.isJoker { return state.contract.goOutFromHand }
+        guard Planner.helps(top, hand: p.hand, opened: false, contract: state.contract, config: state.config) else { return false }
+        if state.contract.goOutFromHand { return p.botLevel == .hard }
+        let then = Planner.missing(p.hand + [top], contract: state.contract, config: state.config)
+        return then == 0 || (p.botLevel == .hard && then == 1 && p.claimsUsed < 2)
     }
 
-    // MARK: Oynama
+    // MARK: Playing
 
     static func opening(_ hand: [Card], _ state: GameState) -> Action? {
         let c = state.contract
@@ -57,21 +101,33 @@ public enum Bot {
 
     static func choosePlay(_ state: GameState, _ seat: Int) -> Action {
         let p = state.players[seat]
+        let skill = skill(p.botLevel)
         if !p.opened {
-            if state.canOpenNow(seat: seat), let open = opening(p.hand, state) { return open }
-        } else if state.canLayOff(seat: seat), p.botLevel != .easy || Bool.random(),
-                  let move = bestLayOff(state, seat) {
-            return move
+            // Going out from the hand ends the hand, so nobody hesitates with that.
+            let waits = !state.contract.goOutFromHand && dice(state, seat, salt: 2) < skill.hesitatesToOpen
+            if state.canOpenNow(seat: seat), !waits, let open = opening(p.hand, state) { return open }
+        } else if state.canLayOff(seat: seat), dice(state, seat, salt: 3) >= skill.forgetsTheTable {
+            if let group = bestNewGroup(state, seat) { return .newGroup(cards: group.map { $0.id }) }
+            if let move = bestLayOff(state, seat) { return move }
         }
         return .discard(card: chooseDiscard(state, seat))
     }
 
+    /// The best further set or run to lay down after opening. Jokers are spent only when a group needs one.
+    static func bestNewGroup(_ state: GameState, _ seat: Int) -> [Card]? {
+        guard state.canLayNewGroup(seat: seat) else { return nil }
+        let p = state.players[seat]
+        let naturals = p.hand.filter { !$0.isJoker }
+        if let g = Solver.bestGroups(naturals: naturals, jokers: [], config: state.config).first { return g }
+        let jokers = p.hand.filter { $0.isJoker && !p.frozenJokers.contains($0.id) }
+        guard !jokers.isEmpty else { return nil }
+        return Solver.bestGroups(naturals: naturals, jokers: jokers, config: state.config).first { g in g.contains { $0.isJoker } }
+    }
+
     static func bestLayOff(_ state: GameState, _ seat: Int) -> Action? {
         let p = state.players[seat]
-        // Önce normal işlemeler, sonra joker değişimi.
         var swap: Action?
-        for card in p.hand {
-            if card.isJoker && !(p.hand.count == 1) { continue }
+        for card in p.hand where !card.isJoker {
             for meld in state.melds {
                 for opt in meld.options(for: card, config: state.config) {
                     if case .swap = opt {
@@ -82,28 +138,104 @@ public enum Bot {
                 }
             }
         }
-        return swap
+        // A joker is worth 25 points in the hand but doubles the hand when it is the very last card. Keep it for that,
+        // unless somebody else is about to finish.
+        if let joker = p.hand.first(where: { $0.isJoker && !p.frozenJokers.contains($0.id) }) {
+            let danger = state.players.contains { $0.id != seat && $0.opened && $0.hand.count <= 3 }
+            if p.hand.count == 1 || danger {
+                for meld in state.melds {
+                    if let opt = meld.options(for: joker, config: state.config).first { return .layOff(card: joker.id, meld: meld.id, option: opt) }
+                }
+            }
+        }
+        // Swapping a joker off the table keeps the number of cards the same: only worth it when the joker then makes a group.
+        if let swap, case .layOff(let id, _, _) = swap, p.hand.count >= 3 {
+            let rest = p.hand.filter { $0.id != id && !$0.isJoker }
+            let joker = Card(id: -2, suit: nil, rank: 0)
+            if !Solver.bestGroups(naturals: rest, jokers: [joker], config: state.config).isEmpty { return swap }
+        }
+        return nil
     }
+
+    // MARK: Throwing away
 
     static func chooseDiscard(_ state: GameState, _ seat: Int) -> Int {
+        let ranked = discardOrder(state, seat)
         let p = state.players[seat]
-        let hand = p.hand
-        if p.botLevel == .easy {
-            return hand.filter { !$0.isJoker }.randomElement()?.id ?? hand[0].id
-        }
-        var best = hand[0]
-        var bestScore = Int.max
-        for c in hand {
-            var score: Int
-            if c.isJoker { score = 1000 }
-            else if p.opened { score = layOffPotential(c, state) * 10 - c.penalty }
-            else { score = usefulness(c, in: hand, contract: state.contract) * 10 - c.penalty }
-            if score < bestScore { bestScore = score; best = c }
-        }
-        return best.id
+        let chance = skill(p.botLevel).throwsWrongCard, roll = dice(state, seat, salt: 4)
+        guard ranked.count > 3, roll < chance else { return ranked[0] }
+        // An ordinary player throws the second best card; a learner the second, third or fourth best.
+        return ranked[p.botLevel == .easy ? 1 + min(2, Int(roll / chance * 3)) : 1]
     }
 
-    /// Açmış oyuncu için: kartın ileride masadaki gruplara işlenme ihtimali.
+    /// The seat's cards from "throw this first" to "keep this": ids.
+    static func discardOrder(_ state: GameState, _ seat: Int) -> [Int] {
+        let p = state.players[seat]
+        let hand = p.hand
+        let hard = p.botLevel == .hard
+        let naturals = hand.filter { !$0.isJoker }
+        var value: [Int: Double] = [:]
+        let feeds = nextPlayerCanAdd(state, seat)
+        if p.opened {
+            for c in hand {
+                if c.isJoker { value[c.id] = 900; continue }
+                value[c.id] = Double(layOffPotential(c, state)) * 6 + Double(fragment(c, naturals)) * 5 - Double(c.penalty)
+                    + (hard && feeds(c) ? 4 : 0)
+            }
+        } else if state.contract.goOutFromHand {
+            for c in hand {
+                if c.isJoker { value[c.id] = 900; continue }
+                let without = Planner.loose(hand.filter { $0.id != c.id }, config: state.config)
+                value[c.id] = Double(without) * 40 + Double(fragment(c, naturals)) * 4 - Double(c.penalty) * 0.2
+            }
+        } else {
+            // First by how far the hand would be from opening. Only where that is equal, look at the finer points: the
+            // cards still out there (hard), how well the card goes with the others, and its penalty.
+            var distance: [Int: Int] = [:]          // two copies of a card are worth the same
+            for c in naturals {
+                guard let key = Planner.index(c), distance[key] == nil else { continue }
+                distance[key] = Planner.missing(hand.filter { $0.id != c.id }, contract: state.contract, config: state.config)
+            }
+            let nearest = distance.values.min() ?? 0
+            let seen = hard ? Planner.seenCards(state, seat: seat) : []
+            var outs: [Int: Int] = [:]
+            for c in hand {
+                guard let key = Planner.index(c), let far = distance[key] else { value[c.id] = 900; continue }
+                var v = Double(far) * 100
+                if hard && far == nearest {
+                    if outs[key] == nil {
+                        outs[key] = Planner.outs(hand.filter { $0.id != c.id }, contract: state.contract, config: state.config, seen: seen)
+                    }
+                    v -= Double(outs[key]!) * 1.5
+                }
+                v += Double(fragment(c, naturals)) * 3 - Double(c.penalty) * 0.5 + (hard && feeds(c) ? 5 : 0)
+                value[c.id] = v
+            }
+        }
+        return hand.sorted { (value[$0.id]!, $0.id) < (value[$1.id]!, $1.id) }.map { $0.id }
+    }
+
+    /// Whether the next player, if they have opened, could put this card on the table at once.
+    private static func nextPlayerCanAdd(_ state: GameState, _ seat: Int) -> (Card) -> Bool {
+        let next = state.players[(seat + 1) % state.players.count]
+        guard next.opened else { return { _ in false } }
+        return { c in state.melds.contains { !$0.options(for: c, config: state.config).isEmpty } }
+    }
+
+    /// How well a card goes with the rest of the hand, whatever the contract asks for.
+    static func fragment(_ card: Card, _ hand: [Card]) -> Int {
+        var score = 0
+        for o in hand where o.id != card.id {
+            if o.rank == card.rank { score += o.suit != card.suit ? 2 : 0 }
+            else if o.suit == card.suit {
+                let d = min(abs(o.rank - card.rank), 13 - abs(o.rank - card.rank))
+                if d == 1 { score += 2 } else if d == 2 { score += 1 }
+            }
+        }
+        return score
+    }
+
+    /// After opening: how likely the card is to find a place on the table later.
     static func layOffPotential(_ c: Card, _ state: GameState) -> Int {
         var score = 0
         for m in state.melds {
@@ -116,31 +248,6 @@ public enum Bot {
             case .set where m.rank == c.rank && m.cards.count < 4:
                 score += 1
             default: break
-            }
-        }
-        return score
-    }
-
-    // MARK: Yararlılık
-
-    /// Kartın elin geri kalanıyla ne kadar grup potansiyeli olduğu.
-    static func usefulness(_ card: Card, in hand: [Card], contract: Contract) -> Int {
-        if card.isJoker { return 100 }
-        let usesSet = contract.requirements.contains { $0.kind == .set }
-        let usesRun = contract.requirements.contains { $0.kind == .run }
-        let usesPair = contract.requirements.contains { $0.kind == .pair }
-        let goOut = contract.goOutFromHand
-        var score = 0
-        for o in hand where o.id != card.id {
-            if o.isJoker { continue }
-            if o.rank == card.rank {
-                if usesPair { score += 3 }
-                if (usesSet || goOut) && o.suit != card.suit { score += 2 }
-                if usesRun && o.suit == card.suit { score += 0 }
-            }
-            if (usesRun || goOut), o.suit == card.suit {
-                let d = min(abs(o.rank - card.rank), 13 - abs(o.rank - card.rank))
-                if d == 1 { score += 2 } else if d == 2 { score += 1 }
             }
         }
         return score

@@ -1,7 +1,8 @@
 import SwiftUI
 import AmerikanoCore
 
-/// New game against the computer: exactly two questions, both already answered. Everything else is folded away.
+/// New game against the computer: three short questions, all already answered (the way she answered them last time).
+/// Everything else is folded away.
 struct NewGameView: View {
     @EnvironmentObject var auth: AuthService
     @EnvironmentObject var settings: AppSettings
@@ -27,6 +28,7 @@ struct NewGameView: View {
                           selection: $level)
                 Text(levelHint).font(Theme.label).foregroundStyle(Theme.inkSoft)
             }
+            ShellSection(title: L("newgame.length")) { GameLengthRow(config: $config) }
             RuleOptionsSection(config: $config)
         } footer: {
             Button { begin() } label: { Text(L("newgame.start")) }
@@ -35,7 +37,9 @@ struct NewGameView: View {
         .onAppear {
             guard !seeded else { return }
             seeded = true
-            level = settings.hasSeenTutorial ? .normal : .easy
+            level = settings.lastBotLevel ?? (settings.hasSeenTutorial ? .normal : .easy)
+            playerCount = (3...5).contains(settings.lastPlayerCount) ? settings.lastPlayerCount : 4
+            config.handsToPlay = settings.gameLength > 0 ? settings.gameLength : nil
         }
         .fullScreenCover(isPresented: $showTutorial) {
             TutorialView { outcome in
@@ -60,6 +64,9 @@ struct NewGameView: View {
     }
 
     private func launch() {
+        settings.lastPlayerCount = playerCount
+        settings.lastBotLevel = level
+        settings.gameLength = config.handsToPlay ?? 0
         let names = ["Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif"].shuffled()
         var players = [PlayerState(id: 0, name: auth.user?.name ?? L("common.you"), uid: auth.user?.uid, isBot: false)]
         for i in 1..<playerCount {
@@ -70,17 +77,35 @@ struct NewGameView: View {
     }
 }
 
-/// "Gelişmiş ayarlar": collapsed by default. Used by the new-game setup and by the online "Oda Kur" form.
+/// "Kaç el oynansın?": a short game by default. One more hand can always be added at the end.
+struct GameLengthRow: View {
+    @Binding var config: RuleConfig
+
+    var body: some View {
+        let all = RuleSets.find(config.ruleSetId).hands.count
+        ChoiceRow(options: [(value: 4, title: L("newgame.lengthShort", 4)),
+                            (value: 8, title: L("newgame.lengthMedium", 8)),
+                            (value: 0, title: L("newgame.lengthLong", all))],
+                  selection: Binding(get: { config.handsToPlay ?? 0 }, set: { config.handsToPlay = $0 == 0 ? nil : $0 }))
+    }
+}
+
+/// "Gelişmiş ayarlar": folded away. Also used by the table for friends. What she unfolds rolls into sight, otherwise
+/// nothing seems to happen.
 struct RuleOptionsSection: View {
+    @Environment(\.roll) private var roll
     @Binding var config: RuleConfig
     @State private var expanded = false
 
     var body: some View {
         VStack(spacing: Theme.M.m) {
-            Button { withAnimation(Theme.anim(0.2)) { expanded.toggle() } } label: {
+            Button {
+                withAnimation(Theme.anim(0.2)) { expanded.toggle() }
+                if expanded { DispatchQueue.main.async { roll("ruleOptions", .top) } }
+            } label: {
                 HStack(spacing: Theme.M.s) {
                     Text(L("newgame.advanced"))
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: 18, weight: .bold))
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: pt(18), weight: .bold))
                 }
             }
             .buttonStyle(QuietButtonStyle())
@@ -106,6 +131,7 @@ struct RuleOptionsSection: View {
                                decrease: { config.outOfTurnPickLimit -= 1 },
                                increase: { config.outOfTurnPickLimit += 1 })
                     YesNoRow(title: L("newgame.claimExtra"), isOn: $config.outOfTurnPickExtraCard)
+                    YesNoRow(title: L("newgame.newGroups"), isOn: $config.newGroupsAfterOpening)
                     BigStepper(title: L("newgame.notOpenedPenalty"),
                                valueText: L("common.points", config.notOpenedPenalty),
                                canDecrease: config.notOpenedPenalty > 0,
@@ -118,5 +144,6 @@ struct RuleOptionsSection: View {
                 .panelBackground()
             }
         }
+        .id("ruleOptions")
     }
 }

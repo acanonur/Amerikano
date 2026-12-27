@@ -1,9 +1,8 @@
-# Bir El Daha — Design Specification (v1)
+# Bir El Daha — Design Specification
 
-**Status:** decided. This document is the contract. Where it conflicts with existing code, this document wins.
-**Owner:** Lead designer. **Implementers:** FOUNDATION, TABLE, SHELL, ENGINE (see §7).
-**Inputs:** `docs/UX_AUDIT.md`, benchmarking report, `amerikano_kut_kurallar.md`, current source.
-**Primary user:** emekli hanımlar, 60–80. Reading glasses, imprecise touch, no jargon, no time pressure.
+**Status:** decided, and true for version 1.0 on iPhone, iPad and Android. When a decision changes, this document changes
+with it. **Primary user:** emekli hanımlar, 60–80. Reading glasses, imprecise touch, no jargon, no time pressure.
+Background: `docs/UX_AUDIT.md`, `amerikano_kut_kurallar.md`.
 
 > **The one rule:** at every moment the screen answers *“Şimdi ne yapmalıyım?”* in one short Turkish
 > sentence she can read from 40 cm, and the thing she must tap is the biggest, brightest thing on screen.
@@ -16,22 +15,26 @@
 
 | Question | Decision |
 |---|---|
-| Game name | **Bir El Daha** (App Store: `Bir El Daha: Amerikano Küt`) |
+| Game name | **Bir El Daha** (stores: `Bir El Daha: Amerikano Küt`) |
 | Tagline (TR) | **“Bir el daha, bir çay daha.”** |
 | Subtitle (EN) | **“Amerikano Küt card game”** |
+| Platforms | iPhone and iPad (SwiftUI, iOS 16+), Android phones and tablets (Kotlin + Compose, Android 7+). Same screens, same words, same rules, same online tables. |
 | Logo | Three fanned cards; the front card carries a tulip that is also an ince belli çay bardağı |
-| Theme | One warm **light** theme. `.preferredColorScheme(.light)`. Table stays deep green felt. |
-| Dark mode | Not in v1. Tokens are structured so it can be added without touching call sites. |
-| Currency / chips / betting | **Never.** Abstract points only (App Store 4+, no gambling descriptor). |
-| Ads | **None in v1.** No ad SDK, no placeholder. |
+| Theme | One warm **light** theme on paper screens; the table is deep green felt. No dark mode in v1. |
+| Currency / chips / betting | **Never.** Abstract points only (no gambling descriptor). |
+| Ads | **None.** No ad SDK, no analytics. |
 | Default card size | Normal (96 pt). Büyük 112, Çok Büyük 128. |
 | Four-colour deck | Default **ON** |
-| Game speed | Default **Yavaş** |
-| Language | Default = phone language, falls back to Turkish |
+| Game length | “Kaç el oynansın?” **4** (default) / 8 / the whole list. After the last hand: **“Bir El Daha”**. |
+| Pace | Nothing waits on purpose. “Yavaş” (default) only gives time to *see* a move; a tap on the table hurries the computers. |
+| Asked about a thrown card | Offline: only when the card helps her, or when she taps the pile; no clock. “Her seferinde sor” in Settings. Online: 8 s. |
 | Undo | Unlimited local arrangement undo; full turn undo offline |
 | Autosave | Every state change, offline games. “Devam Et” on Home. |
-| Timers | None offline. Online 180 s + “Biraz daha zaman ver”; timeout plays only the forced draw. |
-| Orientation | iPhone portrait; iPad portrait + landscape |
+| Timers | None offline. Online: 180 s a turn among friends, 90 s at a random table, and twice 60 s more for whoever is doing something, without a question (§4.11). Only who does nothing is reminded. After a missed turn the next one has 30 s until the first move. Two missed turns: the computer plays the seat until she is back. |
+| Random tables | 4 seats, 4 hands; the table waits 20 s (10 s more when somebody joins), then computers sit down |
+| Strangers | Only names are visible, no chat. One button reports **and** blocks. Rude names are never shown (§4.11). |
+| Sizes | A button is never lower than **48 pt on the glass**, also when the table is drawn smaller (§4.4). Lines of text grow with the letters of the phone, up to ×1.35. |
+| Orientation | Phones portrait; tablets portrait + landscape. A tablet draws everything a third larger. |
 
 ---
 
@@ -153,7 +156,7 @@ Verify at 60 px, 40 px and 29 px before shipping: the fan silhouette must surviv
 | Place | Form | Size |
 |---|---|---|
 | Login | `LogoView(size: 160)` + `Wordmark` | 160 |
-| Home header | `LogoView(size: 72)` + wordmark 40 pt | 72 |
+| Home header | five fanned cards on felt + wordmark 40 pt (§4.2) | — |
 | Game top bar | none (space is for the hand) | — |
 | Tutorial / Rules headers | `LogoView(size: 44)` | 44 |
 
@@ -186,12 +189,12 @@ weight. Contrast ratios below are computed against the stated background.
 | `onAccent` | `#1A1614` | text on accent | — |
 | `success` | `#10663A` | legal targets, “tamam” | **7.0 : 1** on white |
 | `warning` | `#8A4B00` | “bir kart eksik” | **6.8 : 1** on white |
-| `danger` | `#A31220` | Çık, Odadan ayrıl (text/border only, never a big red fill) | **7.9 : 1** on white |
+| `danger` | `#A31220` | Masadan ayrıl, Hesabı sil (text/border only, never a big red fill) | **7.9 : 1** on white |
 
 **Table**
 | Token | Hex | Use | Contrast |
 |---|---|---|---|
-| `felt` | `#2A6145` | table background | white on it **7.3 : 1** |
+| `felt` | `#2A6145` | table background; the clock and battery of the phone are white above it, dark on every other page | white on it **7.3 : 1** |
 | `feltDeep` | `#1F4A35` | hand rail, piles well | white on it **10.1 : 1** |
 | `feltEdge` | `#17382A` | separators on felt | decorative |
 | `onFelt` | `#FFFFFF` | every piece of text on felt | — |
@@ -215,13 +218,14 @@ weight. Contrast ratios below are computed against the stated background.
 Joker: `#6A2E86` glyph, no emoji. Draw a small crown + star mark, never `🃏` (renders inconsistently).
 
 **State is never colour-only.** Legal lay-off target = `success` 4 pt border **and** a “+” badge. Active
-player = `accent` ring **and** a ▸ marker **and** the word “oynuyor”. Selected card = lifted 24 pt **and**
-`accent` 4 pt border.
+player = `accent` ring **and** the word “oynuyor” until the first move. Selected card = lifted 24 pt **and**
+`accent` 4 pt border. Selected option = gold fill, dark border **and** a tick in the corner.
 
 ### 3.2 Typography
 
-System font, `.rounded` design, Dynamic Type via `@ScaledMetric(relativeTo:)` clamped to ×1.35 so the
-layout cannot break. Card sizes do **not** follow Dynamic Type — they follow the `cardScale` setting.
+iPhone: system font, `.rounded` design. Android: Nunito with the four suits added (`Tools/add_suits_to_font.py`), so both look
+alike. Letters follow the text size of the phone up to ×1.35; every fixed line height (`Theme.letters`)
+grows by the same factor, so nothing is cut off. A word is never broken in the middle; it gets smaller first. Card sizes do **not** follow Dynamic Type — they follow the `cardScale` setting.
 
 | Token | Size / weight | Use |
 |---|---|---|
@@ -237,14 +241,14 @@ layout cannot break. Card sizes do **not** follow Dynamic Type — they follow t
 | `small` | 17 regular | absolute floor, decorative only |
 
 Card indices scale with card width: rank `0.36 × w` bold rounded, suit glyph `0.28 × w`, centre figure
-`0.50 × w`. At 96 pt this is a 34.6 pt rank — readable when 35 pt of the card is showing.
+`0.50 × w`. At 96 pt this is a 34.6 pt rank — readable when 35 pt of the card is showing (the 10 is narrower for that reason, §3.5).
 
 ### 3.3 Spacing, radii, metrics
 
 ```
 spacing : xs 4 · s 8 · m 12 · l 16 · xl 24 · xxl 32        gutter = 16
 radius  : chip 14 · button 18 · panel 20 · tray 24 · card = 0.10 × cardWidth
-shadow  : y 2, blur 6, black 12 %   (cards: y 3, blur 8, black 18 %)
+shadow  : y 2, blur 6, black 12 %   (cards: y 3, blur 8, black 18 %); under the shape alone, never around the words on it
 ```
 
 | Metric | Value |
@@ -253,11 +257,12 @@ shadow  : y 2, blur 6, black 12 %   (cards: y 3, blur 8, black 18 %)
 | `buttonPrimary` height | 68 |
 | `buttonSecondary` height | 60 |
 | `buttonQuiet` height | 56 |
-| gap between adjacent targets | ≥ 12 |
-| `coachBannerMin` | 88 |
-| `pileCardWidth` | 104 |
+| gap between adjacent targets | ≥ 8 |
+| coach banner | 104 × letters |
+| pile card width | 80 |
 | `meldCardWidth` | 64 (Büyük 72, Çok Büyük 80) |
-| `trayCardWidth` | 84 |
+| tray card width | 84 / 96 / 108 |
+| button on the glass, whatever the scale of the table | ≥ 48 |
 | hand card width | 96 / 112 / 128 |
 
 ### 3.4 Button styles
@@ -269,10 +274,21 @@ shadow  : y 2, blur 6, black 12 %   (cards: y 3, blur 8, black 18 %)
 | `.secondary` | `surface` | `primary` 22, 2.5 pt `primary` border | 60 | |
 | `.quiet` | `canvasDeep` | `ink` 22 | 56 | toolbar buttons |
 | `.onFelt` | `#FFFFFF` | `ink` 22 | 60 | buttons that sit on the felt |
-| `.destructiveText` | clear | `danger` 22, 2 pt border | 56 | Çık, Odadan ayrıl |
+| `.destructiveText` | clear | `danger` 22, 2 pt border | 56 | Masadan ayrıl, Hesabı sil |
 
 Pressed: fill → `primaryPressed` or 92 % scale on `.quiet`. Disabled buttons are **never** shown; a button
 that cannot be used is replaced by an explanatory line in the coach banner.
+
+**Questions and messages** open in our own box in the middle of the screen (`question`, `message`; Android `AppDialog`): title 26, text 20,
+the buttons below each other, and “no” is always one of them. The boxes of the system are not used: their letters are small, and in
+some places they leave out the button for “no”. A tap beside a question means “no” as well. A message with one button (“Masa kapandı”)
+can come while she is just touching something else: only its button closes it, and in its first 0.7 s it takes no touch, so she cannot
+miss it. The same moment goes for the result of a hand, which comes up by itself too.
+
+**Tapping twice.** Many people tap everything twice, as they have learned with a mouse, and a trembling finger touches the glass again. The
+second tap would take back the first (a card is picked and put down again) or press what has come up in its place. So a tap at the
+place of the last one only counts after 0.4 s (`SecondTap` in both apps). What is meant to be tapped several times in a row takes
+every tap: `Sola` and `Sağa`, `+` and `−`, the card beside the last one, a line of text.
 
 ### 3.5 Card design
 
@@ -287,23 +303,32 @@ that cannot be used is replaced by an explanatory line in the coach banner.
 └───────────┘   in tray: "tepside" ribbon across the bottom — NEVER dimmed
 ```
 * No bottom-right mirrored index (it is always covered in a fan and costs legibility).
+* The **10** is drawn narrower than the other signs, as on printed cards. It ends at 0.35 w, and a card in the hand shows at least
+  0.36 w: at full width the next card would cover the 0, and a 10 would read as a 1.
 * Face-down: `cardBack` with a cream lattice of 3 diagonals each way; no logo (it muddies at 64 pt).
 * The old `dimmed` opacity-0.45 treatment is removed everywhere. Cards never fade.
 
 ### 3.6 Motion and feedback
 
+She must be able to follow what the others do without reading a log. So **every public move is a card that travels** from one
+place to another: pile → plate of the player, plate → pile, hand → table. One card takes 0.36 s × speed; its sound comes when it
+lands. What somebody did last stays written on their plate: “yerden aldı 9♣”, where there is less room “aldı 9♣” or “aldı”. A name is
+not cut there: when one does not fit beside the number of cards (four others on a phone, a long name), all names get a line of their
+own and the number stands in the last line.
+
 | Event | Motion | Sound | Haptic |
 |---|---|---|---|
-| Card drawn | flies pile → slot, 0.35 s × speed, lands with “yeni” badge 3 s | soft deal | `.light` |
-| Sort / auto-arrange | staggered 30 ms per card, spring | soft shuffle | `.light` |
-| Open (masaya aç) | cards fly to the table, 0.5 s | chime | `.success` |
-| Lay off | card flies into the meld | tick | `.light` |
-| Discard | card flies to the discard pile | tick | `.medium` |
-| Undo | reverse of the last motion, 0.25 s | soft | `.light` |
-| Illegal / nothing to undo | **no motion, no sound**, coach banner explains | — | — |
+| Card drawn | flies pile → player, or into her own hand | slide | — |
+| Card thrown | flies to the pile | place | medium (her own) |
+| Open, new group, lay-off | cards fly to their place on the table | “opened” / place | medium (her own) |
+| Her turn begins | the banner turns gold | two soft notes | success |
+| She is asked about a card | the question takes the deck’s place | one note | medium |
+| Tap, sort, undo | cards slide to their place | tick | light |
+| Hand won by her | result panel; suit signs fall for four seconds, behind it, so they never cover her points | short melody | success |
+| Something that is not possible | **no motion, no sound**; the coach banner explains | — | — |
 
-`Reduce Motion` → cross-fades, no flights, no pulsing. All durations multiplied by
-`AppSettings.gameSpeed.animation`.
+The sounds are made by `Tools/make_sounds.py`, respect the silent switch and never stop other music. `Reduce Motion` (on Android:
+animations off) → nothing flies. While she hurries the computers, nothing flies either.
 
 ---
 
@@ -321,187 +346,217 @@ Every screen: 16 pt gutters, content never horizontally scrolls.
               Bir el daha, bir çay daha  body 20, inkSoft
 
    [  Apple ile devam et   ]           system button, 68 pt
-   [  Google ile devam et  ]           .secondary, 60 pt
+   [ G Google ile devam et ]           Google's own look (see below), 60 pt
    ──────────  ya da  ──────────
    [ Adınız                ]           text field, 60 pt, body 20
    [  Misafir olarak oyna  ]           .quiet, 60 pt
    Misafirken bilgisayara karşı oynayabilirsiniz.   body 20, inkSoft, centred
+   Devam ederek Kullanım Koşulları’nı ve Gizlilik Politikası’nı kabul edersiniz.
+   Kullanım Koşulları   Gizlilik Politikası         two links, each as high as a finger
 ```
 Background `canvas`. No felt here — this is a paper screen.
+* Android has Google only. Without the owner’s online service there are no sign-in buttons at all, and the guest button is the big one.
+* Google’s button follows [Google’s rules](https://developers.google.com/identity/branding-guidelines), not our palette: the “G” in its own
+  colours on white, frame `#747775`, letters `#1F1F1F` in the phone’s own font. The sign is drawn from the file Google offers there; its colours
+  and proportions stay as they are.
+* The keyboard opens only when the name is touched, and the guest button stays in sight above it.
+* The terms are in sight before she signs in. On a low screen (iPhone SE), or with large letters, the logo is therefore smaller, and on the
+  iPhone, which has two sign-in buttons, it stands beside the name.
 
 ### 4.2 Home
 
 ```
 ┌─────────────────────────────────────────┐
-│ (A) Ayla                     ⋯          │  profile row, 72 pt, surface panel
+│ (A) Ayla                     ⋯          │  profile row, surface panel
 ├─────────────────────────────────────────┤
-│        [ LogoView 72 ]                   │
-│        Bir El Daha                       │  display 40
-│        Bir el daha, bir çay daha         │  body 20 inkSoft
-│                                          │
-│ ┌──────────────────────────────────────┐ │
-│ │ ▸ Devam Et                           │ │  .ready, 76 pt — only if a save exists
-│ │   3. el · Bir üçlü küt + bir üçlü seri│ │  label 18 under the title
-│ └──────────────────────────────────────┘ │
-│ [ Yeni Oyun ]                            │  .primary 68
-│   Bilgisayara karşı                      │  label 18, inkSoft, under the button
-│ [ Arkadaşlarla Oyna ]                    │  .secondary 60
-│ [ Nasıl Oynanır ]                        │  .secondary 60
-│ [ Ayarlar ]                              │  .quiet 56
-│                                          │
-│ Kartlar her elde rastgele dağıtılır.     │  body 20 inkSoft, centred, 2 lines
+│ ░░░░░░░  A K ★ Q J  ░░░░░░░░░░░░░░░░░░ │  felt panel: five fanned cards,
+│ ░░░░░░   Bir El Daha   ░░░░░░░░░░░░░░░ │  wordmark 40, tagline
+│ ░░ Bir el daha, bir çay daha ░░░░░░░░░ │
+├─────────────────────────────────────────┤
+│ [ Devam Et · 3. el · 1 üçlü küt + …   ] │  .ready — only if a save exists
+│ [ Yeni Oyun ]  Bilgisayara karşı         │  .primary, or .secondary under “Devam Et”
+│ [ Online Oyna ]                          │  .secondary, only when online play is set up
+│ [ Nasıl Oynanır ] [ Ayarlar ]            │  .quiet
+│ Kartlar her elde rastgele dağıtılır.     │
 │ Bilgisayar sizin kartlarınızı görmez.    │
 └─────────────────────────────────────────┘
 ```
+* On a small phone the fan of cards is smaller, so that every button is in sight without scrolling, also with “Devam Et”.
 * The fairness sentence is permanent on Home. It is the cheapest defence against the #2 one-star cause.
-* `⋯` menu: “Adı değiştir”, “Çıkış yap”. Labelled, 56 pt rows.
+* The button next to the name: a guest gets a pencil that leads straight to “Adı değiştir” (there is nothing to sign out of); with an
+  account it is a `⋯` menu: “Adı değiştir”, “Çıkış yap”, “Hesabı sil”.
 * If a saved game exists, **Devam Et** is the top, gold, biggest button, and **Yeni Oyun** asks for
-  confirmation (“Kayıtlı oyununuz silinecek. Yine de yeni oyun?”) — two-step, because it is destructive.
+  confirmation — two-step, because it is destructive.
+* While she still sits at an online table, **Online Oyna** is **Masaya Dön** (“Online masanız hâlâ açık”) and the only gold button.
+  It takes the same place, so nothing moves away under her finger when the answer of the server arrives a moment later (§4.11).
 
 ### 4.3 New game setup
 
-One screen, two questions, both pre-answered.
+One screen, three questions, all answered already (with her last answers).
 ```
 Yeni Oyun                                  title 30
-
-Kaç kişi oynayacak?                        headline 26
-[  3  ] [  4 ✓ ] [  5  ]                   three 72 pt buttons, selected = accent fill
-
-Bilgisayar ne kadar zorlu olsun?           headline 26
-[ Kolay ] [ Orta ✓ ] [ Zor ]               three 72 pt buttons
-Kolay: yeni başlayanlar için.              label 18 inkSoft, changes with the selection
-
-[ Gelişmiş ayarlar          ⌄ ]            .quiet 56, collapsed by default
-    El listesi      Kolay Set (16 el)      inside: 60 pt rows, plain wording
-    El sırası       Sıralı / Karışık
-    Ortadan alma    4 hak
-    Açamama cezası  100 puan
-
-[      Oyuna Başla      ]                  .primary 68, pinned to the bottom
+Kaç kişi oynayacak?                        [ 3 kişi ] [ 4 kişi ✓ ] [ 5 kişi ]
+Bilgisayar ne kadar zorlu olsun?           [ Kolay ] [ Orta ✓ ] [ Zor ]
+   Çoğu oyuncu için uygun.                 one line about the selection
+Kaç el oynansın?                           [ Kısa 4 el ✓ ] [ Orta 8 el ] [ Uzun 16 el ]
+[ Gelişmiş ayarlar          ⌄ ]            collapsed: rule list, order, taking out of turn, penalties
+[      Oyuna Başla      ]                  .primary, pinned to the bottom
 ```
-Defaults: 4 players, Orta, Kolay Set 16, sıralı, current `RuleConfig()` values. First-ever game defaults to
-**Kolay** and, after “Oyuna Başla”, launches the interactive tutorial if `hasSeenTutorial == false`.
+* A selected option is gold with a dark border and a tick in its upper right corner, where it takes no room from the word.
+* Choices and buttons side by side are all as high as the highest of them.
+* Short games deal hands from the whole list that get harder one by one, and the last one is the finale of the list.
+* The first game ever starts at **Kolay** and offers the tutorial.
+* How strong the computers are was measured with simulated games, not guessed: an ordinary player wins about 42 % of 4-hand games
+  against three “Kolay” computers, 32 % against “Orta”, 16 % against “Zor”; 25 % would be even. `PlayabilityTests` keeps the order.
+* What is unfolded under “Gelişmiş ayarlar” rolls into sight; otherwise a tap at the lower edge seems to do nothing.
 
 ### 4.4 Game table — the spine
 
-Vertical space priority (highest first): **hand → coach banner → stage → hand toolbar → opponents → top bar
-→ table**. The table region is the only flexible one; it collapses to a 44 pt summary strip when the
-remainder falls below 90 pt. If the pinned stack still does not fit (Çok Büyük on a 667 pt screen), the
-cascade is: shrink hand cards by up to 15 % → opponents strip to 48 pt compact → never scroll the screen.
-
 ```
-┌──────────────────────────────────────────────────────┐
-│ [Çık]   El 3 / 16                            [ ? ]   │ 44  top bar, onFelt
-│         Bu el: 1 üçlü küt + 1 üçlü seri              │ 28  goal line, body 20
-├──────────────────────────────────────────────────────┤
-│  Ayşe          ▸ Mehmet         Zeynep               │ 64  opponents
-│  9 kart · açtı   11 kart          8 kart             │     label 18 + body 20
-├──────────────────────────────────────────────────────┤
-│  MASA                                                │ flex ≥ 160 (scrolls inside)
-│  Ayşe — üçlü küt        [7♠][7♥][7♣]                 │  meld cards 64 pt
-│  Ayşe — üçlü seri       [4♦][5♦][6♦]                 │  group caption label 18
-├──────────────────────────────────────────────────────┤
-│ ★ SIRA SİZDE — Bir kart çekin.                       │ 88  COACH BANNER
-│   ●Çek ──── ○Aç/İşle ──── ○At                        │     3-step progress, label 18
-├──────────────────────────────────────────────────────┤
-│                    STAGE (changes per step)          │ 76…190
-├──────────────────────────────────────────────────────┤
-│ [ Sırala ⌄ ] [ Otomatik Diz ] [ ↶ Geri Al ] [ İpucu ]│ 56  hand toolbar
-│ ELİNİZ (13 kart)                                     │ 24
-│  ┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐┌──┐                    │ 220 hand, 2 rows
-│    ┌──┐┌──┐┌──┐┌──┐┌──┐                              │
-└──────────────────────────────────────────────────────┘
+[Çık]            El 1 / 4             [ ? Yardım ]     button
+Bu el: 1 üçlü küt + 1 üçlü seri                        28   (online: the code of the table under it, 22)
+┌ Ayşe    ▮13 ┐ ┌ Mehmet  ▮7 ┐ ┌ Zeynep ▮13 ┐          60 or 90: the players
+│ attı 10♥    │ │ attı 4♥    │ │ attı 6♠    │
+┌──────────────────────────────────────────┐
+│ Mehmet’in grupları   [3 3 3] [5 6 7]     │           the only flexible part: 64 … rest
+└──────────────────────────────────────────┘
+┌ ★ Sıra sizde. Bir kart çekin.            ┐           104: COACH BANNER, two lines and three steps
+└   (Çek) › (Aç / İşle) › (At)             ┘
+┌──────────────────┐ ┌──────────────────┐
+│   Desteden çek   │ │   Yerden al (8♠) │             190: STAGE while somebody draws, 76 while she plays
+└──────────────────┘ └──────────────────┘
+[ Sırala ⌄ ] [ Otomatik Diz ] [ Geri Al ] [ İpucu ]    button (two rows on narrow phones)
+ELİNİZ (13 kart)
+ ▯▯▯▯▯▯▯                                               the hand, up to three rows
+ ▯▯▯▯▯▯▯
 ```
 
-**Top bar.** `Çık` is a labelled `.destructiveText` button in the top-left, 16 pt from the edge, and its
-confirmation says “Oyun kaydedilir, sonra devam edebilirsiniz.” `?` opens a 3-item sheet: “Bu elde ne
-gerekiyor?”, “Nasıl oynanır?”, “Baştan anlat”. The room code (online) sits under the goal line, 18 pt.
+**Everything fits, nothing scrolls away, nothing jumps.**
+1. The table is laid out for the worst case: 15 cards in her hand at 85 %, low plates, two lines of short groups. If that does not
+   fit, the whole table is drawn smaller in steps of 4 %, down to 56 % (Pro Max 0.96, iPhone Air 0.92, iPhone 16e 0.84, SE 0.72).
+2. Buttons do not get smaller with it: `button = max(56, 48 / scale)`.
+3. Her cards and the plates keep one size during her whole turn; they are worked out for the draw, the moment that needs the most
+   room (hand 100 / 95 / 90 / 85 %, then low plates). Only the groups in between grow and shrink.
+4. All heights with text in them are multiplied with the size of the letters. Below 420 pt × letters the tools take two rows.
+5. The table is at most 720 pt wide.
 
-**Opponents.** Name (label 18) + “%d kart” (body 20) + “açtı” when opened. Active opponent: `accent` ring,
-▸ before the name, and “oynuyor” instead of the card count. Bots show the word **Bilgisayar** under the
-name — never an emoji. Tapping an opponent does nothing (no accidental state).
+**Players** (`PlayerPlate`). Name, number of cards as a small card and a number, “açtı” with a tick, and **what they did last** with
+the card (“attı 9♣”, “desteden çekti”). The one whose turn it is has a gold ring. Computers say **Bilgisayar** until their first
+move — never an emoji. With a long name, or four others on a phone, every name gets the whole first line; on low plates the number of
+cards then stands beside the card that was thrown, without the word “attı” on any of them. All plates keep their lines on one level, and
+a little card that finds too little room gets smaller as a whole: its suit sign is never squeezed.
 
-**Table melds.** Grouped by owner, owner line = “Sizin gruplarınız” / “Ayşe’nin grupları” (label 18, onFelt).
-Each meld is a plate: `feltDeep` background, radius 16, cards at `meldCardWidth`, overlap ≤ 42 %, and a
-caption under it in plain Turkish (“üçlü küt”, “dörtlü seri”). When a hand card is selected, every meld that
-accepts it gets a `success` 4 pt border and a “+” badge; the others are unchanged (never dimmed).
-Collapsed state (during Çek on a small screen): one row, `“Masada 4 grup var — görmek için dokunun”`.
+**Groups on the table.** All of them are in sight at all times, because they are what she decides by: is this card of any use to me?
+They stand in the order of the players, beginning with her. How they look depends on the room:
 
-**Coach banner.** The single most important element. `accent` fill when it is her turn, `surface` when it is
-not. `onAccent` / `ink` text at headline 26 semibold, max 2 lines. Under it the three-step progress:
-`Çek → Aç/İşle → At`, current step filled, done steps ticked. When the banner is actionable (opening ready)
-the whole banner is the button and gains a chevron. It is an accessibility live region.
+| There is room for | The groups |
+|---|---|
+| all whole cards | Sorted by owner (“Sizin gruplarınız” / “Ayşe’nin grupları”), each on a plate with its name in plain Turkish. |
+| all small cards (`SmallCards`) | White cards with a large number over the suit, two to four rows of them. With few groups the numbers are as large as in her hand (34 pt), with many never less than 21. A long run shows all its cards as long as no card has to get smaller for it. After that the cards in the middle of a run of five or more only show their edge; its ends, where cards can be added, and its jokers can be read. |
+| neither (`MiniGroups`) | In short, see below: a crowded table while the others play. |
 
-Banner copy by state — see the `coach.*` keys in §9.3.
+While nobody has opened, the empty table shows what this hand asks for as pictures, and in the one hand that is won by opening first
+(three sets of four, §4.10) that rule. The pictures never stand there without their sentence: they would look like groups that somebody
+has put down. Where there is no room for both, the sentence stands alone. Nothing scrolls. When a card of hers is
+selected, every group that takes it gets a gold frame and a “+”; only these are buttons, at least 48 high on the glass. A tap anywhere
+else on the small cards opens all groups with whole cards. The table keeps its height, so nothing below it moves.
 
-**Stage** (the only place with actionable controls, max 3):
+Measured over 60 games of four hands: in her turn there is room for whole cards in 15 to 32 % of the positions and for small cards in
+nearly all others. With whole cards only, some groups were out of sight in four of five positions.
 
-| Step | Stage content | Height |
+```
+┌──────────────────────────────────────────┐
+│ [3♥♠♦] [567♠] [K♠♦♣♥] [+ 3…9♦]         › │   in short: a set names its number once, a run its suit
+│ [10JQ♥] [8★♣]  2 grup daha               │   the group with the “+” takes the card she has picked
+└──────────────────────────────────────────┘
+```
+
+White labels with the letters of the cards in their colours, 17 pt or as much larger as there is room (up to 30). A run of five or
+more says where it begins and where it ends. What does not fit is counted (“2 grup daha”), but never a group that takes her card. The
+whole strip is one button that opens all groups with whole cards. Played by the computers, the first hand has up to nine groups in
+most rounds; eight fit on a phone of 360 × 800.
+
+**Coach banner.** The most important element. Gold when it is her turn, white when it is not. One sentence, at most two lines, and
+the three steps `Çek › Aç / İşle › At`. It says how far she is (“Açmak için 2 kart eksik”), what she could do, and what is not
+possible and why. When it can be pressed it has an arrow. It is an accessibility live region.
+With one card left it says that this card wins the hand (“Son kartınız! Atın ve eli bitirin.”), also when it is a joker: then the
+points of the others count twice, so it does not ask whether she is sure, as it does before.
+
+**Stage** — the only place with something to press:
+
+| Moment | Content | Height |
 |---|---|---|
-| Çek (my turn) | two 104 pt cards side by side, each with a full-width button under it: `Desteden çek` (shows the remaining count) and `Yerden al (7♥)`. Plus a **permanently reserved** third row for `Ortadan al (7♥) · +1 kart çekersiniz` with a countdown ring | 190 |
-| Çek (not my turn) | the same two cards, not tappable, plus “Ayşe oynuyor…” — layout never shifts | 190 |
-| Aç (can open) | `.ready` button `Açılışı göster` (full width) + `.quiet` `Kendim dizeyim` | 76 |
-| Aç (cannot yet) | nothing; the banner explains what is missing | 0 |
-| İşle / At | `.primary` `7♥ kartını at` (appears only when exactly one card is selected) + `.quiet` `Vazgeç` | 76 |
-| El sonu | result panel (below) covers the screen | — |
+| Her draw | two gold tiles: `Desteden çek` with the number of cards left, `Yerden al (7♥)` with who threw it | 190 |
+| Her draw, deck empty | The thrown cards are the next deck, twice in a hand. The tile counts them already; in one of five games it said “0 kart kaldı”, as if she could not draw. With really nothing left (1 to 4 % of the hard hands) it says `Eli bitir`, because that is what it does. | 190 |
+| Somebody else’s turn | the same two tiles, dark. She may tap the thrown card to ask for it. | 190 |
+| Asked for a thrown card | `Kartı al` / `İstemiyorum` take the place of the deck and fill it, the card stays where it is; online with a ring of 8 s. What it costs is on the button that takes it (“Fazladan 1 kart çekersiniz”), how often she still may is under the question in the banner. | 190 |
+| Her play, groups ready | `Açılışı göster` / `Yeni grubu göster` + `Kendim dizeyim` | 76 |
+| Her play, card selected | `7♥ kartını at` + `Vazgeç` | 76 |
+| Her play, otherwise | deck and pile, small | 76 |
 
-**Discard is two taps, always.** Tap the card (it lifts) → the stage button names it → tap the button.
+**Discard is two taps, always.** Tap the card (it lifts) → the button names it → tap the button.
 
-**Opening tray** (`OpeningTrayView`) slides up over the table region, never over the hand:
+**Who gets a thrown card.** The person in turn first. If they draw from the deck, the others may have it for one more card from the
+deck, the nearest first. Computers wait until she has decided. Offline there is no clock.
+
+**Opening tray** (`OpeningTrayView`) opens over the table, never over the hand:
 ```
-Açılış Tepsisi                                  headline 26
-Bu el için gereken:                             body 20
-  ✓ üçlü küt        7♠ 7♥ 7♣
-  ✗ üçlü seri       bir kart eksik              warning colour + words
+Açılış Tepsisi                                  [ Kapat ]
+Bu el için gereken:
+(✓ üçlü küt) (○ üçlü seri)
 ┌ 1. grup ────────────┐ ┌ 2. grup ────────────┐
-│ [7♠][7♥][7♣]        │ │ [4♦][5♦] [ + ]      │  trayCardWidth 84
-│ üçlü küt — tamam ✓  │ │ bir kart daha lazım │
+│ [7♠][7♥][7♣]        │ │ [4♦]                │
+│ ✓ üçlü küt          │ │ eksik kart var      │
 └─────────────────────┘ └─────────────────────┘
-[ Yeni grup ]  [ Yardım et ]
-[         Masaya aç          ]                  .ready 68 — shown even when not yet
-Sıralı üçlü eksik                               possible, with the reason under it
-[ Kapat ]
+[         Masaya aç          ] [ Yardım et ]     always in sight, below the plates
+üçlü seri eksik                                  the reason, in words
 ```
-Guided path (default, 2 taps): banner “Açılışınız hazır! Göstereyim mi?” → tray pre-filled by
-`Advisor.hint` → “Masaya aç”. **Never auto-commit.** Manual path: tap a card in the hand → it flies into
-the current plate; “Yeni grup” starts the next; tapping a card in a plate returns it to the hand. Plates
-validate live via `Meld.make` and say, in words, `tamam` / `bir kart daha lazım` / `bu kartlar birlikte
-olmaz — aynı işaretten sıralı olmalı`. Cards used in a plate stay visible in the hand with a “tepside”
-ribbon.
+A tapped card goes to the plate **where it fits** (`TrayRules`), or starts a new one; she never has to choose a plate first, but she
+can. Cards stay in the hand with a gold “tepside” ribbon. The guided path takes two taps: “Açılışı göster”, “Masaya aç”.
+**Nothing goes to the table by itself.** After opening, the same tray puts down further groups (“Yeni Grup”); once a group is
+complete, `Bir grup daha ekle` stands where `Yardım et` was. Arabitiş: “Tüm
+kartlarınız gruplara girmeli, en fazla 1 kart atabilirsiniz.”
 
-Arabitiş (`contract.goOutFromHand`): checklist becomes “Tüm kartlarınız gruplara girmeli, en fazla 1 kart
-atabilirsiniz.”, the leftover sits in a labelled `atılacak kart` slot, and the button reads `Elimi bitir`.
+**Lay-off.** Select a card → groups that take it light up → tap the group. Two possibilities ⇒ a panel with **two pictures**.
+Joker swap is always announced in the banner.
 
-**Lay-off.** Select a card → legal melds light up → tap the meld. One option ⇒ done, no dialog. Two options
-⇒ a sheet showing **two pictures** of the resulting group (card at the front vs. at the back) with the
-caption “Başa eklensin” / “Sona eklensin” under each picture — pictures first, words second. Joker swap is
-always announced in the banner: “Jokeri aldınız. Bu jokeri bu turda kullanamazsınız.”
+**Leaving.** `Çık` asks once and says that the game is saved. Android’s back gesture closes the tray first, then asks the same.
+`? Yardım`: what this hand needs, how to play, points, rules, tutorial; online also “Oyuncuyu bildir ve engelle”.
+
+**Panels** (`SheetPanel`: help, what this hand needs, points, all groups, front or back) are drawn by the app in both apps: in the
+middle of the dimmed table, as high as what is in them, the title at the left and `Kapat` always at the right of it. VoiceOver and
+TalkBack read the panel (or the question) and not what lies behind it. No system sheets over the table: they open half-way, are closed
+with a swipe nobody explains, and the script that plays the app could not read what was in them.
 
 ### 4.5 Hand area
 
-See §5 for the interaction spec. Visual: `feltDeep` rail, rounded 20, 8 pt inset. Header line “ELİNİZ
-(13 kart)” label 18 onFelt. Toolbar above the header (so it is far from the cards and cannot be mis-hit):
-`Sırala ⌄` (menu: Sayıya göre / Renge göre), `Otomatik Diz`, `↶ Geri Al`, `İpucu` — four `.quiet` buttons,
-56 pt, each with a word; icons are decorative. On 375 pt screens the toolbar wraps to two rows of two.
+See §5. Visual: `feltDeep` rail, rounded 20, 8 pt inset, “ELİNİZ (13 kart)” above the cards. The tools are above the header, far from
+the cards: `Sırala ⌄`, `Otomatik Diz`, `Geri Al`, `İpucu` — four quiet buttons with words, two rows of two on narrow phones. While a
+card is selected the first two become `← Sola taşı` / `Sağa taşı →`.
 
 ### 4.6 Result (end of hand)
 
-Full-screen panel over the table, `surface`, radius 24, 24 pt margins. **No auto-advance, ever.**
+A panel over the table, after the last card has landed. **No auto-advance, ever.**
 ```
-El bitti                                   title 30
-Ayşe eli bitirdi                           headline 26
-Jokerle bitti — puanlar iki katı           body 20, accent chip
-
-Siz          42 puan      + 100 açamadı    number 22 per row, 60 pt rows
-Ayşe          0 puan
-Mehmet       18 puan
-Zeynep       31 puan
-
-[      Sonraki El      ]                   .primary 68
-[    Puan Tablosu      ]                   .secondary 60
+(A)  El bitti
+     Ayşe eli bitirdi
+( Jokerle bitti — puanlar iki katı )             only when it applies; “Başka açan olmadı — puanlar iki katı”
+                                 Bu el   Toplam
+Ayşe      önde                      +0       42   sorted by the total, the leader in gold
+Mehmet    açamadı +100            +248      248
+Siz       açamadı +100            +254      271
+[      Sonraki El      ]                         what the next hand needs is part of the button, so it is
+[   3. el · 3 üçlü seri ]                         in sight on the smallest phone too
+[    Puan Tablosu      ]
 ```
-Online non-host: the primary button is replaced by the sentence “Ev sahibinin devam etmesi bekleniyor…”.
-Game over: 🏆 + “Kazanan: Ayşe” + “En düşük puan kazanır”, then `Yeniden Oyna` and `Ana Sayfa`.
+When the deck ran out, nobody has finished the hand. Then it says “Ayşe eli kazandı”, and below it why: the smallest hand wins.
+Online, everybody but the host reads “Masa sahibinin devam etmesi bekleniyor…” instead of the button.
+Game over: the winner, the ranking with hands won (“En düşük puan kazanır” stands in the line of the column title), then
+**`Bir El Daha`** (one more hand with the same people, the points go on), `Yeniden Oyna`, `Ana Sayfa`, `Puan Tablosu`.
+**Everybody's row is in sight on the smallest phone, also with five players**: a row is 50 high and its note always one line. Where
+that is still too high, the panel gets tighter: one line for the title, no margin inside the rows, and
+`Puan Tablosu` stands beside the main button instead of below it. Where large letters do not let even that fit, the panel looks as
+usual and the list scrolls to her own row by itself. The picture tests complain when a row is out of sight.
 
 ### 4.7 Scoreboard
 
@@ -509,57 +564,65 @@ Game over: 🏆 + “Kazanan: Ayşe” + “En düşük puan kazanır”, then `
 Puan Tablosu                               title 30
 En düşük puan kazanır                      body 20 inkSoft
 
-        Siz   Ayşe  Mehmet  Zeynep         header row, label 18
-1. el    12     0     34      22           60 pt rows, number 22
-2. el   100    18      0      45           tap a row → detail sheet
-─────────────────────────────
-Toplam  112    18     34      67           bold, accent background row
+El    Siz    Ayşe   Mehmet  Zeynep         header row, label 18; the first column is narrow, the names get the room
+1.     12      0      34      22           60 pt rows, number 22
+2.    100     18       0      45           tap a row → that hand in detail
+┌─────────────────────────────────┐
+│ Toplam                          │        bold, accent background; the word stands above the totals
+│     112     18      34      67  │
+└─────────────────────────────────┘
 ```
-Detail sheet for a hand: contract name in plain words, who finished, the multiplier **in words** (“Jokerle
+When a name is wider than its column (five at the table, large letters), every second name stands a line higher, with a thin line down
+to its numbers; so a name may be as wide as two columns.
+
+One hand in detail: contract name in plain words, who finished, the multiplier **in words** (“Jokerle
 bitti — puanlar iki katı”), each player’s remaining cards as real card pictures, and the +100 penalty
 shown as its own line. This is the feature the standalone scoreboard apps exist for; it must be perfect.
 
 ### 4.8 Settings
 
-Paper screen, 60 pt rows, every control labelled with words.
+Paper screen, every question in its own panel, every answer a word on a button.
 ```
-Ayarlar
+Kart boyutu             [ Normal ✓ ] [ Büyük ] [ Çok Büyük ]        two sample cards at the chosen size
+Dört renkli deste       [ Evet ✓ ] [ Hayır ]                        four sample cards; which suit has which colour
+Oyun hızı               [ Yavaş ✓ ] [ Normal ] [ Hızlı ]            Yavaş: bilgisayar düşünürken acele etmez.
+Ortadan alma sorusu     [ İşime yararsa sor ✓ ] [ Her seferinde sor ]
+Dil                     [ Telefon dili ✓ ] [ Türkçe ] [ English ]
+Sesler                  [ Evet ✓ ] [ Hayır ]
+Titreşim                [ Evet ✓ ] [ Hayır ]
+Engellenen oyuncular    Ahmet  [ Engeli kaldır ]                    only when there is somebody
+Hesap                   who is signed in · [ Hesabı sil ]           only with an account
 
-Kart boyutu                     [ Normal ✓ ] [ Büyük ] [ Çok Büyük ]
-   ┌──┐ live sample card at the chosen size, updates instantly
-
-Dört renkli deste               [ Açık ✓ ]     toggle 60 pt
-   ♠ siyah  ♥ kırmızı  ♣ yeşil  ♦ mavi         live sample row
-
-Oyun hızı                       [ Yavaş ✓ ] [ Normal ] [ Hızlı ]
-   Yavaş: bilgisayar düşünürken acele etmez.
-
-Dil                             [ Telefon dili ✓ ] [ Türkçe ] [ English ]
-Sesler                          [ Açık ✓ ]
-Titreşim                        [ Açık ✓ ]
-
-[ Oyunu baştan anlat ]          .secondary 60  → tutorial
-[ Kurallar ]                    .secondary 60  → rules
+[ Oyunu baştan anlat ] [ Kurallar ]                                 tutorial and rules
+[ Kullanım Koşulları ] [ Gizlilik Politikası ] [ Destek ve iletişim ]    web pages
 Kartlar her elde rastgele dağıtılır. Bilgisayar sizin kartlarınızı görmez.
 Sürüm 1.0
 ```
 
 ### 4.9 Interactive tutorial
 
-A real game on a scripted deal (`Tutorial.scriptedState`), 7 steps, one concept each. Dimmed backdrop with
-a spotlight cut-out around the element in question, a `surface` bubble with **one sentence** (body 20) and
-two buttons: `Devam` (.primary 68) and `Geç` (.quiet 56). Every step waits for the real gesture; the
-tutorial never plays for her.
+A real game on a prepared deal (`Tutorial.lessonState`), 7 steps, one concept each. It opens by itself before the first game and is
+drawn with the parts of the real table (piles, coach banner, hand, groups), so nothing looks different when she plays. The tray takes
+the place of everything above her cards, as it does at the table. Dimmed backdrop with a spotlight cut-out around the element in question, a `surface` bubble with one or two short sentences (body 20)
+and up to two buttons: `Devam` (.primary 68) and `Anlatımı geç` (.quiet 56). The tutorial never plays for her. The deck and the pile are
+prepared, so the card she takes is the one she saw.
 
-| # | Spotlight | Copy (TR) |
-|---|---|---|
-| 1 | hand | “Bunlar sizin kartlarınız. İstediğiniz zaman parmağınızla sürükleyip yerlerini değiştirebilirsiniz.” |
-| 2 | goal line | “Her elin bir hedefi var. Bu elde bir üçlü küt ve bir üçlü seri gerekiyor.” |
-| 3 | deck + discard | “Sıra sizde. Önce bir kart çekin: kapalı desteden ya da yerdeki karttan.” |
-| 4 | Otomatik Diz | “Kartlarınızı tek dokunuşla düzenleyebilirim. Deneyin.” |
-| 5 | coach banner | “Açılışınız hazır olduğunda burası sararır ve size söyler.” |
-| 6 | tray | “Grupları burada görüyorsunuz. ‘Masaya aç’ deyince kartlar masaya gider.” |
-| 7 | hand + stage | “Son olarak bir kart atın, sıra diğer oyuncuya geçsin. Hepsi bu kadar!” |
+**She can never be stuck.** Steps that only show something (1, 2, 5) have `Devam` from the start; every other step says exactly what to
+tap. Once she has done it, the light goes to what came of it, one sentence says so, and `Devam` appears. (Before, step 1 showed nothing but “Geç” until she had touched a card, and nobody told her
+so.) In step 5 the gold banner itself leads straight to step 6.
+
+| # | Spotlight | Copy (TR) | Goes on with |
+|---|---|---|---|
+| 1 | hand | “Bunlar sizin kartlarınız. İstediğiniz zaman parmağınızla sürükleyip yerlerini değiştirebilirsiniz.” | Devam |
+| 2 | goal line | “Her elin bir hedefi var. Bu elde bir üçlü küt (üç aynı sayı) ve bir üçlü seri (aynı işaretten sıralı üç kart) gerekiyor.” | Devam |
+| 3 | deck + discard | “Sıra sizde. Önce bir kart çekin: kapalı desteye ya da yerdeki karta dokunun.” | drawing |
+| | then her hand, the new card in a frame | “Güzel! Çektiğiniz kart elinize eklendi, en sonda duruyor.” | Devam |
+| 4 | Otomatik Diz | “Kartlarınızı sizin yerinize dizebilirim. ‘Otomatik Diz’ düğmesine dokunun.” | the button |
+| | then her hand | “Güzel! Kartlarınız gruplandı. Her grubun adı altında yazıyor.” | Devam |
+| 5 | coach banner | “Açılışınız hazır olunca burada yazar. Gruplarınızı görmek için buraya dokunun.” | the banner, or Devam |
+| 6 | tray | “Gruplarınız burada hazır. Kartları masaya koymak için ‘Masaya aç’ düğmesine dokunun.” | Masaya aç |
+| | then her groups on the table | “Açtınız! Gruplarınız artık masada, herkes görüyor.” | Devam |
+| 7 | hand + stage | “Son olarak bir karta dokunun ve düğmeyle atın. Sonra sıra diğer oyuncuya geçer. Hepsi bu kadar!” | throwing a card |
 
 Skippable at every step; re-openable from Settings and from the in-game `?`. On finish set
 `hasSeenTutorial = true` and offer “Gerçek oyuna başla”.
@@ -571,14 +634,57 @@ raw sentences:
 1. Oyunun amacı (2 sentences + the “en düşük puan kazanır” line)
 2. Küt nedir? (picture: 7♠ 7♥ 7♣)
 3. Seri nedir? (picture: 4♦ 5♦ 6♦)
-4. Çift nedir?
-5. Bir tur nasıl geçer? (Çek → Aç/İşle → At diagram, the same three chips as the coach banner)
-6. Açmak (ilk turda açılamaz; ilk açılışta joker yok)
+4. Çift nedir? (masadaki bir çifte işareti farklı üçüncü bir kart eklenince küt olur)
+5. Bir tur nasıl geçer? (Çek → Aç/İşle → At diagram, the same three chips as the coach banner; what happens when the deck runs out)
+6. Açmak (ilk turda açılamaz; ilk açılışta joker yok; “üç dörtlü küt” isteyen eli ilk açan kazanır)
 7. İşlemek (açtıktan 1 tur sonra)
-8. Ortadan almak (+1 kart, el başına en fazla 4)
-9. Joker (25 puan; masadaki jokeri gerçek kartla değiştirebilirsiniz)
-10. Puanlar (As 11, J/Q/K 10, joker 25, açamayan +100, jokerle bitişte iki katı)
-11. El listesi (the chosen rule set’s hands, numbered, plain names)
+8. Açtıktan sonra yeni küt ve seri de açılabilir (sonraki turlarda)
+9. Ortadan almak (+1 kart, el başına en fazla 4)
+10. Joker (25 puan; masadaki jokeri gerçek kartla değiştirebilirsiniz)
+11. Puanlar (As 11, J/Q/K 10, joker 25, açamayan +100, jokerle bitişte iki katı)
+12. El listesi (the chosen rule set’s hands, numbered, plain names)
+
+**Every hand can be won.** “Altı çift” and “üç dörtlü küt” take twelve cards. One card was left, and neither a pair nor a full set of
+four took it: everybody had opened, and the hand went on for 42 rounds until the deck had run out three times. Now a pair grows into a
+set like any group on the table, which ends “altı çift” after about five rounds, and full sets, which really take nothing, are won by
+the first to open. `PlayabilityTests.testEveryContractCanBeFinished` plays every hand of all four lists.
+
+### 4.11 Playing online
+
+```
+Online Oyun     [ Rastgele Masa Bul ]            strangers; computers take the empty seats
+                [ Arkadaşlarla Masa Kur ]        opens the rules and [ Masayı Kur ]; then a code of five letters to send
+                [ Kodla Katıl ]
+Rastgele Masa   Oyuncular aranıyor · Oyun 14 saniye içinde başlıyor · [ Hemen Başlat ]
+Arkadaş Masası  code + [ Arkadaş Davet Et ], how many computers (1–3), who is there, [ Oyunu Başlat ]
+Misafir         “Online oynamak için bir kez giriş yapmanız gerekir.” + the sign-in buttons and the terms, right here
+```
+* The phone of the person who opened the table is the referee. The others only ever receive what they may see.
+* A messenger copies only whole messages. So the field takes the whole invitation (“Bir El Daha’da masama katıl! Kod: PANA7”) and keeps the
+  code. Its button appears when the code is complete, above the keyboard; the key of the keyboard does the same.
+* A table for friends that is closed takes its code with it. So the host who is still alone there is asked first (“Masa kapatılsın mı?
+  Gönderdiğiniz kod artık çalışmaz.”), and the page cannot be pulled down by accident. Everybody else can come back with the same code.
+* **Nobody who is doing something is hurried** (`TurnWatch`). The others must not wait for ever for a phone that lies on a table, but a
+  slow player is not an absent one. So as long as she touches her cards, her phone asks the referee for more time by itself, twice 60 s,
+  and she sees nothing of it. Whoever looks at the tray or at a panel is given longer between two touches. Only somebody who does
+  nothing is reminded, with the signal of her turn and a number that is true: “30 saniye kaldı — Biraz daha zaman ver”. Any touch is
+  the answer. The tray and the panels cover the banner; there the same sentence takes the place of the top row, and nothing else moves.
+  A turn that ran out makes only the *beginning* of the next one short: with her first move it is a normal turn again. (Before, one slow
+  turn made all the following ones 30 s long, and the banner said so instead of what to do.) When the computer has thrown a card for her,
+  the banner says which one until her next turn.
+* When somebody leaves or stays away, a computer plays their seat; nobody waits. The others are told who has left, once, while it
+  is not their own turn ("Ayşe ayrıldı. Yerine bilgisayar oynuyor."). When the referee leaves, the table closes and
+  everybody is told.
+* **A closed app is not leaving.** Phones close apps in the background, for a call or for want of memory. The table is remembered on the
+  phone (`TableMemory`; on the phone of the referee with the whole game), and Home shows the way back for as long as the table is open, at most
+  half an hour. The same seat, the same cards; the person in turn gets the full time again when it was the referee who was gone. After
+  half an hour the referee’s table is closed for everybody. It works in the lobby too: the code is sent with another app.
+* **Strangers see nothing of her but her first name.** A Google account brings the full name along; the app cuts it, and never falls
+  back to the email address. A name she typed herself stays as it is. There is no chat. `Bildir` stands next to every other person before the game and in
+  `? Yardım` during it. It asks once and then does both: the report goes to us, and the person is blocked **on this phone only** — the
+  name becomes “Oyuncu 2” at once, and random tables where they sit are left out. Settings can undo it. Nobody is told.
+* Names with rude words are shown as “Oyuncu 2” without anybody having to do anything (`NameRules`).
+* Signing in says which terms are accepted and links to them.
 
 ---
 
@@ -587,24 +693,35 @@ raw sentences:
 ### 5.1 Layout algorithm — `HandLayout`
 
 ```
-W        = containerWidth − 32                       // 16 pt gutters
+W        = containerWidth − 16                       // 8 pt inside the rail
+n        = the most cards she holds in this turn     // the drawn card takes a free place, no other card moves
 cardW    = cardScale.width  (96 / 112 / 128)
 minStep  = max(34, 0.36 × cardW)                     // 34 pt = the corner index block
 maxPerRow = floor((W − cardW) / minStep) + 1
 rows      = min(3, ceil(n / maxPerRow))
 perRow    = ceil(n / rows)                           // rows are balanced, last row is the shortest
-step      = min(0.62 × cardW, (W − cardW) / max(1, perRow − 1))
+step      = min(0.86 × cardW, (W − cardW) / max(1, perRow − 1))   // the whole width is used: the wider, the better to tap
 stepFloor = 0.32 × cardW                             // only reached at 3 rows + Çok Büyük
 rowStepY  = 0.62 × cardH                             // lower rows cover the BOTTOM of the row above,
                                                      // so every corner index stays visible
 handHeight = (rows − 1) × rowStepY + cardH + 24      // 24 = lift room for the selected card
+             + 28 × letters + 16                      // header and rail; groups with captions: + 30 a row
 ```
-Worked cases at W = 361:
-| Scale | cards | rows × perRow | step | height |
+Worked cases for 14 cards (a turn before she has opened), height without header and rail:
+| Phone | Scale | rows × perRow | step | height |
 |---|---|---|---|---|
-| Normal 96 | 16 | 2 × 8 | 37.9 | 220 |
-| Büyük 112 | 16 | 3 × 6 | 49.8 | 356 |
-| Çok Büyük 128 | 16 | 3 × 6 | 46.6 | 408 |
+| 393 pt, W 345 | Normal 96 | 2 × 7 | 41.5 | 242 |
+| | Büyük 112 | 3 × 5 | 58.3 | 375 |
+| | Çok Büyük 128 | 3 × 5 | 54.3 | 425 |
+| 440 pt, W 392 | Normal 96 | 2 × 7 | 49.3 | 242 |
+| tablet, W 672 | Normal 96 | 1 × 14 | 44.3 | 158 |
+
+On phones the table is often drawn smaller than 1:1 (§4.4); the cards then overlap less, not more. `HandLayoutTest` (Android) checks
+that every card stays inside, shows at least 34 pt and does not move when a card is drawn; both apps use the same numbers.
+
+An arranged hand (§5.5) is packed group by group. Every row takes room from the table, so it gets as few rows as possible while at
+least 0.46 of each card shows; only a hand that would need more than three rows goes down to 0.30. After that the cards move apart, up
+to 0.86, as long as no further row is needed.
 
 Rows are **filled left to right, top row first**, and the order is the player’s order — a drag that crosses
 a row boundary is legal and lands where the indicator says.
@@ -649,11 +766,12 @@ One tap re-orders the hand into groups with **visible gaps** between them and a 
 [ 7♠ 7♥ 7♣ ]   [ 4♦ 5♦ 6♦ ]   [ 🂿 ]    [ K♠ 9♣ 3♥ ]
   üçlü küt       üçlü seri      joker     tek kartlar
 ```
-* A group that is one card short of what the contract needs shows a **dashed empty slot** captioned
-  `bir kart eksik` — she instantly knows what to look for in the discard pile.
-* Gap between groups = `1.6 × step`; the caption is `label 18` on the rail.
+* A group that is one card short of what the contract needs ends with a **dashed empty slot**, and its caption says
+  `bir kart eksik` instead of the name of the group — she instantly knows what to look for in the discard pile.
+* Gap between groups = `max(14, 0.24 × cardW)`; the caption is `label 18` on the rail. A group that goes on in the next row
+  has its caption there too: the one above it belongs to other cards.
 * It never changes which cards she holds, and it is always undoable.
-* It is offered again as a chip inside the coach banner after every draw.
+* The room for one more card is kept while she waits, so the cards do not shrink when she draws.
 
 **Algorithm** — `Solver.arrangeHand(hand:contract:config:) -> HandArrangement` (pure, deterministic,
 unit-tested in `AmerikanoCore`):
@@ -685,646 +803,89 @@ Two stacks, both always visible as one **↶ Geri Al** button:
 
 ### 5.7 Never move cards under her finger
 
-* A drawn or claimed card is appended to the **end** of her order with a “yeni” badge for 3 s. Nothing else
-  moves.
+* A drawn or claimed card is appended to the **end** of her order with a “yeni” badge for 3 s. Nothing else moves. The badges
+  lie above the cards: when two come at once, the second would cut the word on the first.
 * Cards in the tray keep their place in the hand with a “tepside” ribbon. They are never faded or removed.
 * No implicit re-sort, ever.
 
 ---
 
-## 6. Shared contract
+## 6. Where things are
 
-Everything in this section is **frozen API**. Names and signatures are exactly as written. If you need a
-change, the change is made here first.
+| What | iPhone / iPad | Android |
+|---|---|---|
+| Rules, computers, hints, tray, online policy | `Packages/AmerikanoCore` | `android/core` — a port; both must replay the recorded games in `Packages/AmerikanoCore/Golden` exactly |
+| Colours, letters, sizes, buttons | `App/Views/Theme.swift`, `Components/ShellComponents.swift` | `ui/Theme.kt`, `ui/Shell.kt` |
+| Cards, logo | `CardView.swift`, `MeldView.swift`, `LogoView.swift` | `ui/CardView.kt`, `ui/MeldView.kt`, `ui/Logo.kt` |
+| The table | `GameView.swift`, `GameStage.swift`, `PlayerPlate.swift`, `HandView.swift`, `SmallCards.swift`, `MiniGroups.swift`, `OpeningTrayView.swift`, `TableMotion.swift` | `game/*` |
+| Other screens | `App/Views/*` | `screens/*` |
+| Referee, saved game | `App/Session` | `session/*` |
+| Sign-in, tables on the server, the way back to a table, blocked people | `App/Services` | `online/*` |
+| All texts | `App/Localization/L10n.swift` | `text/L10nTable.kt`, generated from it by `Tools/make_android_strings.py` |
+| Sounds, icon | `App/Sounds`, `Assets.xcassets` | the same files, copied by the build |
 
-### 6.1 `AppSettings` — `App/Settings/AppSettings.swift` (FOUNDATION)
-
-```swift
-import SwiftUI
-
-public enum CardScale: String, CaseIterable, Codable {
-    case normal, large, extraLarge
-    var handWidth: CGFloat   { switch self { case .normal: 96; case .large: 112; case .extraLarge: 128 } }
-    var meldWidth: CGFloat   { switch self { case .normal: 64; case .large: 72;  case .extraLarge: 80 } }
-    var pileWidth: CGFloat   { switch self { case .normal: 104; case .large: 116; case .extraLarge: 128 } }
-    var trayWidth: CGFloat   { switch self { case .normal: 84; case .large: 96;  case .extraLarge: 108 } }
-    var titleKey: String     { "settings.card" + rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
-}
-
-public enum GameSpeed: String, CaseIterable, Codable {
-    case slow, normal, fast
-    var botDelay: ClosedRange<Double> {
-        switch self { case .slow: 1.6...2.4; case .normal: 1.0...1.5; case .fast: 0.4...0.7 }
-    }
-    var animation: Double  { switch self { case .slow: 1.35; case .normal: 1.0; case .fast: 0.7 } }
-    var claimWindow: Double { switch self { case .slow: 8; case .normal: 6; case .fast: 4 } }
-}
-
-public enum AppLanguage: String, CaseIterable, Codable { case system, tr, en }
-
-@MainActor
-final class AppSettings: ObservableObject {
-    static let shared = AppSettings()
-
-    @Published var cardScale: CardScale      { didSet { save() } }   // default .normal
-    @Published var fourColorDeck: Bool       { didSet { save() } }   // default true
-    @Published var gameSpeed: GameSpeed      { didSet { save() } }   // default .slow
-    @Published var language: AppLanguage     { didSet { save() } }   // default .system
-    @Published var soundOn: Bool             { didSet { save() } }   // default true
-    @Published var hapticsOn: Bool           { didSet { save() } }   // default true
-    @Published var hasSeenTutorial: Bool     { didSet { save() } }   // default false
-
-    var resolvedLanguage: AppLanguage        // .system → tr if the phone is Turkish, else .en
-    var locale: Locale                       // for Text(_:) date/number formatting
-}
-```
-Storage: one JSON blob under `UserDefaults.standard` key `"settings.v1"`. Every screen declares
-`@EnvironmentObject var settings: AppSettings` so a language or card-size change re-renders it.
-
-### 6.2 `Theme` — `App/Views/Theme.swift` (FOUNDATION)
-
-`Theme.swift` must not import `AmerikanoCore` (the icon generator compiles it on macOS).
-
-```swift
-enum Theme {
-    // Colours — §3.1, every token from that table, e.g.
-    static let canvas, canvasDeep, surface, ink, inkSoft, line: Color
-    static let primary, primaryPressed, onPrimary, accent, onAccent: Color
-    static let success, warning, danger: Color
-    static let felt, feltDeep, feltEdge, onFelt: Color
-    static let cardFace, cardInk, cardBack, cardEdge: Color
-    static func suitColor(_ suitRawValue: Int?, fourColor: Bool) -> Color   // Suit.rawValue, nil = joker
-    static let feltGradient: LinearGradient
-
-    // Type — §3.2
-    static func display(_ s: CGFloat = 40) -> Font
-    static let title, headline, body, bodyStrong, button, buttonLarge, label, number, small: Font
-
-    // Metrics — §3.3
-    enum M { static let xs, s, m, l, xl, xxl, gutter: CGFloat
-             static let minTap, buttonPrimary, buttonSecondary, buttonQuiet: CGFloat
-             static let coachBanner, radiusChip, radiusButton, radiusPanel, radiusTray: CGFloat }
-
-    static func anim(_ base: Double = 0.3) -> Animation   // multiplied by gameSpeed.animation,
-                                                          // returns .linear(0) under Reduce Motion
-}
-
-struct PrimaryButtonStyle: ButtonStyle { init(tint: Color = Theme.primary, text: Color = Theme.onPrimary) }
-struct ReadyButtonStyle: ButtonStyle {}
-struct SecondaryButtonStyle: ButtonStyle {}
-struct QuietButtonStyle: ButtonStyle {}
-struct OnFeltButtonStyle: ButtonStyle {}
-struct DestructiveTextButtonStyle: ButtonStyle {}
-struct PanelBackground: ViewModifier {}          // surface + radiusPanel + shadow
-struct FlowLayout: Layout { var spacing: CGFloat = 8 }   // unchanged, moved here
-```
-`App/Views/Components/Feedback.swift` (FOUNDATION) holds everything UIKit-only, so `Theme.swift` stays
-compilable on macOS for the icon generator:
-```swift
-enum Feedback { static func tap(); static func success(); static func deal(); static func discard() }
-var reduceMotion: Bool      // UIAccessibility.isReduceMotionEnabled
-```
-Any iOS-only API inside `Theme.swift` (there should be none) must be wrapped in `#if canImport(UIKit)`.
-
-### 6.3 `L10n` — `App/Localization/L10n.swift` (FOUNDATION)
-
-```swift
-func L(_ key: String) -> String
-func L(_ key: String, _ args: CVarArg...) -> String        // String(format:) with positional specifiers
-
-enum L10n {
-    static func string(_ key: String) -> String
-    static func contractPhrase(_ contract: Contract) -> String   // "1 üçlü küt + 1 üçlü seri"
-    static func groupName(kind: GroupKind, size: Int) -> String  // "üçlü küt" / "dörtlü seri" / "çift"
-    static func cardName(_ card: Card) -> String                 // VoiceOver: "Maça yedi", "Joker"
-    static func possessive(_ name: String) -> String             // TR vowel harmony: Ayşe→Ayşe’nin,
-                                                                 // Mehmet→Mehmet’in, Kemal→Kemal’in;
-                                                                 // returns name unchanged when language == .en
-    static let tr: [String: String]
-    static let en: [String: String]
-}
-```
-* A missing key returns `"⚠️" + key` in DEBUG and `key` in release. Builders who need a new key **do not
-  edit `L10n.swift`** — they request it from the integrator, who adds it to the table in §9.
-* `Contract.name` (a Turkish literal in the engine) is used only as a fallback; the UI always renders
-  `L10n.contractPhrase(contract)`.
-
-### 6.4 `LogoView` — `App/Views/LogoView.swift` (FOUNDATION)
-
-```swift
-struct LogoView: View {
-    enum Style { case full, mono(ink: Color, paper: Color) }
-    init(size: CGFloat, style: Style = .full)
-}
-struct Wordmark: View { init(size: CGFloat, showSubtitle: Bool = true) }   // logo + "Bir El Daha"
-struct AppIconView: View { init(size: CGFloat = 1024) }                    // full-bleed, for the generator
-```
-Self-contained: no `AmerikanoCore`, no `L10n`, only SwiftUI + `Theme`.
-
-### 6.5 `CardView` — `App/Views/CardView.swift` (TABLE)
-
-```swift
-struct CardView: View {
-    init(_ card: Card,
-         width: CGFloat,
-         faceDown: Bool = false,
-         selected: Bool = false,
-         inTray: Bool = false,
-         isNew: Bool = false,
-         legalTarget: Bool = false,
-         fourColor: Bool? = nil)     // nil = read AppSettings.shared.fourColorDeck
-}
-struct MeldView: View {
-    init(_ meld: Meld, width: CGFloat, highlighted: Bool = false, showCaption: Bool = true)
-}
-struct CardSlotView: View { init(width: CGFloat, caption: String?) }   // dashed empty slot
-```
-`dimmed` is **removed** from the API. Accessibility: `.accessibilityLabel(L10n.cardName(card))`,
-`.accessibilityValue(selected ? L("a11y.selected") : "")`,
-`.accessibilityHint(L("a11y.cardHint"))`.
-
-### 6.6 Engine additions — `Packages/AmerikanoCore` (ENGINE)
-
-```swift
-// Advisor.swift — language-neutral, no user-facing strings anywhere
-public enum HintKind: String, Codable, Sendable {
-    case drawDeck, drawDiscard, claim, openNow, layOff, discard, wait, cannotOpenYet, needCards, none
-}
-public struct MissingPiece: Codable, Hashable, Sendable {
-    public var kind: GroupKind
-    public var size: Int
-    public var have: Int          // how many cards of that group she already holds
-}
-public struct Hint: Codable, Sendable {
-    public var kind: HintKind
-    public var cardIDs: [Int]                 // cards involved in the advice
-    public var groups: [[Int]]                // suggested opening groups (kind == .openNow)
-    public var meldID: Int?                   // lay-off target
-    public var option: LayOffOption?
-    public var discardID: Int?
-    public var missing: [MissingPiece]        // kind == .needCards
-    public var action: Action?                // the exact committable action, or nil
-}
-public struct ContractItem: Codable, Hashable, Sendable {
-    public var kind: GroupKind
-    public var size: Int
-    public var satisfied: Bool
-    public var have: Int
-    public var cardIDs: [Int]
-}
-public enum Advisor {
-    public static func hint(state: GameState, seat: Int) -> Hint
-    public static func contractProgress(state: GameState, seat: Int) -> [ContractItem]
-    public static func legalTargets(state: GameState, seat: Int, card: Int) -> [(meld: Int, options: [LayOffOption])]
-    public static func canOpenNow(state: GameState, seat: Int) -> [[Int]]?      // nil = not yet
-}
-
-// Solver.swift additions
-public struct HandGroup: Codable, Hashable, Identifiable, Sendable {
-    public var id: Int
-    public var kind: GroupKind?      // nil = leftovers
-    public var cardIDs: [Int]
-    public var complete: Bool
-    public var missing: Int          // 0 when complete
-    public var contractRelevant: Bool
-}
-public struct HandArrangement: Codable, Sendable {
-    public var groups: [HandGroup]
-    public var order: [Int]          // flattened card ids, gaps are implied by the groups
-}
-public extension Solver {
-    static func arrangeHand(hand: [Card], contract: Contract, config: RuleConfig) -> HandArrangement
-    static func sortedByRank(_ hand: [Card]) -> [Int]
-    static func sortedBySuit(_ hand: [Card]) -> [Int]
-}
-
-// Tutorial.swift
-public enum Tutorial {
-    /// Deterministic 4-player deal: seat 0 holds 7♠ 7♥ 7♣ + 5♦ 6♦ and a useless rest; the discard top on
-    /// her second turn is 4♦, so the scripted path is draw → Otomatik Diz → open → discard.
-    public static func scriptedState(playerName: String, botNames: [String]) -> GameState
-}
-
-// GameState additions
-public struct SeededRNG: RandomNumberGenerator, Sendable { public init(seed: UInt64) }
-public extension GameState {
-    init(players: [PlayerState], config: RuleConfig, seed: UInt64)     // provably reproducible deals
-    static func scripted(players: [PlayerState], config: RuleConfig,
-                         hands: [[Card]], deck: [Card], discard: [Card],
-                         contractIndex: Int) -> GameState
-}
-```
-`GameError` messages stay in the engine but are **never shown**: the UI maps `GameError` → a coach-banner
-key. Prevention is the rule; a thrown error is a bug in the UI.
-
-### 6.7 Session — `App/Session/GameSession.swift`, `App/Session/GameStore.swift` (ENGINE)
-
-```swift
-@MainActor class GameSession: ObservableObject, Identifiable {
-    @Published var state: GameState?
-    @Published var banner: BannerMessage?        // replaces `toast`; persistent, not a fading capsule
-    @Published private(set) var canUndo: Bool
-    var mySeat: Int
-    var isHost: Bool
-    var isOnline: Bool
-    var roomCode: String?
-    func submit(_ action: Action)
-    func undo()
-    func close()
-}
-struct BannerMessage: Equatable { var key: String; var args: [String]; var tone: Tone
-                                  enum Tone { case info, ready, warning } }
-
-@MainActor final class HostSession: GameSession {
-    // history: [Snapshot] where Snapshot = (state: GameState, seat: Int, seq: Int); push before apply,
-    // cap 40. undo() restores the state at the start of my current turn and re-drives the bot loop.
-    // changed() → GameStore.shared.save(...) when !isOnline.
-    // Bot delay = AppSettings.shared.gameSpeed.botDelay, claim window = .claimWindow (default 8 s).
-    // Offline: NO turn timer. Online: 180 s, warning at 30 s, "Biraz daha zaman ver" adds 60 s (max ×2),
-    // on timeout the host applies ONLY the forced draw — never a discard, never an open.
-}
-
-@MainActor final class GameStore {
-    static let shared: GameStore
-    var hasSavedGame: Bool
-    var savedSummary: SavedSummary?
-    func save(state: GameState, mySeat: Int, order: [Int])
-    func resume() -> GameSession?
-    func clear()
-}
-struct SavedSummary: Codable { var handIndex: Int; var handCount: Int; var contractKey: String
-                               var playerNames: [String]; var savedAt: Date }
-```
-Autosave writes to `Application Support/current-game.json` (atomic, debounced 0.3 s). Only offline games
-are saved.
+Rules that keep it together:
+* No player-facing text in the engine; errors of the engine are translated into a sentence for the coach banner.
+* A change of a rule or of a computer’s decision changes the recorded games. Record them again
+  (`UPDATE_GOLDEN=1 swift test --filter GoldenTests`) and port the change; the Kotlin tests fail until both agree.
+* The other phones get a state without hidden cards and without the seed of the shuffle.
 
 ---
 
-## 7. File ownership
+## 7. How the look is checked
 
-No file has two owners. Anything not listed is frozen for v1 (`App/Services/*`, `Backend`, `AuthService`,
-`RoomService`).
-
-### FOUNDATION
-| File | Action |
-|---|---|
-| `App/Views/Theme.swift` | rewrite per §3 / §6.2; **remove** `CardView` and `MeldView` from it (TABLE recreates them in new files); keep `FlowLayout` and `PrimaryButtonStyle` (same name, new look) |
-| `App/Settings/AppSettings.swift` | new, §6.1 |
-| `App/Localization/L10n.swift` | new, §6.3 + **every key in §9** |
-| `App/Views/LogoView.swift` | new, §2 / §6.4 |
-| `App/Views/Components/Feedback.swift` | new, haptics + sound + `reduceMotion` (all UIKit-only code) |
-| `Tools/make_icon.swift` | new, renders `AppIconView` at 1024 via `ImageRenderer` |
-| `App/Resources/Assets.xcassets/AppIcon.appiconset/` | new, single 1024 universal icon |
-| `project.yml` | display name `Bir El Daha`, asset catalog source + `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon` |
-
-Icon pipeline (single source of truth — `LogoView.swift` and `Theme.swift` must compile on macOS):
-```
-swiftc -O -target arm64-apple-macos13 App/Views/LogoView.swift App/Views/Theme.swift \
-       Tools/make_icon.swift -o /tmp/icongen && /tmp/icongen
-```
-
-### TABLE
-`App/Views/GameView.swift` (rewrite), `App/Views/HandView.swift`, `App/Views/CoachBanner.swift`,
-`App/Views/OpeningTrayView.swift`, `App/Views/CardView.swift`, `App/Views/MeldView.swift`,
-`App/Views/ScoreboardView.swift`, `App/Views/ResultView.swift`.
-Owns §4.4–§4.7 and all of §5’s view side. Consumes `Advisor`, `Solver.arrangeHand`, `session.undo()`.
-
-### SHELL
-`App/AmerikanoApp.swift` (inject `AppSettings`, `.preferredColorScheme(.light)`, `.environment(\.locale,)`),
-`App/Views/LoginView.swift`, `App/Views/HomeView.swift`, `App/Views/NewGameView.swift`,
-`App/Views/OnlineViews.swift`, `App/Views/SettingsView.swift`, `App/Views/TutorialView.swift`,
-`App/Views/RulesView.swift`. Owns §4.1–§4.3, §4.8–§4.10. `BotSetupView`, `RuleOptionsSection` and the old
-`RulesView` move out of `HomeView.swift` into their new homes.
-
-### ENGINE
-`Packages/AmerikanoCore/Sources/AmerikanoCore/*` (`Advisor.swift`, `Tutorial.swift`, additions to
-`Solver.swift`, `GameState.swift`), `Packages/AmerikanoCore/Tests/*`, `App/Session/GameSession.swift`,
-`App/Session/GameStore.swift`. Owns §6.6, §6.7.
-
-### Integration order
-1. FOUNDATION lands first (everything else compiles against it).
-2. ENGINE lands second (`swift test` must pass; no UI dependency).
-3. TABLE and SHELL land in parallel; the integrator runs `xcodebuild` — **nobody else runs it**.
+* iPhone and iPad: the Debug build opens any screen by name (`App/Debug/ScreenshotMode.swift`); `layout-qa.yml` photographs the table
+  and the online screens on an iPhone SE, a 390 pt iPhone (also with large letters), an iPhone Air and an iPad, in both languages.
+  `UITests/PlaysThroughTests.swift` plays the app on an iPhone SE and an iPad by reading the screen and pressing what it can read: the
+  lesson, the first turns, leaving, closing the app and continuing; on a larger iPhone a whole hand that follows every hint. It also
+  types her name and a code on the iPhone SE: the button that goes with it may not be behind the keyboard.
+* Android: `PicturesTest` draws every screen on a phone, a small phone, a phone with large letters and a tablet both ways, and fails
+  when a text is cut off or a word is broken (one of the pictures holds every sentence of the coach banner, with long names in it); `PlaysThroughTest` plays whole games by touching the screen. `Tools/android_smoke.py` plays
+  the finished app on real Android 7 and Android 16 systems: it follows the lesson, plays three turns, closes the app and continues.
+* Online: `Tools/android_together.py` lets two Android phones play with each other, `Tools/ios_together.py` an iPhone with an Android
+  phone. Their pictures show what a real table for two looks like: who sits there, the silent host, the way back, a blocked person.
 
 ---
 
-## 8. Acceptance checks (every PR)
+## 8. Acceptance checks (every change)
 
 1. Can a first-time 70-year-old finish a turn with no help? (çek → düzenle → aç → at)
 2. Is there exactly one obviously-biggest thing to tap at every moment?
-3. Is every control ≥ 56 pt and labelled with a **word**?
+3. Is every control labelled with a **word** and ≥ 56 pt (≥ 48 pt on the glass at a table that is drawn smaller)?
 4. Is `Geri Al` visible, and can every non-committing action be undone?
-5. Is any text below 18 pt, or below 7 : 1 contrast, or drawn with `.opacity()`?
+5. Is any text below 17 pt, or below 7 : 1 contrast, or drawn with `.opacity()`?
 6. Does anything move, commit or expire without a tap?
 7. Does the app ever say what she did wrong instead of preventing it?
 8. Is any English or technical word visible in the Turkish UI (“grup”, “stage”, “meld”, “OK”)?
-9. Does the layout survive Dynamic Type XXL, Çok Büyük cards and a 375 × 667 screen?
+9. Does the layout survive large letters, Çok Büyük cards, 375 × 667 (iPhone SE) and 360 × 640 (small Android)?
 10. Does VoiceOver read the hand, the melds and the coach banner?
 
 ---
 
-## 9. Localization keys
+## 9. Texts
 
-Every key below goes in `L10n.swift`. Format specifiers are positional (`%1$@`) wherever there is more
-than one argument.
-
-### 9.1 Common / accessibility
-
-| Key | Türkçe | English |
-|---|---|---|
-| `common.ok` | Tamam | OK |
-| `common.cancel` | Vazgeç | Cancel |
-| `common.close` | Kapat | Close |
-| `common.back` | Geri | Back |
-| `common.next` | Devam | Next |
-| `common.skip` | Geç | Skip |
-| `common.yes` | Evet | Yes |
-| `common.no` | Hayır | No |
-| `common.undo` | Geri Al | Undo |
-| `common.you` | Siz | You |
-| `common.computer` | Bilgisayar | Computer |
-| `common.points` | %d puan | %d points |
-| `common.cards` | %d kart | %d cards |
-| `common.loading` | Bağlanıyor… | Connecting… |
-| `group.set` | %d’li küt | set of %d |
-| `group.run` | %d’li seri | run of %d |
-| `group.pair` | çift | pair |
-| `group.joker` | joker | joker |
-| `group.loose` | tek kartlar | odd cards |
-| `group.missingOne` | bir kart eksik | one card missing |
-| `suit.spades` | maça | spades |
-| `suit.hearts` | kupa | hearts |
-| `suit.clubs` | sinek | clubs |
-| `suit.diamonds` | karo | diamonds |
-| `rank.ace` | as | ace |
-| `rank.jack` | vale | jack |
-| `rank.queen` | kız | queen |
-| `rank.king` | papaz | king |
-| `a11y.card` | %1$@ %2$@ | %2$@ of %1$@ |
-| `a11y.joker` | Joker | Joker |
-| `a11y.faceDown` | Kapalı kart | Face-down card |
-| `a11y.selected` | seçili | selected |
-| `a11y.cardHint` | Seçmek için dokunun, taşımak için sürükleyin | Tap to select, drag to move |
-| `a11y.hand` | Eliniz, %d kart | Your hand, %d cards |
-| `a11y.meld` | %1$@: %2$@ | %1$@: %2$@ |
-| `a11y.meldHint` | Buraya kart ekleyebilirsiniz | You can add a card here |
-
-### 9.2 Login / Home / New game / Settings / Tutorial / Rules / Online (SHELL screens)
-
-| Key | Türkçe | English |
-|---|---|---|
-| `app.name` | Bir El Daha | Bir El Daha |
-| `app.subtitle` | Amerikano · Küt | Amerikano · Küt |
-| `app.tagline` | Bir el daha, bir çay daha | One more hand, one more tea |
-| `login.apple` | Apple ile devam et | Continue with Apple |
-| `login.google` | Google ile devam et | Continue with Google |
-| `login.or` | ya da | or |
-| `login.namePlaceholder` | Adınız | Your name |
-| `login.guest` | Misafir olarak oyna | Play as guest |
-| `login.guestNote` | Misafirken bilgisayara karşı oynayabilirsiniz. | As a guest you can play against the computer. |
-| `login.errorTitle` | Giriş yapılamadı | Could not sign in |
-| `home.continue` | Devam Et | Continue |
-| `home.continueDetail` | %1$d. el · %2$@ | Hand %1$d · %2$@ |
-| `home.newGame` | Yeni Oyun | New Game |
-| `home.newGameDetail` | Bilgisayara karşı | Against the computer |
-| `home.online` | Arkadaşlarla Oyna | Play with Friends |
-| `home.howTo` | Nasıl Oynanır | How to Play |
-| `home.settings` | Ayarlar | Settings |
-| `home.fairness` | Kartlar her elde rastgele dağıtılır. Bilgisayar sizin kartlarınızı görmez. | Cards are dealt at random every hand. The computer cannot see your cards. |
-| `home.rename` | Adı değiştir | Change name |
-| `home.signOut` | Çıkış yap | Sign out |
-| `home.discardSaveTitle` | Kayıtlı oyununuz silinecek | Your saved game will be deleted |
-| `home.discardSaveBody` | Yine de yeni bir oyun başlatalım mı? | Start a new game anyway? |
-| `newgame.title` | Yeni Oyun | New Game |
-| `newgame.players` | Kaç kişi oynayacak? | How many players? |
-| `newgame.playerCount` | %d kişi | %d players |
-| `newgame.level` | Bilgisayar ne kadar zorlu olsun? | How strong should the computer be? |
-| `newgame.levelEasy` | Kolay | Easy |
-| `newgame.levelNormal` | Orta | Medium |
-| `newgame.levelHard` | Zor | Hard |
-| `newgame.levelEasyHint` | Yeni başlayanlar için. | For new players. |
-| `newgame.levelNormalHint` | Çoğu oyuncu için uygun. | Right for most players. |
-| `newgame.levelHardHint` | Deneyimli oyuncular için. | For experienced players. |
-| `newgame.advanced` | Gelişmiş ayarlar | Advanced settings |
-| `newgame.handList` | El listesi | Hand list |
-| `newgame.handOrder` | El sırası | Hand order |
-| `newgame.orderSequential` | Sıralı | In order |
-| `newgame.orderRandom` | Karışık | Shuffled |
-| `newgame.claimLimit` | Ortadan alma hakkı | Out-of-turn picks |
-| `newgame.claimExtra` | Ortadan alınca bir kart daha çek | Draw an extra card when you pick |
-| `newgame.notOpenedPenalty` | Açamama cezası | Penalty for not opening |
-| `newgame.start` | Oyuna Başla | Start Game |
-| `settings.title` | Ayarlar | Settings |
-| `settings.cardSize` | Kart boyutu | Card size |
-| `settings.cardNormal` | Normal | Normal |
-| `settings.cardLarge` | Büyük | Large |
-| `settings.cardExtraLarge` | Çok Büyük | Extra Large |
-| `settings.fourColor` | Dört renkli deste | Four-colour deck |
-| `settings.fourColorDetail` | Maça siyah, kupa kırmızı, sinek yeşil, karo mavi. | Spades black, hearts red, clubs green, diamonds blue. |
-| `settings.speed` | Oyun hızı | Game speed |
-| `settings.speedSlow` | Yavaş | Slow |
-| `settings.speedNormal` | Normal | Normal |
-| `settings.speedFast` | Hızlı | Fast |
-| `settings.speedSlowDetail` | Bilgisayar düşünürken acele etmez. | The computer takes its time. |
-| `settings.language` | Dil | Language |
-| `settings.languageSystem` | Telefon dili | Phone language |
-| `settings.sound` | Sesler | Sounds |
-| `settings.haptics` | Titreşim | Vibration |
-| `settings.tutorialAgain` | Oyunu baştan anlat | Show me how to play again |
-| `settings.rules` | Kurallar | Rules |
-| `settings.version` | Sürüm %@ | Version %@ |
-| `tutorial.title` | Nasıl Oynanır | How to Play |
-| `tutorial.start` | Öğretici oyunu başlat | Start the practice hand |
-| `tutorial.step1` | Bunlar sizin kartlarınız. İstediğiniz zaman parmağınızla sürükleyip yerlerini değiştirebilirsiniz. | These are your cards. You can drag them into any order you like. |
-| `tutorial.step2` | Her elin bir hedefi var. Bu elde bir üçlü küt ve bir üçlü seri gerekiyor. | Every hand has a goal. This one needs one set of three and one run of three. |
-| `tutorial.step3` | Sıra sizde. Önce bir kart çekin: kapalı desteden ya da yerdeki karttan. | It is your turn. First draw a card: from the pile or from the table. |
-| `tutorial.step4` | Kartlarınızı tek dokunuşla düzenleyebilirim. Deneyin. | I can tidy your cards with one tap. Give it a try. |
-| `tutorial.step5` | Açılışınız hazır olduğunda burası sararır ve size söyler. | When you are ready to open, this turns gold and tells you. |
-| `tutorial.step6` | Grupları burada görüyorsunuz. “Masaya aç” deyince kartlar masaya gider. | Here are your groups. “Put on the table” sends them out. |
-| `tutorial.step7` | Son olarak bir kart atın, sıra diğer oyuncuya geçsin. Hepsi bu kadar! | Finally discard one card and the turn passes. That is all! |
-| `tutorial.done` | Hazırsınız! | You are ready! |
-| `tutorial.playReal` | Gerçek oyuna başla | Start a real game |
-| `rules.title` | Kurallar | Rules |
-| `rules.goalTitle` | Oyunun amacı | The goal |
-| `rules.goalBody` | Her elde o elin istediği grupları toplayıp masaya açmaya, sonra elinizdeki kartları bitirmeye çalışırsınız. En düşük puanla biten kazanır. | Each hand you collect the groups that hand asks for, put them on the table, then run out of cards. The lowest score wins. |
-| `rules.setTitle` | Küt nedir? | What is a set? |
-| `rules.setBody` | Aynı sayıdan, farklı işaretten üç ya da daha çok kart. | Three or more cards of the same rank, in different suits. |
-| `rules.runTitle` | Seri nedir? | What is a run? |
-| `rules.runBody` | Aynı işaretten, arka arkaya gelen üç ya da daha çok kart. | Three or more cards of the same suit in a row. |
-| `rules.pairTitle` | Çift nedir? | What is a pair? |
-| `rules.pairBody` | Aynı sayıdan iki kart. | Two cards of the same rank. |
-| `rules.turnTitle` | Bir tur nasıl geçer? | How a turn goes |
-| `rules.turnBody` | Önce bir kart çekersiniz, sonra isterseniz açar ya da masadaki gruplara kart eklersiniz, en sonunda bir kart atarsınız. | First you draw a card, then you may open or add to groups on the table, and finally you discard one card. |
-| `rules.openTitle` | Açmak | Opening |
-| `rules.openBody` | İlk turda kimse açamaz. İlk açılışta joker kullanılamaz. | Nobody can open on the first round. You cannot use a joker in your first meld. |
-| `rules.layOffTitle` | İşlemek | Adding to groups |
-| `rules.layOffBody` | Açtıktan bir tur sonra, masadaki gruplara kart ekleyebilirsiniz. | One turn after you open, you can add cards to any group on the table. |
-| `rules.claimTitle` | Ortadan almak | Taking out of turn |
-| `rules.claimBody` | Sıranız gelmeden atılan kartı alabilirsiniz; karşılığında bir kart daha çekersiniz. El başına en çok dört kez. | You may take the discarded card out of turn; you then draw one extra card. Up to four times a hand. |
-| `rules.jokerTitle` | Joker | Joker |
-| `rules.jokerBody` | Joker her kartın yerini tutar, 25 puandır. Masadaki bir jokerin yerine gerçek kartı koyup jokeri alabilirsiniz. | A joker stands for any card and is worth 25 points. You can swap a real card for a joker on the table and take it. |
-| `rules.scoreTitle` | Puanlar | Scoring |
-| `rules.scoreBody` | As 11, vale/kız/papaz 10, joker 25 puandır. Açamayan oyuncu 100 puan ceza alır. Jokerle biten elde puanlar iki katına çıkar. | Ace 11, jack/queen/king 10, joker 25. A player who never opened takes a 100-point penalty. Finishing on a joker doubles everyone’s points. |
-| `rules.handsTitle` | El listesi | The hands |
-| `online.title` | Arkadaşlarla Oyna | Play with Friends |
-| `online.needLogin` | Arkadaşlarınızla oynamak için Apple ya da Google ile giriş yapın. | Sign in with Apple or Google to play with friends. |
-| `online.quick` | Rastgele oda bul | Find a random table |
-| `online.createRoom` | Oda Kur | Create a Table |
-| `online.joinRoom` | Koda Katıl | Join with a Code |
-| `online.code` | Oda kodu | Table code |
-| `online.share` | Arkadaşını davet et | Invite a friend |
-| `online.shareText` | Bir El Daha’da odama katıl! Kod: %@ | Join my table in Bir El Daha! Code: %@ |
-| `online.lobby` | Lobi | Lobby |
-| `online.players` | Oyuncular (%1$d/%2$d) | Players (%1$d/%2$d) |
-| `online.addBot` | Bilgisayar ekle | Add a computer player |
-| `online.fillBots` | Boş yerleri bilgisayar doldursun | Fill empty seats with computers |
-| `online.start` | Oyunu Başlat | Start Game |
-| `online.waitHost` | Oyunun başlaması bekleniyor… | Waiting for the game to start… |
-| `online.minPlayers` | En az 3 oyuncu gerekir. | At least 3 players are needed. |
-| `online.leave` | Odadan ayrıl | Leave the table |
-| `online.host` | ev sahibi | host |
-| `online.moreTime` | Biraz daha zaman ver | Give me more time |
-| `online.timeLeft` | %d saniye | %d seconds |
-| `online.publicRoom` | Herkese açık | Open to everyone |
-
-Rule-set names are looked up with `L10n.ruleSetName(id)` (keys `ruleset.<id>`); never display `RuleSet.name` directly.
-
-### 9.3 Game table (TABLE screens)
-
-| Key | Türkçe | English |
-|---|---|---|
-| `game.handOf` | El %1$d / %2$d | Hand %1$d of %2$d |
-| `game.goal` | Bu el: %@ | This hand: %@ |
-| `game.exit` | Çık | Leave |
-| `game.exitTitle` | Oyundan çıkılsın mı? | Leave the game? |
-| `game.exitBody` | Oyun kaydedilir, sonra devam edebilirsiniz. | The game is saved; you can continue later. |
-| `game.exitStay` | Oyuna dön | Stay in the game |
-| `game.help` | Yardım | Help |
-| `game.helpThisHand` | Bu elde ne gerekiyor? | What does this hand need? |
-| `game.helpHowTo` | Nasıl oynanır? | How to play |
-| `game.helpTutorial` | Baştan anlat | Show me again |
-| `game.scoreboard` | Puan Tablosu | Scoreboard |
-| `game.step.draw` | Çek | Draw |
-| `game.step.meld` | Aç / İşle | Meld |
-| `game.step.discard` | At | Discard |
-| `game.drawDeck` | Desteden çek | Draw from the pile |
-| `game.drawDeckCount` | %d kart kaldı | %d cards left |
-| `game.drawDiscard` | Yerden al (%@) | Take %@ from the table |
-| `game.claim` | Ortadan al (%@) | Take %@ out of turn |
-| `game.claimDetail` | +1 kart çekersiniz | You draw +1 card |
-| `game.claimLeft` | %d hakkınız kaldı | %d left |
-| `game.showOpening` | Açılışı göster | Show me my opening |
-| `game.arrangeMyself` | Kendim dizeyim | Let me arrange it |
-| `game.discardCard` | %@ kartını at | Discard %@ |
-| `game.deselect` | Vazgeç | Cancel |
-| `coach.yourTurnDraw` | Sıra sizde. Bir kart çekin. | Your turn. Draw a card. |
-| `coach.drawHelp` | Kapalı desteden ya da yerdeki karttan alabilirsiniz. | Take one from the pile or the discarded card. |
-| `coach.otherTurn` | %@ oynuyor… | %@ is playing… |
-| `coach.arrange` | İsterseniz kartlarınızı düzenleyin, sonra oynayın. | Arrange your cards if you like, then play. |
-| `coach.openReady` | Açılışınız hazır! Göstereyim mi? | You can open! Shall I show you? |
-| `coach.openMissing` | Bu el için gereken: %@ | This hand needs: %@ |
-| `coach.openMissingOne` | %@ için bir kart eksik. | One card short of %@. |
-| `coach.cannotOpenYet` | Açmak için bir tur daha beklemelisiniz. | You must wait one more turn before opening. |
-| `coach.opened` | Açtınız! İsterseniz masaya kart ekleyin, sonra bir kart atın. | You are open! Add cards to the table if you like, then discard. |
-| `coach.layOffAvailable` | Elinizdeki bir kart masadaki bir gruba uyuyor. | One of your cards fits a group on the table. |
-| `coach.layOffWait` | Açtıktan bir tur sonra masaya kart ekleyebilirsiniz. | You can add to the table one turn after opening. |
-| `coach.pickTarget` | Kartı eklemek için yeşil çerçeveli gruba dokunun. | Tap a green-framed group to add the card. |
-| `coach.discardPrompt` | Sırayı bitirmek için bir kart atın. | Discard one card to end your turn. |
-| `coach.discardConfirm` | %@ kartını atmak için düğmeye dokunun. | Tap the button to discard %@. |
-| `coach.jokerWarning` | Joker atıyorsunuz — emin misiniz? | You are discarding a joker — are you sure? |
-| `coach.jokerFrozen` | Jokeri aldınız. Bu jokeri bu turda kullanamazsınız. | You took the joker. You cannot use it this turn. |
-| `coach.claimOffer` | %@ kartını ortadan alabilirsiniz. | You can take %@ out of turn. |
-| `coach.turnDone` | Tamam. Şimdi %@ oynuyor. | Done. %@ is playing now. |
-| `coach.nothingToUndo` | Geri alınacak bir hamle yok. | There is nothing to undo. |
-| `coach.undoneTurn` | Turunuz başa alındı. | Your turn has been taken back. |
-| `coach.noUndoOnline` | Oynanan hamleler geri alınamaz, ama kartlarınızın sırasını değiştirebilirsiniz. | Played moves cannot be taken back, but you can still rearrange your cards. |
-| `coach.autoArranged` | Kartlarınızı grupladım. | I have grouped your cards. |
-| `coach.noHint` | Şimdilik önerecek bir şey yok, bir kart atabilirsiniz. | Nothing to suggest right now; you can discard a card. |
-| `hand.title` | ELİNİZ (%d kart) | YOUR HAND (%d cards) |
-| `hand.sort` | Sırala | Sort |
-| `hand.sortByRank` | Sayıya göre | By number |
-| `hand.sortBySuit` | Renge göre | By suit |
-| `hand.autoArrange` | Otomatik Diz | Tidy Up |
-| `hand.hint` | İpucu | Hint |
-| `hand.moveLeft` | Sola taşı | Move left |
-| `hand.moveRight` | Sağa taşı | Move right |
-| `hand.newBadge` | yeni | new |
-| `hand.inTray` | tepside | in tray |
-| `tray.title` | Açılış Tepsisi | Opening Tray |
-| `tray.needed` | Bu el için gereken: | This hand needs: |
-| `tray.groupN` | %d. grup | Group %d |
-| `tray.newGroup` | Yeni grup | New group |
-| `tray.help` | Yardım et | Help me |
-| `tray.ok` | %@ — tamam | %@ — good |
-| `tray.needMore` | bir kart daha lazım | one more card needed |
-| `tray.invalid` | bu kartlar birlikte olmaz | these cards do not go together |
-| `tray.invalidRun` | aynı işaretten sıralı olmalı | a run must be the same suit, in order |
-| `tray.invalidSet` | aynı sayıdan, farklı işaretten olmalı | a set must be the same number, different suits |
-| `tray.put` | Masaya aç | Put on the table |
-| `tray.cannotYet` | %@ eksik | %@ still missing |
-| `tray.goOutRule` | Tüm kartlarınız gruplara girmeli, en fazla bir kart atabilirsiniz. | Every card must be in a group; you may discard at most one. |
-| `tray.discardSlot` | atılacak kart | card to discard |
-| `tray.finishHand` | Elimi bitir | Finish my hand |
-| `table.title` | MASA | TABLE |
-| `table.empty` | Masa boş — henüz kimse açmadı. | The table is empty — nobody has opened yet. |
-| `table.mine` | Sizin gruplarınız | Your groups |
-| `table.ofPlayer` | %@ grupları | %@’s groups |  ← pass `L10n.possessive(name)`
-| `table.summary` | Masada %d grup var — görmek için dokunun | %d groups on the table — tap to see |
-| `table.addHere` | Buraya eklenebilir | Can be added here |
-| `table.frontOrBack` | Nereye eklensin? | Where should it go? |
-| `table.toFront` | Başa eklensin | At the front |
-| `table.toBack` | Sona eklensin | At the back |
-| `opp.opened` | açtı | opened |
-| `opp.playing` | oynuyor | playing |
-| `result.handOver` | El bitti | Hand over |
-| `result.winner` | %@ eli bitirdi | %@ went out |
-| `result.winnerYou` | Elinizi bitirdiniz! | You went out! |
-| `result.draw` | El berabere bitti | The hand ended in a draw |
-| `result.doubleJoker` | Jokerle bitti — puanlar iki katı | Finished on a joker — points are doubled |
-| `result.doubleGoOut` | Arabitiş — puanlar iki katı | Went out from the hand — points are doubled |
-| `result.doubleNobody` | Kimse açamadı — puanlar iki katı | Nobody opened — points are doubled |
-| `result.deckEmpty` | Deste bitti; en az puanlı el kazandı | The pile ran out; the smallest hand wins |
-| `result.notOpened` | +%d açamadı | +%d did not open |
-| `result.next` | Sonraki El | Next Hand |
-| `result.waitHost` | Ev sahibinin devam etmesi bekleniyor… | Waiting for the host to continue… |
-| `result.gameOver` | Oyun bitti | Game over |
-| `result.champion` | Kazanan: %@ | Winner: %@ |
-| `result.lowestWins` | En düşük puan kazanır | The lowest score wins |
-| `result.playAgain` | Yeniden Oyna | Play Again |
-| `result.home` | Ana Sayfa | Home |
-| `score.title` | Puan Tablosu | Scoreboard |
-| `score.hand` | %d. el | Hand %d |
-| `score.total` | Toplam | Total |
-| `score.tapRow` | Bir ele dokunun, ayrıntısını gösterelim. | Tap a hand to see the details. |
-| `score.detailTitle` | %d. el ayrıntısı | Hand %d in detail |
-| `score.remaining` | Elinde kalanlar | Cards left |
-| `game.skipClaim` | Beklemeden devam | Continue now |
-| `contract.goOut` | Arabitiş — tüm el tek seferde | Go out from your hand in one move |
-| `table.swapJoker` | Jokeri alın, yerine bu kartı koyun | Take the joker and leave this card |
-| `ruleset.klasik-13` | Klasik (13 el) | Classic (13 hands) |
-| `ruleset.kolay-set-16` | Kolay Set (16 el) | Easy Set (16 hands) |
-| `ruleset.zor-set-1` | Zor Set 1 (14 el) | Hard Set 1 (14 hands) |
-| `ruleset.zor-set-2` | Zor Set 2 (17 el) | Hard Set 2 (17 hands) |
-| `error.roomNotFound` | Oda bulunamadı. | Room not found. |
-| `error.roomFull` | Oda dolu. | The room is full. |
-| `error.gameStarted` | Oyun çoktan başladı. | The game has already started. |
-| `error.notConfigured` | Online giriş henüz yapılandırılmadı. GoogleService-Info.plist dosyasını App klasörüne ekleyin (README'ye bakın). | Online sign-in is not set up yet. Add GoogleService-Info.plist to the App folder (see the README). |
-| `error.appleIncomplete` | Apple girişi tamamlanamadı. | Apple sign-in could not be completed. |
+All texts are in `App/Localization/L10n.swift`, Turkish and English side by side; Android gets the same table from
+`Tools/make_android_strings.py`. `Tools/check_l10n.py` (CI) checks that both languages have the same keys and placeholders and that
+no key is missing. New texts follow §1.2.
 
 ---
 
-## 10. What is deleted
+## 10. What was tried and removed
 
 | Removed | Replaced by |
 |---|---|
 | `Öner` / `Grup` / `Aç` / `At` button row | coach banner + one-action stage + opening tray (§4.4) |
 | `staged` gold text capsules, `dimmed` cards | real cards in tray plates, “tepside” ribbon (§4.4) |
-| fading 2.5 s toast | persistent `BannerMessage` in the coach banner (§6.7) |
+| fading 2.5 s toast | persistent message in the coach banner |
 | “Nereye işlensin?” verb dialog | two pictures (§4.4) |
-| 1.8 s “Ortadan Al” that shifts the layout | reserved slot, 8 s window, countdown ring (§4.4) |
-| 75 s auto-play of a human turn | no offline timer; online 180 s + forced draw only (§6.7) |
+| 1.8 s “Ortadan Al” that shifts the layout, later 8 s of waiting for every card | a question only when the card helps her, no clock offline (§4.4) |
+| 75 s auto-play of a human turn | no offline timer; online a clock that waits for whoever is busy (§4.11) |
 | `xmark.circle.fill` exit, `list.number` scoreboard | labelled `Çık` and `Puan Tablosu` buttons |
 | horizontal scrolling hand | 2–3 row grid, everything visible (§5.1) |
+| boxes with only a name and “13 kart” | plates that say what the player did last (§4.4) |
+| a list of moves as text | cards that travel (§3.6) |
+| choosing the plate before the card | the tray finds the plate (§4.4) |
+| 16 hands as the only length | 4 / 8 / all, and “Bir El Daha” (§4.3) |
 | `🤖` prefix | the word **Bilgisayar** |
 | `🃏` emoji joker | drawn joker mark |
 | `.preferredColorScheme(.dark)` felt-everywhere UI | warm light paper screens + green felt table only |

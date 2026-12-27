@@ -22,6 +22,10 @@ public struct PlayerState: Codable, Identifiable, Sendable {
     public var totalScore = 0
     public var handsWon = 0
     public var handScores: [Int] = []
+    /// Online: this person ran out of time twice in a row, so the computer plays their seat until they say they are
+    /// back. Optional so that games saved before this existed still load.
+    public var away: Bool? = nil
+    public var isAway: Bool { away == true }
 
     public init(id: Int, name: String, uid: String? = nil, isBot: Bool, botLevel: BotLevel = .normal) {
         self.id = id; self.name = name; self.uid = uid; self.isBot = isBot; self.botLevel = botLevel
@@ -63,9 +67,30 @@ public enum Action: Codable, Sendable, Equatable {
     case claim                                   // ortadan al
     case open(groups: [[Int]], discard: Int?)    // kart id'leri; discard sadece arabitişte
     case layOff(card: Int, meld: Int, option: LayOffOption)
+    case newGroup(cards: [Int])                  // after opening: one more set or run on the table
     case discard(card: Int)
     case nextHand
     case moreTime                                // online: ask the host for 60 more seconds (handled by the session, not the engine)
+    case leaveTable                              // online: this person leaves; the computer takes the seat (session, not engine)
+    case imBack                                  // online: this person was away and wants to play again (session, not engine)
+    case passClaim                               // online: "no, I do not want the thrown card" (session, not engine)
+}
+
+/// One public move, for "what did the others just do?". Never contains anything a player at the table could not see:
+/// a card drawn from the closed deck is recorded without saying which card it was.
+public struct Move: Codable, Hashable, Identifiable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case drawDeck, drawDiscard, claim, open, newGroup, layOff, swapJoker, discard
+    }
+    public var seq: Int          // grows by one with every move of a hand's game
+    public var seat: Int
+    public var kind: Kind
+    public var card: Card?       // the card everybody saw (nil for a card from the deck, an opening or a new group)
+    public var count: Int?       // open / newGroup: how many cards went to the table
+    public var id: Int { seq }
+    public init(seq: Int, seat: Int, kind: Kind, card: Card? = nil, count: Int? = nil) {
+        self.seq = seq; self.seat = seat; self.kind = kind; self.card = card; self.count = count
+    }
 }
 
 public struct GameState: Codable, Sendable {
@@ -92,6 +117,23 @@ public struct GameState: Codable, Sendable {
     public var seed: UInt64? = nil
     /// Online only: when the current player's time runs out. Set by the host session, shown to everyone.
     public var turnDeadline: Date? = nil
+    /// Online only: the seats that are being asked right now whether they want the thrown card. Set by the host session;
+    /// everybody sees only whether they are asked themselves (see `redacted`).
+    public var asking: [Int]? = nil
+    /// The latest public moves of this hand, oldest first (at most `movesKept`). Optional so older saves still load.
+    public var moves: [Move]? = nil
+    public static let movesKept = 24
+
+    /// The last public move of one seat in this hand.
+    public func lastMove(of seat: Int) -> Move? { moves?.last { $0.seat == seat } }
+
+    /// Who threw the card that lies on top of the pile now, if anybody did. (`lastDiscardBy` still names the last one to throw
+    /// after their card has been taken.)
+    public var topThrownBy: Int? {
+        guard let top = discard.last else { return nil }
+        guard let moves else { return lastDiscardBy }
+        return moves.last { $0.kind == .discard && $0.card?.id == top.id }?.seat
+    }
 
     public var contract: Contract { contracts[min(handIndex, contracts.count - 1)] }
     public var handCount: Int { contracts.count }
@@ -111,7 +153,7 @@ public struct GameState: Codable, Sendable {
         self.config = config
         self.players = players
         self.seed = seedValue
-        var hands = RuleSets.find(config.ruleSetId).hands
+        var hands = RuleSets.schedule(config)
         if config.handOrder == .random {
             let last = hands.last(where: { $0.goOutFromHand })
             var rest = hands.filter { $0.id != last?.id }
@@ -183,7 +225,31 @@ public struct GameState: Codable, Sendable {
         current = (dealer + 1) % players.count
         phase = .draw
         turnDeadline = nil
+        asking = nil
+        moves = []
         addLog("El \(handIndex + 1): \(contract.name)")
+    }
+
+    /// "Bir el daha": after the last hand the same players go on for one more, with the scores as they are. The hand
+    /// is the next one of the list that has not been played yet (after all of them, the list starts again).
+    @discardableResult
+    public mutating func addExtraHand() -> Bool {
+        guard phase == .gameOver else { return false }
+        let list = RuleSets.find(config.ruleSetId).hands
+        let played = Set(contracts.map { $0.id })
+        let next = list.first { !played.contains($0.id) } ?? list[contracts.count % list.count]
+        contracts.append(next)
+        handIndex = contracts.count - 1
+        startHand()
+        return true
+    }
+
+    /// Notes a public move (see `Move`).
+    mutating func note(_ seat: Int, _ kind: Move.Kind, card: Card? = nil, count: Int? = nil) {
+        var list = moves ?? []
+        list.append(Move(seq: (list.last?.seq ?? 0) + 1, seat: seat, kind: kind, card: card, count: count))
+        if list.count > Self.movesKept { list.removeFirst(list.count - Self.movesKept) }
+        moves = list
     }
 
     mutating func addLog(_ s: String) {
@@ -201,6 +267,8 @@ public struct GameState: Codable, Sendable {
             s.players[i].hand = Array(repeating: .hidden, count: players[i].hand.count)
         }
         s.deck = Array(repeating: .hidden, count: deck.count)
+        s.asking = asking?.contains(seat) == true ? [seat] : nil
+        s.seed = nil                       // with the seed the whole deal could be worked out
         return s
     }
 
@@ -212,6 +280,11 @@ public struct GameState: Codable, Sendable {
     public func canLayOff(seat: Int) -> Bool {
         let p = players[seat]
         return p.opened && p.turnsTaken >= p.openedTurn + config.layOffDelayTurns
+    }
+
+    /// After opening, further sets and runs may go down as soon as cards may be added to the table.
+    public func canLayNewGroup(seat: Int) -> Bool {
+        config.newGroupsAfterOpening && canLayOff(seat: seat)
     }
 
     /// Sıralama: en düşük puan, sonra çok el kazanan, sonra son eli bitiren.

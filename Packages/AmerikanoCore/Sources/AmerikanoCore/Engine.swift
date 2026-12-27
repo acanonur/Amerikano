@@ -16,9 +16,11 @@ extension GameState {
         case .claim: try claim(seat)
         case .open(let groups, let discardID): try open(seat, groups: groups, discardID: discardID)
         case .layOff(let card, let meld, let option): try layOff(seat, cardID: card, meldID: meld, option: option)
+        case .newGroup(let cards): try newGroup(seat, ids: cards)
         case .discard(let card): try discardCard(seat, cardID: card)
         case .nextHand: try nextHand()
-        case .moreTime: throw GameError.wrongPhase
+        // Table management of an online game: the host's session handles these, the rules engine never does.
+        case .moreTime, .leaveTable, .imBack, .passClaim: throw GameError.wrongPhase
         }
     }
 
@@ -28,15 +30,26 @@ extension GameState {
         players[seat].turnsTaken += 1
         players[seat].frozenJokers = []
         discardFresh = false
+        asking = nil
         phase = .play
     }
 
+    /// An empty deck is filled with the thrown cards, all but the last one. At most twice: after that the hand is stuck and ends.
+    private var deckComesBack: Bool { deck.isEmpty && discard.count > 1 && reshuffles < 2 }
+
+    /// How many cards there are to draw. The thrown cards count as soon as they are the next deck.
+    public var cardsToDraw: Int { deckComesBack ? discard.count - 1 : deck.count }
+
     private mutating func refillDeckIfNeeded() {
-        // Deste 2 kez yenilendiyse el kilitlenmiştir; sonraki çekişte el sona erer.
-        guard deck.isEmpty, discard.count > 1, reshuffles < 2 else { return }
+        guard deckComesBack else { return }
         reshuffles += 1
         let top = discard.removeLast()
-        deck = discard.shuffled()
+        if let seed {      // a game with a seed stays reproducible to the end
+            var rng = SeededRNG(seed: seed ^ (UInt64(handIndex) &* 0xD1B5_4A32_D192_ED03) ^ UInt64(reshuffles))
+            deck = discard.shuffled(using: &rng)
+        } else {
+            deck = discard.shuffled()
+        }
         discard = [top]
     }
 
@@ -53,6 +66,7 @@ extension GameState {
             return
         }
         players[seat].hand.append(card)
+        note(seat, .drawDeck)
         beginTurn(seat)
     }
 
@@ -61,6 +75,7 @@ extension GameState {
         guard seat == current else { throw GameError.notYourTurn }
         guard let card = discard.popLast() else { throw GameError.deckEmpty }
         players[seat].hand.append(card)
+        note(seat, .drawDiscard, card: card)
         beginTurn(seat)
     }
 
@@ -76,6 +91,8 @@ extension GameState {
         }
         players[seat].claimsUsed += 1
         discardFresh = false
+        asking = nil
+        note(seat, .claim, card: card)
         addLog("\(players[seat].name) ortadan aldı (\(card.label))")
     }
 
@@ -136,15 +153,53 @@ extension GameState {
         players[seat].hand.removeAll { used.contains($0.id) }
         players[seat].opened = true
         players[seat].openedTurn = players[seat].turnsTaken
+        note(seat, .open, count: built.reduce(0) { $0 + $1.cards.count })
         addLog("\(players[seat].name) açtı")
 
         if let d = finalDiscard {
             players[seat].hand.removeAll { $0.id == d.id }
             discard.append(d)
+            note(seat, .discard, card: d)
             lastCardWasJoker = d.isJoker
+        }
+        if c.firstToOpenWins {      // what is left is thrown away
+            discard.append(contentsOf: players[seat].hand)
+            players[seat].hand = []
         }
         if players[seat].hand.isEmpty {
             finishHand(winner: seat, reason: c.goOutFromHand ? "Arabitiş" : "Elini bitirdi", goOut: c.goOutFromHand)
+        }
+    }
+
+    // MARK: Yeni grup (açtıktan sonra)
+
+    /// Once the contract is open, further sets and runs may be laid down on later turns, with jokers if the player
+    /// likes. Pairs are not groups of their own outside a pairs contract.
+    private mutating func newGroup(_ seat: Int, ids: [Int]) throws {
+        guard phase == .play else { throw GameError.wrongPhase }
+        guard seat == current else { throw GameError.notYourTurn }
+        guard players[seat].opened else { throw GameError.invalidOpening("Önce açmalısın.") }
+        guard config.newGroupsAfterOpening else { throw GameError.invalidOpening("Bu oyunda açtıktan sonra yeni grup açılmıyor.") }
+        guard canLayNewGroup(seat: seat) else { throw GameError.invalidOpening("Açtıktan sonra 1 tur beklemelisin.") }
+        var used = Set<Int>()
+        var cards: [Card] = []
+        for id in ids {
+            guard let card = players[seat].hand.first(where: { $0.id == id }), used.insert(id).inserted else { throw GameError.invalidCard }
+            if card.isJoker && players[seat].frozenJokers.contains(id) { throw GameError.frozenJoker }
+            cards.append(card)
+        }
+        guard var meld = Meld.make(from: cards, allowJokers: true, config: config, owner: seat), meld.kind != .pair else {
+            throw GameError.invalidOpening("Geçersiz grup: \(cards.map { $0.label }.joined(separator: " "))")
+        }
+        meld.id = nextMeldID
+        nextMeldID += 1
+        melds.append(meld)
+        players[seat].hand.removeAll { used.contains($0.id) }
+        note(seat, .newGroup, count: cards.count)
+        addLog("\(players[seat].name) yeni grup açtı")
+        if players[seat].hand.isEmpty {
+            lastCardWasJoker = false
+            finishHand(winner: seat, reason: "Elini bitirdi")
         }
     }
 
@@ -165,8 +220,10 @@ extension GameState {
         if let joker = melds[mi].apply(option, card: card) {
             players[seat].hand.append(joker)
             if config.jokerSwapWaitTurns > 0 { players[seat].frozenJokers.append(joker.id) }
+            note(seat, .swapJoker, card: card)
             addLog("\(players[seat].name) jokeri aldı")
         } else {
+            note(seat, .layOff, card: card)
             addLog("\(players[seat].name) \(card.label) işledi")
         }
         if players[seat].hand.isEmpty {
@@ -183,6 +240,7 @@ extension GameState {
         guard let idx = players[seat].hand.firstIndex(where: { $0.id == cardID }) else { throw GameError.invalidCard }
         let card = players[seat].hand.remove(at: idx)
         discard.append(card)
+        note(seat, .discard, card: card)
         lastDiscardBy = seat
         discardFresh = true
         if players[seat].hand.isEmpty {
@@ -192,6 +250,7 @@ extension GameState {
         }
         current = (current + 1) % players.count
         phase = .draw
+        turnDeadline = nil
     }
 
     // MARK: El sonu

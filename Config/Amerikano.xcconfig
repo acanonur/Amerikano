@@ -1,0 +1,19 @@
+// Build settings that differ per developer or per release. XcodeGen wires this file into the target
+// (see project.yml), so `xcodegen generate` never loses them.
+//
+// Do NOT edit the values below. Put your own values in Config/Local.xcconfig (ignored by git):
+//
+//     DEVELOPMENT_TEAM = ABCDE12345                       // Apple Developer Team ID (developer.apple.com > Membership)
+//     PRODUCT_BUNDLE_IDENTIFIER = com.yourname.birelDaha  // only if you do not use the default below
+//     GOOGLE_CLIENT_ID = 1234-abcd.apps.googleusercontent.com           // CLIENT_ID from GoogleService-Info.plist
+//     GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1234-abcd  // REVERSED_CLIENT_ID from the same file
+//
+// The two Google values are only needed when the build includes GoogleService-Info.plist and offers Google sign-in.
+// See docs/RELEASE.md.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.amerikano.kut
+DEVELOPMENT_TEAM =
+GOOGLE_CLIENT_ID = REPLACE_ME
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.REPLACE_ME
+
+#include? "Local.xcconfig"

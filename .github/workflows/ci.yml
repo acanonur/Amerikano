@@ -1,0 +1,292 @@
+name: CI
+
+# Verifies that the engine tests pass, the security rules behave, and the iOS app compiles (Debug for the
+# simulator and an unsigned Release archive). Runs for every pull request and for the main branch. (Not for other
+# branches: with an open pull request every job would run twice.) The Android app has its own workflow, android.yml.
+# The repository is public, so macOS runner minutes are free.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (localisation, JSON, plists)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Turkish and English texts are complete and consistent
+        run: python3 Tools/check_l10n.py
+      - name: The Android app has the same texts
+        run: python3 Tools/make_android_strings.py --check
+      - name: Sounds match the script that makes them
+        run: python3 Tools/make_sounds.py --check
+      - name: Reactions to a change see the new values
+        run: |
+          if grep -rn '\.onChange(of' App --include='*.swift' | grep -v 'App/Views/Components/OnNewValue.swift'; then
+            echo "::error::Use onNewValue(of:), see App/Views/Components/OnNewValue.swift"; exit 1
+          fi
+      - name: VoiceOver does not read what lies behind a panel
+        run: |
+          if grep -rn 'accessibilityHidden(' App --include='*.swift' | grep -v 'accessibilityHidden(true)' | grep -v 'App/Views/Components/NotRead.swift'; then
+            echo "::error::Use notRead(when:), see App/Views/Components/NotRead.swift"; exit 1
+          fi
+      - name: App Store listing fits the character limits
+        run: python3 Tools/check_store_listing.py
+      - name: JSON and plist files are valid
+        run: |
+          python3 - <<'EOF'
+          import json, plistlib, glob
+          for f in ["firebase.json", "firestore.indexes.json", "tests/rules/package.json"] + glob.glob("App/Resources/**/*.json", recursive=True):
+              json.load(open(f)); print("json ok", f)
+          for f in ["App/Info.plist", "App/PrivacyInfo.xcprivacy", "App/Amerikano.entitlements"]:
+              plistlib.load(open(f, "rb")); print("plist ok", f)
+          EOF
+
+  rules-tests:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install test dependencies
+        run: npm --prefix tests/rules install --no-audit --no-fund
+      - name: Run the tests against the Firestore emulator
+        run: npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-amerikano "npm --prefix tests/rules test"
+
+  engine-tests:
+    name: Engine tests (swift test)
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain versions
+        shell: bash
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Run AmerikanoCore tests
+        shell: bash
+        working-directory: Packages/AmerikanoCore
+        # Optimised, because whole games are played in the tests.
+        run: |
+          set -o pipefail
+          swift test -c release -Xswiftc -enable-testing 2>&1 | tail -n 150
+
+  app-build:
+    name: App build (iOS Simulator, Debug)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      # XcodeGen rewrites App/Info.plist from project.yml. If the committed file differs, someone edited one of
+      # the two by hand and forgot the other.
+      - name: Committed Info.plist matches project.yml
+        run: git diff --exit-code -- App/Info.plist App/Amerikano.entitlements
+
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet 2>&1 | tee build.log || {
+              echo "================ ERRORS ================"
+              grep -nE "error:" build.log | sort -u | head -80
+              exit 1
+            }
+
+      - name: Preflight checks on the built app
+        run: Tools/preflight.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+  # UITests/PlaysThroughTests.swift presses the buttons and cards it can read: the lesson, the first turns and coming back on the
+  # smallest iPhone and an iPad, and a whole hand on a larger iPhone. The pictures of every turn are in the artifacts "ios-plays-…".
+  plays:
+    name: Plays ${{ matrix.what }} (simulator)
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: "the first day on the smallest iPhone", folder: iphone-first-day, device: 'iPhone SE \(3rd generation\)',
+              tests: testLessonFirstTurnsAndComingBack testTheKeyboardHidesNothing }
+          - { what: "a whole hand on an iPhone", folder: iphone-hand, device: 'iPhone 1[67]e', tests: testAWholeHandWithHints }
+          - { what: "the first day on an iPad", folder: ipad-first-day, device: 'iPad \(A16\)', tests: testLessonFirstTurnsAndComingBack }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Choose the simulator and start it
+        shell: bash
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          # Xcode no longer has this one ready, but the newest system still runs on it.
+          if [[ $DEVICE == "iPhone SE"* ]]; then
+            xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+          fi
+          id=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          found = [(system, d["name"], d["udid"]) for system, devices in json.load(sys.stdin)["devices"].items() if "iOS" in system
+                   for d in devices if re.fullmatch(sys.argv[1], d["name"])]
+          print(max(found)[2])' "$DEVICE")
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -destination "id=$SIMULATOR" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet 2>&1 | tee build.log || {
+              echo "================ ERRORS ================"
+              grep -nE "error:" build.log | sort -u | head -80
+              exit 1
+            }
+
+      - name: Play
+        shell: bash
+        env:
+          TESTS: ${{ matrix.tests }}
+          FOLDER: ${{ matrix.folder }}
+        run: |
+          mkdir -p "build/plays/$FOLDER"
+          log="build/plays/$FOLDER.log"
+          sed -n '/<TestAction/,/>/p' Amerikano.xcodeproj/xcshareddata/xcschemes/Amerikano.xcscheme
+          xcrun simctl bootstatus "$SIMULATOR" -b | tail -1
+          options=$(xcodebuild -help 2>&1 || true)
+          quick=()                                    # a full diagnosis of the Mac after a failure takes many minutes
+          if [[ $options == *-collect-test-diagnostics* ]]; then quick=(-collect-test-diagnostics never); fi
+          only=(); for test in $TESTS; do only+=("-only-testing:AmerikanoUITests/PlaysThroughTests/$test"); done
+          TEST_RUNNER_PICTURES="$PWD/build/plays/$FOLDER" xcodebuild test-without-building \
+            -project Amerikano.xcodeproj -scheme Amerikano -destination "id=$SIMULATOR" -derivedDataPath build/DerivedData \
+            -parallel-testing-enabled NO "${only[@]}" "${quick[@]}" > "$log" 2>&1 &
+          run=$!
+          # xcodebuild 26 does not always end after a failed test: one minute after the last line of the tests it is stopped.
+          while kill -0 $run 2>/dev/null; do
+            sleep 5
+            if grep -qE "^Test Suite '(Selected|All) tests' (passed|failed)" "$log"; then
+              for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do kill -0 $run 2>/dev/null || break; sleep 5; done
+              if kill $run 2>/dev/null; then echo "xcodebuild had to be stopped"; fi
+              break
+            fi
+          done
+          result=0
+          wait $run || result=$?
+          grep -E "^(PLAYED|READ)|Test Case .*(passed|failed)|error:|\*\* TEST" "$log" | cut -c1-3000 || true
+          if [ $result = 143 ] && grep -qE "^Test Suite '(Selected|All) tests' passed" "$log"; then result=0; fi
+          exit $result
+
+      - name: What the app was doing if it closed itself
+        if: failure()
+        run: sleep 20; python3 Tools/crash_reports.py
+
+      - name: What SwiftUI complained about while it was played
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          xcrun simctl spawn "$SIMULATOR" log show --last 20m --style compact --predicate 'process == "Amerikano" AND
+            (eventMessage CONTAINS "cycle detected" OR eventMessage CONTAINS "Modifying state during view update" OR
+             eventMessage CONTAINS "Publishing changes from within view updates" OR eventMessage CONTAINS "multiple times per frame")' \
+            | cut -c1-300 | sort -k 3 | uniq -c -f 2 | sort -rn | head -30
+
+      # Nobody listens there, so a debug build writes down what it plays.
+      - name: The sounds it has made
+        timeout-minutes: 3
+        run: |
+          heard=$(xcrun simctl spawn "$SIMULATOR" log show --last 20m --style compact --predicate 'subsystem == "sounds"' \
+            | grep -o 'heard [a-z_]*' | sort | uniq -c)
+          echo "$heard"
+          for sound in card_slide card_place your_turn; do
+            grep -q "$sound" <<< "$heard" || { echo "::error::$sound was never played"; exit 1; }
+          done
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-plays-${{ matrix.folder }}
+          path: build/plays
+          if-no-files-found: ignore
+
+  release-archive:
+    name: Release archive (unsigned)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive (Release, device)
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Amerikano.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet 2>&1 | tee archive.log || {
+              echo "================ ERRORS ================"
+              grep -nE "error:" archive.log | sort -u | head -80
+              exit 1
+            }
+
+      - name: Preflight checks on the archived app
+        run: Tools/preflight.sh build/Amerikano.xcarchive/Products/Applications/Amerikano.app
