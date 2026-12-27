@@ -3,8 +3,15 @@
 package com.amerikano.kut
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.amerikano.core.Advisor
 import com.amerikano.core.BotLevel
@@ -30,6 +37,7 @@ import com.amerikano.kut.settings.AppSettings
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import com.amerikano.kut.ui.AppScale
+import com.amerikano.kut.ui.Message
 import com.amerikano.kut.ui.OverlayHost
 import com.amerikano.kut.ui.spokenGroup
 import kotlinx.coroutines.CoroutineScope
@@ -70,8 +78,9 @@ class PlaysThroughTest {
         val s = session.state!!
         pass(50)                                                     // what the game has decided is on the screen one frame later
         when {
-            offers(L("result.next")) -> { touch(L("result.next")); played.results += 1 }
-            offers(L("result.finish")) -> touch(L("result.finish"))
+            // Tapped twice, as with a mouse. The second tap may not press what comes up in the place of the button.
+            offers(L("result.next")) -> { pass(700); touch(L("result.next"), twice = true); played.results += 1 }
+            offers(L("result.finish")) -> { pass(700); touch(L("result.finish"), twice = true) }
             session.claimOffer != null && offers(L("claim.pass")) -> { touch(L(if (played.answers % 2 == 0) "claim.take" else "claim.pass")); played.answers += 1 }
             s.current != 0 || (s.phase != Phase.draw && s.phase != Phase.play) -> Unit
             s.phase == Phase.draw -> touch(if (played.turns % 4 == 3) L("game.drawDiscard", s.discard.last().label) else L("game.drawDeck"))
@@ -143,6 +152,41 @@ class PlaysThroughTest {
         val run = session.state!!.melds.first { it.owner == 0 && it.kind == GroupKind.run }
         touch(run.cards.take(2).joinToString(", ") { L10n.cardName(it) }); pass(1_000)
         assertTrue("the six is on the table", session.state!!.melds.first { it.id == run.id }.cards.any { it.id == six.id })
+    }
+
+    @Test fun `what is tapped twice counts once`() = runAndroidComposeUiTest<ComponentActivity> {
+        val session = show(deal(players, contract = 0, hands = mapOf(0 to "7s 8h 11c 3d 4d 9s 1h 12c 2s 10h 13s 8c"), deck = "6d"))
+        pass(1_000)
+        val king = session.state!!.players[0].hand.first { it.rank == 13 }
+        touch(king, twice = true); pass(300)
+        assertTrue("the card stays picked", offers(L("hand.moveLeft")))
+        val place = session.handOrder.indexOf(king.id)
+        touch(L("hand.moveLeft"), twice = true); pass(300)
+        assertEquals("but every step counts", place - 2, session.handOrder.indexOf(king.id))
+        touch(king); pass(500)
+        assertFalse("a tap later puts it down", offers(L("hand.moveLeft")))
+        touch(L("hand.sort"), twice = true); pass(300)
+        assertTrue("the question waits for her answer", offers(L("hand.sortBySuit")))
+        touch(L("common.cancel"), twice = true); pass(300)
+        assertFalse(offers(L("hand.sortBySuit")))
+        assertEquals("nothing has been played", Phase.draw, session.state!!.phase)
+    }
+
+    @Test fun `what comes up while she is tapping cannot be missed`() = runAndroidComposeUiTest<ComponentActivity> {
+        mainClock.autoAdvance = false
+        var comes by mutableStateOf(false)
+        var closed = 0
+        fun beside() { onRoot().performTouchInput { click(Offset(20f, height / 2f)) }; pass(500) }
+        setContent { AppScale { OverlayHost { if (comes) Message(L("online.hostLeftTitle"), L("online.hostLeftBody")) { closed += 1 } } } }
+        comes = true
+        pass(200)
+        touch(L("common.ok"))
+        assertEquals("she was about to tap something else", 0, closed)
+        pass(700)
+        beside()
+        assertEquals("it stays until she has pressed its button", 0, closed)
+        touch(L("common.ok"))
+        assertEquals(1, closed)
     }
 
     @Test fun `every group on a full table is in sight, and the one that takes her card can be tapped`() = runAndroidComposeUiTest<ComponentActivity> {

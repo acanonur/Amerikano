@@ -46,6 +46,7 @@ import com.amerikano.kut.ui.ButtonKind
 import com.amerikano.kut.ui.FitText
 import com.amerikano.kut.ui.Logo
 import com.amerikano.kut.ui.M
+import com.amerikano.kut.ui.Message
 import com.amerikano.kut.ui.ShellScreen
 import com.amerikano.kut.ui.ShellSection
 import com.amerikano.kut.ui.Theme
@@ -118,9 +119,6 @@ fun TermsNote(modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth(), h
             }
     }
 }
-
-@Composable
-fun Message(title: String, text: String?, onClose: () -> Unit) = AppDialog(title, text, onClose) { AppButton(L("common.ok"), ButtonKind.PRIMARY, onClick = onClose) }
 
 /**
  * Two steps on purpose: she confirms what will be deleted, then she shows Google once more that it is her (Firebase needs

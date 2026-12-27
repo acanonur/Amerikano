@@ -143,6 +143,7 @@ private struct GameScreen: View {
                                    onHome: { session.close(); onExit() },
                                    onReplay: onReplay,
                                    onExtraHand: session.canPlayExtraHand ? { session.playExtraHand() } : nil)
+                            .settling()
                             .transition(.opacity)
                     }
                 } else {
@@ -931,6 +932,7 @@ private struct GameScreen: View {
 
     private func nudge(_ delta: Int, me: PlayerState) {
         guard let id = selectedID else { return }
+        SecondTap.isWelcome()
         arrange.nudge(id, by: delta, hand: me.hand)
         Feedback.tap()
     }

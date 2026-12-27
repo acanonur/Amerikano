@@ -59,13 +59,14 @@ import com.amerikano.kut.settings.AppSettings
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import com.amerikano.kut.ui.AppButton
-import com.amerikano.kut.ui.AppDialog
 import com.amerikano.kut.ui.ButtonKind
 import com.amerikano.kut.ui.FitText
 import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.LocalReduceMotion
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.MeldView
+import com.amerikano.kut.ui.Message
+import com.amerikano.kut.ui.Settling
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 import com.amerikano.kut.ui.anim
@@ -131,14 +132,16 @@ fun GameScreen(session: GameSession, onExit: () -> Unit, onReplay: (() -> Unit)?
             }
             AnimatedVisibility(over, enter = fadeIn(anim(250)), exit = ExitTransition.None) {
                 val won = (if (s.phase == Phase.gameOver) s.standings.first().id else s.lastResult?.winnerSeat) == table.seat
-                Box(Modifier.fillMaxSize().background(scrim).catchTouches()) {
-                    if (won) Celebration()
-                    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(M.m), contentAlignment = Alignment.Center) {
-                        ResultPanel(
-                            s, table.seat, session.isHost, Modifier.widthIn(max = 560.dp), onNext = { session.submit(Action.NextHand) },
-                            onScores = { table.sheet = Sheet.Scores }, onHome = leave, onReplay = onReplay,
-                            onExtraHand = if (session.canPlayExtraHand) session::playExtraHand else null,
-                        )
+                Settling {
+                    Box(Modifier.fillMaxSize().background(scrim).catchTouches()) {
+                        if (won) Celebration()
+                        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(M.m), contentAlignment = Alignment.Center) {
+                            ResultPanel(
+                                s, table.seat, session.isHost, Modifier.widthIn(max = 560.dp), onNext = { session.submit(Action.NextHand) },
+                                onScores = { table.sheet = Sheet.Scores }, onHome = leave, onReplay = onReplay,
+                                onExtraHand = if (session.canPlayExtraHand) session::playExtraHand else null,
+                            )
+                        }
                     }
                 }
             }
@@ -146,9 +149,7 @@ fun GameScreen(session: GameSession, onExit: () -> Unit, onReplay: (() -> Unit)?
         }
     }
     // The host left (or closed) the table while the game was running: nothing more will happen, say so and go home.
-    if (session.tableProblem == TableProblem.HOST_LEFT) AppDialog(L("online.hostLeftTitle"), L("online.hostLeftBody"), leave) {
-        AppButton(L("common.ok"), ButtonKind.PRIMARY, onClick = leave)
-    }
+    if (session.tableProblem == TableProblem.HOST_LEFT) Message(L("online.hostLeftTitle"), L("online.hostLeftBody"), leave)
 }
 
 /** If the game never arrives (the host left, or the connection dropped) there must be a way out. */

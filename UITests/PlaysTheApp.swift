@@ -193,17 +193,22 @@ class PlaysTheApp: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p.x, dy: p.y))
     }
 
-    func tap(_ item: Item) { point(CGPoint(x: item.frame.midX, y: item.frame.midY)).tap() }
+    /// `twice`: like somebody who taps everything twice, as with a mouse.
+    func tap(_ item: Item, twice: Bool = false) {
+        let place = point(CGPoint(x: item.frame.midX, y: item.frame.midY))
+        if twice { place.doubleTap() } else { place.tap() }
+    }
 
-    /// Waits until the button is there and stands still, and presses it. Further down on a long page it rolls there.
-    func press(_ key: String, within seconds: Double = 30, line: UInt = #line) throws {
+    /// Waits until the button is there and has stood still for a moment (what comes up by itself takes no touch at first), and
+    /// presses it. Further down on a long page it rolls there.
+    func press(_ key: String, within seconds: Double = 30, twice: Bool = false, line: UInt = #line) throws {
         let end = Date().addingTimeInterval(seconds)
-        var before = CGRect.null
+        var before = CGRect.null, since = Date()
         while Date() < end {
             guard let item = find(key, in: look()) else { before = .null; pause(0.4); continue }
             if item.frame.midY > app.frame.maxY - 10 { app.swipeUp(velocity: .slow); continue }
-            if item.frame == before { tap(item); pause(0.4); return }
-            before = item.frame
+            if item.frame != before { before = item.frame; since = Date() }
+            else if Date().timeIntervalSince(since) > 0.8 { tap(item, twice: twice); pause(0.4); return }
             pause(0.2)
         }
         throw missing(key, line)

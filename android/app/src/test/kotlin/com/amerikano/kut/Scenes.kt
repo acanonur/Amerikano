@@ -36,6 +36,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -140,20 +141,21 @@ fun ComposeUiTest.rollTo(text: String) {
     pass(300)
 }
 
-/** Puts a finger on it. What she is asked to press has to be in sight and high enough for a finger. */
-fun ComposeUiTest.touch(text: String) {
+/** Puts a finger on it (`twice`: like somebody who taps everything twice, as with a mouse). What she is asked to press has to be in
+ *  sight and high enough for a finger. */
+fun ComposeUiTest.touch(text: String, twice: Boolean = false) {
     check(offers(text)) { "no button '$text'" }
     val seen = buttons(text)[0].getBoundsInRoot()
     check(seen.bottom - seen.top > 40.dp) { "the button '$text' is only ${seen.bottom - seen.top} high" }
-    buttons(text)[0].performTouchInput { click(center) }
+    buttons(text)[0].performTouchInput { if (twice) doubleClick(center) else click(center) }
     pass(200)
 }
 
 /** Puts a finger on a card of hers: near the upper left corner, the part that the next card does not cover. */
-fun ComposeUiTest.touch(card: Card) {
+fun ComposeUiTest.touch(card: Card, twice: Boolean = false) {
     val all = onAllNodes(hasClickAction() and isCard(L10n.cardName(card)))
     check(all.fetchSemanticsNodes().isNotEmpty()) { "she has no '${L10n.cardName(card)}'" }
-    all[0].performTouchInput { click(Offset(width * 0.15f, height * 0.2f)) }
+    all[0].performTouchInput { Offset(width * 0.15f, height * 0.2f).let { if (twice) doubleClick(it) else click(it) } }
     pass(200)
 }
 

@@ -8,6 +8,7 @@ struct AmerikanoApp: App {
 
     init() {
         Theme.unit = UIDevice.current.userInterfaceIdiom == .pad ? 1.3 : 1
+        SecondTap.start()
         #if DEBUG
         ScreenshotMode.resetDefaults()   // Debug builds only; see App/Debug/ScreenshotMode.swift
         WhatIsRead.start()

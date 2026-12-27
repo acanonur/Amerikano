@@ -38,6 +38,7 @@ import com.amerikano.kut.ui.CardChip
 import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.MeldView
+import com.amerikano.kut.ui.Message
 import com.amerikano.kut.ui.Overlay
 import com.amerikano.kut.ui.Hurry
 import com.amerikano.kut.ui.SheetPanel
@@ -121,7 +122,7 @@ fun ReportFlow(players: List<PlayerState>, onReport: (PlayerState) -> Unit, onCl
     var target by remember { mutableStateOf(players.singleOrNull()) }
     var thanks by remember { mutableStateOf(false) }
     val p = target
-    if (thanks) AppDialog(L("report.thanksTitle"), L("report.thanksBody"), onClose) { AppButton(L("common.ok"), ButtonKind.PRIMARY, onClick = onClose) }
+    if (thanks) Message(L("report.thanksTitle"), L("report.thanksBody"), onClose)
     else if (p != null) AppDialog(L("report.title"), L("report.body", p.name), onClose) {
         AppButton(L("report.confirm"), ButtonKind.DANGER) { onReport(p); thanks = true }
         AppButton(L("common.cancel"), ButtonKind.QUIET, onClick = onClose)

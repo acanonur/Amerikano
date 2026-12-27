@@ -316,6 +316,8 @@ struct HandView: View {
     @State private var grab: CGSize = .zero
     @State private var dragPoint: CGPoint = .zero
     @State private var hover: Int?
+    /// The card of the last tap, and when it was.
+    @State private var tapped: (id: Int, at: Date)?
 
     // MARK: Metrics shared with GameView
 
@@ -508,7 +510,10 @@ struct HandView: View {
                         cancelDrag()
                     }
                 } else if dragID == nil, dist < 12 {
-                    onTap(id)
+                    let twice = tapped.map { $0.id == id && v.time.timeIntervalSince($0.at) < SecondTap.moment + 0.1 } ?? false
+                    tapped = (id, v.time)
+                    SecondTap.isWelcome()                       // on the card beside it
+                    if !twice { onTap(id) }
                 }
             }
     }

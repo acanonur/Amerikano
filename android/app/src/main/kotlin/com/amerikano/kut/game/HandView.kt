@@ -67,9 +67,11 @@ import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.LocalReduceMotion
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.NewBadge
+import com.amerikano.kut.ui.SecondTap
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 import com.amerikano.kut.ui.quietHeight
+import com.amerikano.kut.ui.takesEveryTap
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -134,8 +136,9 @@ fun HandView(
     Column(modifier.width(width).background(Theme.feltDeep, RoundedCornerShape(M.radiusPanel)).padding(RAIL.dp)) {
         Txt(L("hand.title", hand.size), Theme.label, Theme.onFelt, Modifier.height((HEADER * LocalDensity.current.fontScale).dp).semantics { heading() }, maxLines = 1)
         Box(
-            Modifier.size(inner.dp, layout.height.dp).semantics { isTraversalGroup = true }.pointerInput(state) {
+            Modifier.size(inner.dp, layout.height.dp).semantics { isTraversalGroup = true }.takesEveryTap().pointerInput(state) {
                 coroutineScope {
+                    var last = -1 to 0L                                                       // the card of the last tap, and when it was
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         val from = down.position / density
@@ -150,7 +153,10 @@ fun HandView(
                                 if (change.isConsumed) break                                  // the phone took the finger away: nothing happens
                                 change.consume()
                                 val slot = if (dragged == id) now.layout.slotAt(point, now.order, inner) else null
-                                if (dragged == id) { if (slot != null) { state.move(id, slot, now.hand); Feedback.tap() } } else now.onTap(id)
+                                if (dragged == id) { if (slot != null) { state.move(id, slot, now.hand); Feedback.tap() } } else {
+                                    if (id != last.first || down.uptimeMillis - last.second >= SecondTap.MOMENT) now.onTap(id)
+                                    last = id to change.uptimeMillis
+                                }
                                 break
                             }
                             if (dragged == null && (point - from).getDistance() >= 12f && id in now.order) dragged = id
@@ -246,8 +252,8 @@ fun HandToolbar(
     hasSelection: Boolean, wide: Boolean, twoRows: Boolean, modifier: Modifier = Modifier,
     onSort: () -> Unit, onAuto: () -> Unit, onLeft: () -> Unit, onRight: () -> Unit, onUndo: () -> Unit, onHint: () -> Unit,
 ) {
-    @Composable fun RowScope.first() = if (hasSelection) Tool(L("hand.moveLeft"), wide, onClick = onLeft) else Tool(L("hand.sort"), wide, menu = true, onClick = onSort)
-    @Composable fun RowScope.second() = if (hasSelection) Tool(L("hand.moveRight"), wide, onClick = onRight) else Tool(L("hand.autoArrange"), wide, onClick = onAuto)
+    @Composable fun RowScope.first() = if (hasSelection) Tool(L("hand.moveLeft"), wide, again = true, onClick = onLeft) else Tool(L("hand.sort"), wide, menu = true, onClick = onSort)
+    @Composable fun RowScope.second() = if (hasSelection) Tool(L("hand.moveRight"), wide, again = true, onClick = onRight) else Tool(L("hand.autoArrange"), wide, onClick = onAuto)
     @Composable fun RowScope.rest() { Tool(L("common.undo"), wide, onClick = onUndo); Tool(L("hand.hint"), wide, onClick = onHint) }
     if (twoRows) Column(modifier, verticalArrangement = Arrangement.spacedBy(M.s)) {
         Row(horizontalArrangement = Arrangement.spacedBy(M.s)) { first(); second() }
@@ -257,10 +263,10 @@ fun HandToolbar(
 
 fun toolbarHeight(twoRows: Boolean, button: Float): Float = if (twoRows) button * 2 + M.s.value else button
 
-/** `menu`: opens a choice, shown by a small arrow. */
+/** `menu`: opens a choice, shown by a small arrow. `again`: is meant to be pressed several times in a row. */
 @Composable
-private fun RowScope.Tool(text: String, wide: Boolean, menu: Boolean = false, onClick: () -> Unit) =
-    AppButton(ButtonKind.QUIET, Modifier.weight(1f).height(quietHeight()), side = 6.dp, onClick = onClick) { ink ->
+private fun RowScope.Tool(text: String, wide: Boolean, menu: Boolean = false, again: Boolean = false, onClick: () -> Unit) =
+    AppButton(ButtonKind.QUIET, Modifier.weight(1f).height(quietHeight()).then(if (again) Modifier.takesEveryTap() else Modifier), side = 6.dp, onClick = onClick) { ink ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             FitText(text, if (wide) Theme.button else Theme.label, ink, Modifier.weight(1f, fill = false), maxLines = 2, least = 0.7f)
             if (menu) Glyph(Glyph.DOWN, 16.dp, ink)

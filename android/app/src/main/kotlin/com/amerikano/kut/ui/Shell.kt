@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -273,7 +272,7 @@ fun BigStepper(title: String, valueText: String, canDecrease: Boolean, canIncrea
 @Composable
 private fun StepButton(sign: String, enabled: Boolean, label: String, onClick: () -> Unit) {
     val big = Theme.display(30)
-    if (enabled) AppButton(ButtonKind.QUIET, Modifier.widthIn(min = 84.dp).semantics { contentDescription = label }, onClick = onClick) { Txt(sign, big, it, Modifier.clearAndSetSemantics { }) }
+    if (enabled) AppButton(ButtonKind.QUIET, Modifier.widthIn(min = 84.dp).takesEveryTap().semantics { contentDescription = label }, onClick = onClick) { Txt(sign, big, it, Modifier.clearAndSetSemantics { }) }
     else Box(
         Modifier.size(84.dp, M.buttonQuiet).background(Theme.canvas, RoundedCornerShape(M.radiusButton)).border(2.dp, Theme.line, RoundedCornerShape(M.radiusButton))
             .clearAndSetSemantics { },
@@ -294,7 +293,7 @@ fun OverlayHost(content: @Composable () -> Unit) {
     val overlays = remember { Overlays() }
     @Composable fun layer(onTop: Boolean, what: @Composable () -> Unit) = Box(if (onTop) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics { }) { what() }
     CompositionLocalProvider(LocalOverlays provides overlays) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().ignoresSecondTaps()) {
             layer(overlays.layers.isEmpty(), content)
             overlays.layers.forEachIndexed { i, panel -> key(panel) { layer(i == overlays.layers.lastIndex, panel) } }
         }
@@ -313,27 +312,32 @@ fun Overlay(content: @Composable () -> Unit) {
     }
 }
 
-/** Takes every touch, so nothing below can be hit by accident. */
-fun Modifier.catchTouches(onTap: () -> Unit = {}): Modifier = pointerInput(onTap) { detectTapGestures { onTap() } }
-
-/** A question or a message in the middle of the screen, with its buttons below each other. */
+/** A question in the middle of the screen, with its buttons below each other. */
 @Composable
-fun AppDialog(title: String, body: String? = null, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalPanel(title, onDismiss) {
-    Txt(title, Theme.headline, Theme.ink, Modifier.semantics { heading() })
-    if (body != null) Txt(body, Theme.body, Theme.ink)
-    content()
-}
+fun AppDialog(title: String, body: String? = null, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = ModalPanel(title, body, onDismiss, content = content)
 
-/** A white panel over the screen, as high as its content. A tap beside it or "back" closes it. */
+/**
+ * Something she should know, with one button. It can come while she is touching something else, and then she must not miss it: a
+ * tap beside it does not close it.
+ */
 @Composable
-fun ModalPanel(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Overlay {
-    BackHandler(onBack = onDismiss)
-    Box(Modifier.fillMaxSize().background(scrim).catchTouches(onDismiss).safeDrawingPadding().padding(M.gutter), contentAlignment = Alignment.Center) {
+fun Message(title: String, body: String?, onClose: () -> Unit) = ModalPanel(title, body, onClose, byItself = true) { AppButton(L("common.ok"), ButtonKind.PRIMARY, onClick = onClose) }
+
+/** A white panel over the screen, as high as its content. "Back" closes it, and a tap beside it as well when it has not come by itself. */
+@Composable
+private fun ModalPanel(title: String, body: String?, onDismiss: () -> Unit, byItself: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Overlay {
+    @Composable fun panel() = Box(Modifier.fillMaxSize().background(scrim).catchTouches { if (!byItself) onDismiss() }.safeDrawingPadding().padding(M.gutter), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().semantics { paneTitle = title }.catchTouches().panel().verticalScroll(rememberScrollState()).padding(M.xl),
-            verticalArrangement = Arrangement.spacedBy(M.m), content = content,
-        )
+            verticalArrangement = Arrangement.spacedBy(M.m),
+        ) {
+            Txt(title, Theme.headline, Theme.ink, Modifier.semantics { heading() })
+            if (body != null) Txt(body, Theme.body, Theme.ink)
+            content()
+        }
     }
+    BackHandler(onBack = onDismiss)
+    if (byItself) Settling { panel() } else panel()
 }
 
 /** Something on the table behind a page cannot wait: what the button in the place of the title says, and what it does. */

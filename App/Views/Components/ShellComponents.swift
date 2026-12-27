@@ -147,17 +147,19 @@ struct ShellSection<Content: View>: View {
 }
 
 /// A question or a message in the middle of the screen, with its buttons below each other. The system's own boxes are not used:
-/// their letters are small, and in some places they leave out the button for "no". A tap beside it means "no" as well.
+/// their letters are small, and in some places they leave out the button for "no". A tap beside a question means "no" as well; a
+/// message (`byItself`) can come while she is touching something else, and only its button closes it.
 struct AppDialog<Buttons: View>: View {
     let title: String
     var text: String?
+    var byItself = false
     let onDismiss: () -> Void
     @ViewBuilder let buttons: Buttons
 
     var body: some View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
-                .onTapGesture(perform: onDismiss)
+                .onTapGesture { if !byItself { onDismiss() } }
                 .accessibilityHidden(true)
             HuggingScroll {
                 VStack(alignment: .leading, spacing: Theme.M.m) {
@@ -263,6 +265,10 @@ extension View {
         }
     }
 
+    /// For something that comes up by itself. She may just be tapping what was there before, and would press a button she has not
+    /// even seen. So for a moment it takes no touch.
+    func settling() -> some View { modifier(Settling()) }
+
     /// VoiceOver goes on here as soon as this has come up over the rest of the screen.
     func readFirst() -> some View { onAppear { UIAccessibility.post(notification: .screenChanged, argument: nil) } }
 
@@ -276,9 +282,25 @@ extension View {
 
     /// Something she should know, with one button.
     func message(_ title: String, _ text: String? = nil, isPresented: Binding<Bool>) -> some View {
-        question(title, text, isPresented: isPresented) {
-            Button(L("common.ok")) { isPresented.wrappedValue = false }.buttonStyle(PrimaryButtonStyle())
+        let close = { isPresented.wrappedValue = false }
+        return covered(isPresented.wrappedValue) {
+            AppDialog(title: title, text: text, byItself: true, onDismiss: close) {
+                Button(L("common.ok"), action: close).buttonStyle(PrimaryButtonStyle())
+            }
+            .settling()
         }
+    }
+}
+
+private struct Settling: ViewModifier {
+    @State private var settled = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if !settled { Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture {}.accessibilityHidden(true) }
+            }
+            .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { settled = true } }
     }
 }
 
@@ -378,7 +400,7 @@ struct BigStepper: View {
     @ViewBuilder
     private func stepButton(_ glyph: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         if enabled {
-            Button(action: action) {
+            Button { SecondTap.isWelcome(); action() } label: {
                 Text(glyph).font(.system(size: pt(32), weight: .bold, design: .rounded))
             }
             .buttonStyle(QuietButtonStyle())

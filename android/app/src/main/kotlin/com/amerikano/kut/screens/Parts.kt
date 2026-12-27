@@ -51,6 +51,7 @@ import com.amerikano.kut.ui.LocalReduceMotion
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
+import com.amerikano.kut.ui.takesEveryTap
 
 /** The public web pages (docs/). The iPhone app has the same list in AppLinks.swift. */
 object Links {
@@ -90,7 +91,7 @@ fun Field(
 ) {
     val shape = RoundedCornerShape(M.radiusButton)
     BasicTextField(
-        state, modifier.fillMaxWidth().semantics { contentDescription = label }, inputTransformation = input, textStyle = style.copy(color = Theme.ink), cursorBrush = SolidColor(Theme.primary),
+        state, modifier.fillMaxWidth().takesEveryTap().semantics { contentDescription = label }, inputTransformation = input, textStyle = style.copy(color = Theme.ink), cursorBrush = SolidColor(Theme.primary),
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(
             if (capitals) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done,

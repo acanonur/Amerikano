@@ -59,6 +59,7 @@ import com.amerikano.kut.ui.ButtonKind
 import com.amerikano.kut.ui.ChoiceRow
 import com.amerikano.kut.ui.FitText
 import com.amerikano.kut.ui.M
+import com.amerikano.kut.ui.Message
 import com.amerikano.kut.ui.ShellScreen
 import com.amerikano.kut.ui.ShellSection
 import com.amerikano.kut.ui.Theme

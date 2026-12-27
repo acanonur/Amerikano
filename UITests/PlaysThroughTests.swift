@@ -39,6 +39,7 @@ final class PlaysThroughTests: PlaysTheApp {
         try playTheLesson()
         try wait("hand.title")
         try dragACard()
+        try tapACardTwice()
         try check(!play(turns: 3, hints: false, within: 240).over, "a hand that is over after three turns")
         let table = read()
         try check(table.contains { matches($0, "hand.title") }, "VoiceOver does not read the table: \(table)")
@@ -61,7 +62,7 @@ final class PlaysThroughTests: PlaysTheApp {
         try press("common.close")
         pause(1)
         let hers = cards(look()).map(\.words)
-        try press("game.exit")
+        try press("game.exit", twice: true)                         // the second tap does not close the question again
         pause(1.5)
         picture("leave")
         try onlyThePanelIsRead("game.exitStay")
@@ -164,5 +165,17 @@ final class PlaysThroughTests: PlaysTheApp {
         pause(1)
         try check(cards(look()).map(\.words) != before.map(\.words), "the card did not move")
         picture("card-moved")
+    }
+
+    /// A card that is tapped twice is picked and stays picked. A tap later puts it down again.
+    private func tapACardTwice() throws {
+        guard let card = cards(look()).last else { throw Stuck(description: "she has no cards") }
+        tap(card, twice: true)
+        pause(0.8)
+        picture("card-tapped-twice")
+        try check(find("hand.moveLeft", in: look()) != nil, "a card that is tapped twice is put down again")
+        tap(card)
+        pause(0.8)
+        try check(find("hand.moveLeft", in: look()) == nil, "a picked card cannot be put down")
     }
 }

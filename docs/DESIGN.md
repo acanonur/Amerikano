@@ -281,7 +281,14 @@ that cannot be used is replaced by an explanatory line in the coach banner.
 
 **Questions and messages** open in our own box in the middle of the screen (`question`, `message`; Android `AppDialog`): title 26, text 20,
 the buttons below each other, and “no” is always one of them. The boxes of the system are not used: their letters are small, and in
-some places they leave out the button for “no”.
+some places they leave out the button for “no”. A tap beside a question means “no” as well. A message with one button (“Masa kapandı”)
+can come while she is just touching something else: only its button closes it, and in its first 0.7 s it takes no touch, so she cannot
+miss it. The same moment goes for the result of a hand, which comes up by itself too.
+
+**Tapping twice.** Many people tap everything twice, as they have learned with a mouse, and a trembling finger touches the glass again. The
+second tap would take back the first (a card is picked and put down again) or press what has come up in its place. So a tap at the
+place of the last one only counts after 0.4 s (`SecondTap` in both apps). What is meant to be tapped several times in a row takes
+every tap: `Sola` and `Sağa`, `+` and `−`, the card beside the last one, a line of text.
 
 ### 3.5 Card design
 
