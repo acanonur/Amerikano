@@ -1,6 +1,6 @@
 name: Mac commands (temporary)
 
-# Temporary: what the Mac can do with the folding iPhone Duo, and what Xcode shows for a finished archive.
+# Temporary: how does the game look on the folding iPhone Duo, closed, half open and open? And what does Xcode show for an archive?
 on:
   push:
     branches: ["claude/**"]
@@ -8,61 +8,53 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  look:
-    name: What the Mac can do with an iPhone Duo
+  duo:
+    name: The game on an iPhone Duo, ${{ matrix.how }}
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { how: closed, display: 1, x: 0 }
+          - { how: open, display: 3, x: 743 }
+          - { how: half, display: 3, x: 708 }
     defaults:
       run:
         shell: bash
     steps:
-      - name: The tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-debug-27
+          path: app
+          run-id: 52162708273
+          github-token: ${{ github.token }}
+      - name: Start the phone
         run: |
-          set +e; mkdir -p ~/shots; D=$(xcode-select -p); echo "$D"; find -L /Applications/Xcode_27.1.app /Applications/Xcode_27.2.app -maxdepth 5 -name "*.app" 2>/dev/null | grep -v "/Platforms/" | head -40
-          xcrun simctl help | head -90; echo "=== io"; xcrun simctl help io 2>&1 | head -70; echo "=== ui"; xcrun simctl help ui 2>&1 | head -60
-          echo "=== words in simctl"; strings "$(xcrun -f simctl)" | grep -i -E "postur|fold|hinge|pose" | sort -u | head -40
-          echo "=== words in devicectl"; xcrun devicectl help 2>&1 | head -40; strings "$(xcrun -f devicectl)" | grep -i -E "postur|unfold|hinge" | sort -u | head -20
-          echo "=== UI tests"; find "$D/Platforms/iPhoneSimulator.platform" -path "*XCUI*" \( -name "*.h" -o -name "*.swiftinterface" \) 2>/dev/null | xargs grep -n -i -E "postur|fold|hinge|pose\b" | head -40; true
-      - name: Start the phone and look at its displays
+          mkdir -p ~/shots; (cd app && ditto -x -k Amerikano.zip . && ls); brew install cliclick > /dev/null 2>&1 &
+          id=$(xcrun simctl list devices available | grep "iPhone Duo" | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "DUO=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1; wait; xcrun simctl install "$id" app/Amerikano.app
+          xcrun simctl status_bar "$id" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+      - name: Fold it
+        if: matrix.x != 0
         run: |
-          set +e; id=$(xcrun simctl list devices available | grep "iPhone Duo" | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "DUO=$id" >> "$GITHUB_ENV"; echo "$id"
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1; xcrun simctl io "$id" enumerate > ~/shots/enumerate.txt 2>&1; head -150 ~/shots/enumerate.txt
-          xcrun simctl io "$id" screenshot ~/shots/1-default.png; for d in internal external 0 1 2 3; do xcrun simctl io "$id" screenshot --display="$d" ~/shots/1-display-$d.png 2>&1 | tail -1; done; sips -g pixelWidth -g pixelHeight ~/shots/*.png; true
-      - name: The window of the phone and its menus
+          set +e; open /Applications/Xcode_27.1.app/Contents/Applications/DeviceHub.app; sleep 40; screencapture -x ~/shots/hub-1.png
+          cliclick c:300,14; sleep 2; screencapture -x ~/shots/hub-menu-device.png; cliclick kp:esc; sleep 1; cliclick c:367,14; sleep 2; screencapture -x ~/shots/hub-menu-controls.png; cliclick kp:esc; sleep 1
+          cliclick c:${{ matrix.x }},679; sleep 12; screencapture -x ~/shots/hub-2.png; true
+      - name: The game
         run: |
-          set +e; hub=$(find -L /Applications/Xcode_27.1.app -maxdepth 5 -name "*.app" 2>/dev/null | grep -i -E "hub|simulator" | grep -v "/Platforms/" | head -1); echo "hub: $hub"; name=$(basename "$hub" .app)
-          if [ -n "$hub" ]; then open "$hub"; else open -a "Device Hub" || open -a Simulator; fi
-          sleep 30; screencapture -x ~/shots/2-hub.png
-          osascript -e 'tell application "System Events" to get name of every process whose background only is false'
-          p=$(osascript -e 'tell application "System Events" to get name of first process whose frontmost is true'); echo "front: $p"
-          cat > menus.scpt <<'A'
-          on run argv
-            tell application "System Events" to tell process (item 1 of argv)
-              set out to ""
-              repeat with m in menu bar items of menu bar 1
-                set out to out & "MENU " & (name of m) & linefeed
-                try
-                  repeat with i in menu items of menu 1 of m
-                    set out to out & "   " & (name of i as text) & linefeed
-                    try
-                      repeat with k in menu items of menu 1 of i
-                        set out to out & "        " & (name of k as text) & linefeed
-                      end repeat
-                    end try
-                  end repeat
-                end try
-              end repeat
-              return out
-            end tell
-          end run
-          A
-          osascript menus.scpt "$p"; true
+          set +e; b=com.amerikano.kut; xcrun simctl launch "$DUO" $b -screenshot login -shotLang tr; sleep 20
+          for s in login home-continue newgame first-turn table question opening arrange new-group result game-over settings lobby-quick-host online-menu rules hand-5 groups scores-5 tutorial lesson-6; do
+            xcrun simctl launch --terminate-running-process "$DUO" $b -screenshot $s -shotLang tr -AppleLanguages "(tr)" > /dev/null; sleep 6
+            xcrun simctl io "$DUO" screenshot --display=${{ matrix.display }} ~/shots/$s.png 2>&1 | grep -v Wrote; sips -s format jpeg -s formatOptions 85 ~/shots/$s.png --out ~/shots/$s.jpg > /dev/null; rm -f ~/shots/$s.png
+          done; screencapture -x ~/shots/hub-3.png; sips -g pixelWidth -g pixelHeight ~/shots/table.jpg
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: duo-look
+          name: duo-${{ matrix.how }}
           path: ~/shots
           retention-days: 3
 
@@ -89,11 +81,11 @@ jobs:
           rows = {}
           for x, y in blue: rows.setdefault(y, []).append(x)
           wide = [y for y, xs in rows.items() if max(xs) - min(xs) > 100 * s]
-          print(round((min(wide) + max(wide)) / 2 / s))
+          print(round((min(wide) + max(wide)) / 2 / s) if wide else '')
           P
-          open -a Xcode; sleep 25; shot 1-first; y=$(~/py/bin/python ~/button.py ~/shots/1-first.png); echo "button at $y"
-          for up in 236 197 158 118 52; do cliclick c:350,$((y - up)); sleep 1; done; shot 2-nothing-ticked; cliclick c:512,$y; sleep 20; shot 3-after
-          open $A; sleep 25; shot 4-archive; open Amerikano.xcodeproj; sleep 60; shot 5-project; true
+          open -a Xcode; y=""; for i in $(seq 1 14); do sleep 8; shot 1-first; y=$(~/py/bin/python ~/button.py ~/shots/1-first.png); [ -n "$y" ] && break; done; echo "button at $y after $((i * 8)) s"
+          if [ -n "$y" ]; then for up in 236 197 158 118 52; do cliclick c:350,$((y - up)); sleep 1; done; shot 2-nothing-ticked; cliclick c:512,$y; sleep 20; shot 3-after; fi
+          open $A; sleep 25; shot 4-archive; open Amerikano.xcodeproj; sleep 45; shot 5-project; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
