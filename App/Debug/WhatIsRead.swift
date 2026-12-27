@@ -23,7 +23,8 @@ final class WhatIsRead: UIView {
         set {}
     }
 
-    /// The way VoiceOver goes: a thing that is read stands for all of its parts, and nothing in a hidden thing is read.
+    /// The way VoiceOver goes: a thing that is read stands for all of its parts, nothing in a hidden thing is read, and a page that
+    /// has opened over another one silences it.
     private static func words(_ thing: NSObject) -> [String] {
         if thing is WhatIsRead || thing.accessibilityElementsHidden { return [] }
         if let view = thing as? UIView, view.isHidden || view.alpha < 0.01 { return [] }
@@ -32,7 +33,8 @@ final class WhatIsRead: UIView {
         let count = thing.accessibilityElementCount()
         if parts.isEmpty, count > 0, count != NSNotFound { parts = (0..<count).compactMap { thing.accessibilityElement(at: $0) } }
         if parts.isEmpty { parts = (thing as? UIView)?.subviews ?? [] }
-        return parts.compactMap { $0 as? NSObject }.flatMap { words($0) }
+        let things = parts.compactMap { $0 as? NSObject }
+        return (things.last { $0.accessibilityViewIsModal }.map { [$0] } ?? things).flatMap { words($0) }
     }
 }
 #endif

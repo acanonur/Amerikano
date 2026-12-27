@@ -105,6 +105,8 @@ object Theme {
     val bodyStrong = text(20.sp, FontWeight.Bold)
     val button = text(22.sp, FontWeight.Bold)
     val buttonLarge = text(24.sp, FontWeight.Bold)
+    /** The phone's own letters, for Google's button. */
+    val buttonPlain = button.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium)
     val label = text(18.sp, FontWeight.Bold)
     val number = text(22.sp, FontWeight.Bold)
     val small = text(17.sp)

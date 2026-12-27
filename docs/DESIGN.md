@@ -337,7 +337,7 @@ Every screen: 16 pt gutters, content never horizontally scrolls.
               Bir el daha, bir çay daha  body 20, inkSoft
 
    [  Apple ile devam et   ]           system button, 68 pt
-   [  Google ile devam et  ]           .secondary, 60 pt
+   [ G Google ile devam et ]           Google's own look (see below), 60 pt
    ──────────  ya da  ──────────
    [ Adınız                ]           text field, 60 pt, body 20
    [  Misafir olarak oyna  ]           .quiet, 60 pt
@@ -347,6 +347,9 @@ Every screen: 16 pt gutters, content never horizontally scrolls.
 ```
 Background `canvas`. No felt here — this is a paper screen.
 * Android has Google only. Without the owner’s online service there are no sign-in buttons at all, and the guest button is the big one.
+* Google’s button follows [Google’s rules](https://developers.google.com/identity/branding-guidelines), not our palette: the “G” in its own
+  colours on white, frame `#747775`, letters `#1F1F1F` in the phone’s own font. The sign is drawn from the file Google offers there; its colours
+  and proportions stay as they are.
 * The keyboard opens only when the name is touched, and the guest button stays in sight above it.
 
 ### 4.2 Home

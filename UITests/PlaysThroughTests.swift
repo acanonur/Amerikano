@@ -44,7 +44,7 @@ final class PlaysThroughTests: XCTestCase {
         try dragACard()
         try check(!play(turns: 3, hints: false, within: 240).over, "a hand that is over after three turns")
         let table = read()
-        try check(table.contains { matches($0, "a11y.hand") }, "VoiceOver does not read the table: \(table)")
+        try check(table.contains { matches($0, "hand.title") }, "VoiceOver does not read the table: \(table)")
 
         try press("game.help")
         pause(1)
@@ -260,7 +260,7 @@ final class PlaysThroughTests: XCTestCase {
     private func onlyThePanelIsRead(_ button: String = "common.close") throws {
         let panel = read()
         try check(panel.contains { matches($0, button) }, "VoiceOver does not read “\(Self.texts[button] ?? button)”: \(panel)")
-        try check(!panel.contains { matches($0, "a11y.hand") }, "VoiceOver would also read the table behind the panel: \(panel)")
+        try check(!panel.contains { matches($0, "hand.title") }, "VoiceOver would also read the table behind the panel: \(panel)")
     }
 
     // MARK: Reading the screen
@@ -275,9 +275,8 @@ final class PlaysThroughTests: XCTestCase {
 
     /// What VoiceOver reads (App/Debug/WhatIsRead.swift). `look` also finds what is hidden from it.
     private func read() -> [String] {
-        let words = (app.otherElements["what-is-read"].value as? String ?? "").components(separatedBy: "\n")
-        print("READ: \(words)")
-        return words
+        let teller = app.otherElements["what-is-read"]
+        return teller.exists ? (teller.value as? String ?? "").components(separatedBy: "\n") : []
     }
 
     private func look() -> [Item] {
@@ -372,10 +371,12 @@ final class PlaysThroughTests: XCTestCase {
         app.launch()
     }
 
+    /// What can be seen as a file, and what VoiceOver says to it in the log.
     private func picture(_ name: String) {
         pictures += 1
         let shot = XCUIScreen.main.screenshot()
         let file = String(format: "%02d-%@.jpg", pictures, name)
+        print("READ \(file): \(read().joined(separator: " | "))")
         if let folder = ProcessInfo.processInfo.environment["PICTURES"], let jpeg = shot.image.jpegData(compressionQuality: 0.8) {
             let test = self.name.contains("WholeHand") ? "hand" : "first-day"
             let place = URL(fileURLWithPath: folder).appendingPathComponent(test)

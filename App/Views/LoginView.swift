@@ -94,8 +94,13 @@ struct SignInButtons: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
 
         if Backend.isGoogleReady {
-            Button { auth.signInWithGoogle() } label: { Text(L("login.google")) }
-                .buttonStyle(SecondaryButtonStyle())
+            Button { auth.signInWithGoogle() } label: {
+                HStack(spacing: Theme.M.m) {
+                    Image(decorative: "GoogleG").resizable().frame(width: pt(28), height: pt(28))
+                    Text(L("login.google")).lineLimit(1)
+                }
+            }
+            .buttonStyle(GoogleButtonStyle())
         }
 
         if auth.busy {

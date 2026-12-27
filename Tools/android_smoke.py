@@ -3,7 +3,7 @@
 
 The unit tests run unshrunk code. This proves that the file that goes to the store starts, plays, saves the game and
 brings it back: sign in as a guest, follow the lesson, start a game, play three turns, close the app, continue the game,
-play the hand to its end by doing what "Hint" says, look at the scores, start the next hand.
+look at the help, play the hand to its end by doing what "Hint" says, look at the scores, start the next hand.
 
     python3 Tools/android_smoke.py app-release.apk pictures/
 """
@@ -250,8 +250,32 @@ def add_to_group():
     stop("she is asked to tap a group that cannot be seen", "6-group-out-of-sight")
 
 
+def only_the_panel_is_read(name, key="common.close"):
+    """With a panel or a question in front, TalkBack does not read the table behind it, or she would look for "Close" among all
+    her cards. What `look` finds is what TalkBack is given."""
+    time.sleep(1)
+    items = look()
+    if not button(key, items):
+        stop(f"'{text(key)}' is not read", name)
+    if says("hand.title", items):
+        stop("TalkBack would also read the table behind the panel", name)
+    shot(name)
+
+
+def panels():
+    press("game.help")
+    only_the_panel_is_read("5-help")
+    press("game.helpThisHand")
+    only_the_panel_is_read("5-what-this-hand-needs")
+    press("common.close")
+    press("game.exit")
+    only_the_panel_is_read("5-leave", "game.exitStay")
+    press("game.exitStay")
+    wait(text("hand.title"))
+
+
 def scores_and_next_hand():
-    shot("7-result")
+    only_the_panel_is_read("7-result", "result.next")
     press("game.scoreboard")
     shot("7-scores")
     first = text("score.hand") + " 1: "
@@ -322,6 +346,7 @@ def main(apk):
     press("home.continue")
     wait(text("hand.title"))
     shot("5-continued")
+    panels()
     began = time.time()
     done = play_to_the_end(900)
     print(f"the hand is over after {done['turns']} more turns of hers in {time.time() - began:.0f} seconds: {done['openings']} openings and "

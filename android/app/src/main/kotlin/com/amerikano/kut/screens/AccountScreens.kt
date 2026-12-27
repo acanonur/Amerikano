@@ -1,6 +1,7 @@
 package com.amerikano.kut.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -26,11 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.amerikano.kut.R
 import com.amerikano.kut.online.Account
 import com.amerikano.kut.online.Backend
 import com.amerikano.kut.text.L
@@ -51,7 +55,6 @@ import com.amerikano.kut.ui.tightLogo
 /** The first screen: a name is enough. An account is only needed for online tables. */
 @Composable
 fun LoginScreen() {
-    val context = LocalContext.current
     val name = rememberTextFieldState()
     val enter = { Account.continueAsGuest(name.text.toString()) }
     Box(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
@@ -65,7 +68,7 @@ fun LoginScreen() {
                 Txt(L("app.tagline"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
             }
             if (Backend.isConfigured && Backend.googleClientId != null) {
-                AppButton(L("login.google"), ButtonKind.PRIMARY) { context.activity()?.let(Account::signInWithGoogle) }
+                GoogleButton()
                 Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
                     Box(Modifier.weight(1f).height(2.dp).background(Theme.line))
                     Txt(L("login.or"), Theme.body, Theme.inkSoft)
@@ -82,6 +85,21 @@ fun LoginScreen() {
         }
     }
     Account.error?.let { text -> Message(L("login.errorTitle"), text) { Account.error = null } }
+}
+
+/**
+ * "Continue with Google", on the first screen and wherever a guest wants to play online. It has to look as Google asks
+ * (https://developers.google.com/identity/branding-guidelines): the "G" in its own colours on white, a grey frame, dark letters.
+ */
+@Composable
+fun GoogleButton() {
+    val context = LocalContext.current
+    AppButton(ButtonKind.GOOGLE, Modifier.fillMaxWidth(), onClick = { context.activity()?.let(Account::signInWithGoogle) }) { color ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
+            Image(painterResource(R.drawable.google_g), contentDescription = null, Modifier.size(28.dp))
+            FitText(L("login.google"), Theme.buttonPlain, color)
+        }
+    }
 }
 
 /** The terms are accepted before signing in: both stores ask for that when strangers meet. It stands next to every sign-in button. */

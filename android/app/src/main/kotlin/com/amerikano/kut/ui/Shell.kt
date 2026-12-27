@@ -116,9 +116,9 @@ fun FitText(
 
 // MARK: Buttons
 
-enum class ButtonKind { PRIMARY, DANGER, READY, SECONDARY, QUIET, ON_FELT, DESTRUCTIVE }
+enum class ButtonKind { PRIMARY, DANGER, READY, SECONDARY, QUIET, ON_FELT, DESTRUCTIVE, GOOGLE }
 
-private class Look(val fill: Color, val pressed: Color, val text: Color, val border: Color?, val height: Dp, val style: TextStyle, val shrinks: Boolean)
+private class Look(val fill: Color, val pressed: Color, val text: Color, val border: Color?, val height: Dp, val style: TextStyle, val shrinks: Boolean, val line: Dp = 2.5.dp)
 
 private fun ButtonKind.look(): Look = when (this) {
     ButtonKind.PRIMARY -> Look(Theme.primary, Theme.primaryPressed, Theme.onPrimary, null, M.buttonPrimary, Theme.buttonLarge, false)
@@ -128,6 +128,7 @@ private fun ButtonKind.look(): Look = when (this) {
     ButtonKind.QUIET -> Look(Theme.canvasDeep, Theme.canvasDeep, Theme.ink, null, M.buttonQuiet, Theme.button, true)
     ButtonKind.ON_FELT -> Look(Color.White, Color(0xFFEFEFEF), Theme.ink, null, M.buttonSecondary, Theme.button, true)
     ButtonKind.DESTRUCTIVE -> Look(Color.Transparent, Theme.canvasDeep, Theme.danger, Theme.danger, M.buttonQuiet, Theme.button, false)
+    ButtonKind.GOOGLE -> Look(Color.White, Color(0xFFF2F2F2), Color(0xFF1F1F1F), Color(0xFF747775), M.buttonPrimary, Theme.buttonPlain, false, line = 1.5.dp)
 }
 
 @Composable
@@ -153,7 +154,7 @@ fun AppButton(kind: ButtonKind, modifier: Modifier = Modifier, height: Dp? = nul
             .heightIn(min = maxOf(height ?: look.height, fingerHeight()))
             .clip(shape)
             .background(if (pressed) look.pressed else look.fill)
-            .then(if (look.border != null) Modifier.border(2.5.dp, look.border, shape) else Modifier)
+            .then(if (look.border != null) Modifier.border(look.line, look.border, shape) else Modifier)
             .clickable(touch, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = side, vertical = M.xs),
         contentAlignment = Alignment.Center,

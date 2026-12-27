@@ -116,8 +116,9 @@ People with an iPhone and people with an Android phone sit at the same tables, s
 
 ### 4.1 Project
 
-<https://console.firebase.google.com> → **Add project** → name it → **turn Google Analytics off** (the privacy policy promises there is none)
-→ Create.
+<https://console.firebase.google.com> → **Add project** → name it → **look at the project ID below the name and change it to something
+friendly such as `bir-el-daha`** (it cannot be changed later, and players see it, see 4.5) → **turn Google Analytics off** (the privacy
+policy promises there is none) → Create.
 
 ### 4.2 iPhone app
 
@@ -138,7 +139,10 @@ one such as `eur3` or `europe-west`) → **Production mode**.
 
 **Build → Authentication → Get started → Sign-in method**:
 
-* **Google** → Enable (choose a support email). Both apps use it.
+* **Google** → Enable (public-facing name `Bir El Daha`, and choose a support email). Both apps use it. Until Google has checked your
+  branding, its sign-in page shows the project's web address (`bir-el-daha.firebaseapp.com`) and not the name of the game. Signing in works
+  all the same, so this can wait. The check is asked for on the *Branding* page of Google Cloud's *Google Auth Platform* and needs a home
+  page and a privacy policy on a web address of your own ([Google's rules](https://support.google.com/cloud/answer/15549049)).
 * **Apple** → Enable. Then, so that deleting an account can also cut Apple's link to the app: developer.apple.com → *Keys* → **+** → tick
   *Sign in with Apple* → Configure (pick your App ID) → Register → **download the `.p8` once**, note the **Key ID**. Back in Firebase's
   Apple provider open *OAuth code flow configuration* and enter your **Team ID**, the **Key ID** and the text of the `.p8`. The app deletes

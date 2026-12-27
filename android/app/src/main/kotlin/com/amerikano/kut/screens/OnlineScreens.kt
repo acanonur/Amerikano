@@ -74,12 +74,11 @@ private enum class Way { CREATE, JOIN }
 @Composable
 fun OnlineScreen(onBack: () -> Unit, onLobby: (Lobby) -> Unit) {
     val user = Account.user ?: return
-    val context = LocalContext.current
     // A guest signs in right here. As soon as that has worked, the tables appear in the same place.
     if (user.isGuest) return ShellScreen(L("online.title"), onBack) {
         Column(Modifier.fillMaxWidth().panel().padding(M.l), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.l)) {
             Txt(L("online.needLogin"), Theme.body, Theme.ink, align = TextAlign.Center)
-            AppButton(L("login.google"), ButtonKind.PRIMARY) { context.activity()?.let(Account::signInWithGoogle) }
+            GoogleButton()
             if (Account.busy) Busy(L("common.loading"))
             TermsNote()
         }

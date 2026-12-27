@@ -98,6 +98,8 @@ enum Theme {
     static var bodyStrong: Font { font(20, .semibold) }
     static var button: Font { font(22, .semibold) }
     static var buttonLarge: Font { font(24, .semibold) }
+    /// The phone's own letters, as on Apple's button.
+    static var buttonPlain: Font { .system(size: scaled(22) * unit, weight: .medium) }
     static var label: Font { font(18, .semibold) }
     static var number: Font { font(22, .semibold).monospacedDigit() }
     static var small: Font { font(17, .regular) }
@@ -227,6 +229,17 @@ struct SecondaryButtonStyle: ButtonStyle {
                    fill: configuration.isPressed ? Theme.canvasDeep : Theme.surface,
                    text: Theme.primary, border: Theme.primary, borderWidth: 2.5,
                    font: Theme.button, height: Theme.M.buttonSecondary, fills: fills)
+    }
+}
+
+/// Google's button has to look as Google asks (https://developers.google.com/identity/branding-guidelines): the "G" in its own colours
+/// on white, a grey frame, dark letters.
+struct GoogleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ButtonBody(configuration: configuration,
+                   fill: configuration.isPressed ? Color(hex: 0xF2F2F2) : Color.white,
+                   text: Color(hex: 0x1F1F1F), border: Color(hex: 0x747775), borderWidth: 1.5,
+                   font: Theme.buttonPlain, height: Theme.M.buttonSecondary)
     }
 }
 
