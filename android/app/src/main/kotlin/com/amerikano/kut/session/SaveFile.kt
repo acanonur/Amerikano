@@ -32,13 +32,28 @@ class SaveFile<T : Any>(private val format: KSerializer<T>) {
         waiting?.cancel()
         waiting = scope.launch {
             delay(300)
-            withContext(Dispatchers.IO) { flush() }
+            withContext(Dispatchers.IO) { write() }
         }
     }
 
     /** Writes a waiting change right now (the app goes to the background). */
-    @Synchronized
     fun flush() {
+        waiting?.cancel()
+        write()
+    }
+
+    fun read(): T? = runCatching { GameJson.decodeFromString(format, file!!.readText()) }.getOrNull()
+
+    fun clear() {
+        waiting?.cancel()
+        synchronized(this) {
+            pending.set(null)
+            file?.delete()
+        }
+    }
+
+    @Synchronized
+    private fun write() {
         val value = pending.getAndSet(null) ?: return
         val target = file ?: return
         // First a second file, then the exchange: a phone that dies in between still has the old one.
@@ -47,13 +62,5 @@ class SaveFile<T : Any>(private val format: KSerializer<T>) {
             fresh.writeText(GameJson.encodeToString(format, value))
             fresh.renameTo(target)
         }
-    }
-
-    fun read(): T? = runCatching { GameJson.decodeFromString(format, file!!.readText()) }.getOrNull()
-
-    @Synchronized
-    fun clear() {
-        pending.set(null)
-        file?.delete()
     }
 }
