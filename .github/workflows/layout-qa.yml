@@ -64,6 +64,7 @@ jobs:
         run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
 
       - name: Upload pictures
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: layout-${{ matrix.device }}

@@ -316,7 +316,7 @@ class Scenes {
         table("32-game-over") { demo.finishedGame() },
         table("33-help", { press(L("game.help")) }) { demo.table() },
         table("34-goal", { press(L("game.help")); press(L("game.helpThisHand")) }) { demo.opening() },
-        table("35-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { demo.finishedHand().copy(phase = Phase.play) },
+        table("35-scores", { press(L("game.help")); press(L("game.scoreboard")) }) { demo.thirdHand() },
         table("36-score-detail", { press(L("game.scoreboard")); press(L("score.hand", 2)) }) { demo.finishedHand() },
         // Her card fits a group in two ways: next to the joker or in its place.
         demo.table().let { s ->

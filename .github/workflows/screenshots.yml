@@ -60,6 +60,7 @@ jobs:
         run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app screenshots
 
       - name: Upload this device's pictures
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: screenshots-${{ matrix.device }}

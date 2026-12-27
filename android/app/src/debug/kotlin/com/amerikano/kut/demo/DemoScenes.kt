@@ -44,6 +44,8 @@ class DemoScenes(private val playerName: String) {
     }
     /** Late in the first hand: everybody has opened and she is to draw. So many groups the table has to show in short. */
     fun late(): GameState = play(24uL) { s -> s.current == 0 && s.phase == Phase.draw && s.handIndex == 0 && s.players.all { it.opened } && s.melds.size >= 9 }
+    /** Her turn in the third hand: the points of two hands are written down. */
+    fun thirdHand(): GameState = play(3uL) { s -> s.current == 0 && s.phase == Phase.draw && s.handIndex == 2 }
     fun finishedHand(): GameState = play(3uL) { s -> s.phase == Phase.handOver && s.handIndex == 1 }
     /** The end of a short game. */
     fun finishedGame(): GameState = play(2uL) { s -> s.phase == Phase.handOver && s.handIndex == s.handCount - 1 }.applying(Action.NextHand, 0)

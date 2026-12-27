@@ -134,10 +134,7 @@ enum ScreenshotMode {
         case .late: return game(scenes.late())
         case .question: return game(scenes.question())
         case .opening, .arrange, .flightOpen, .goal: return game(scenes.opening())
-        case .scores:
-            var s = scenes.finishedHand()
-            s?.phase = .play                        // without the panel at the end of a hand
-            return game(s)
+        case .scores: return game(scenes.thirdHand())
         case .result: return game(scenes.finishedHand())
         case .gameOver: return game(scenes.finishedGame())
         }

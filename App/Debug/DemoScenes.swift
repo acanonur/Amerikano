@@ -82,6 +82,11 @@ struct DemoScenes {
         play(seed) { s in s.current == 0 && s.phase == .draw && s.handIndex == 0 && s.players.allSatisfy(\.opened) && s.melds.count >= 9 }
     }
 
+    /// Her turn in the third hand: the points of two hands are written down.
+    func thirdHand(seed: UInt64 = handSeed) -> GameState? {
+        play(seed) { s in s.current == 0 && s.phase == .draw && s.handIndex == 2 }
+    }
+
     /// A hand that has just ended.
     func finishedHand(seed: UInt64 = handSeed) -> GameState? {
         play(seed) { s in s.phase == .handOver && s.handIndex == 1 }

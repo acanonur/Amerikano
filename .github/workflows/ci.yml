@@ -215,6 +215,10 @@ jobs:
           if [ $result = 143 ] && grep -qE "^Test Suite '(Selected|All) tests' passed" "$log"; then result=0; fi
           exit $result
 
+      - name: What the app was doing if it closed itself
+        if: failure()
+        run: sleep 20; python3 Tools/crash_reports.py
+
       - name: What SwiftUI complained about while it was played
         if: always()
         continue-on-error: true

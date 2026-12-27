@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -50,7 +51,7 @@ fun MiniGroups(melds: List<Meld>, targets: Set<Int>, flying: Set<Int>, modifier:
                 Row(horizontalArrangement = Arrangement.spacedBy(MiniLayout.GAP.dp)) {
                     for (m in row) key(m.id) { MiniGroup(m, k, m.id in targets, flying) }
                     if (shown.more > 0 && i == shown.rows.lastIndex) Box(Modifier.size((MiniLayout.MORE * k).dp, (MiniLayout.LINE * k).dp), contentAlignment = Alignment.CenterStart) {
-                        FitText(L("table.more", shown.more), letters(k, FontWeight.SemiBold), Theme.onFelt, align = TextAlign.Start)
+                        FitText(L("table.more", shown.more), letters(k, FontWeight.SemiBold), Theme.onFelt, Modifier.wrapContentHeight(unbounded = true), align = TextAlign.Start)
                     }
                 }
             }
@@ -76,7 +77,8 @@ private fun MiniGroup(meld: Meld, k: Float, marked: Boolean, flying: Set<Int>) {
                 when (sign.text) {
                     MiniLayout.STAR -> Glyph(Glyph.STAR, (15 * k).dp, Theme.jokerInk)
                     suit?.symbol -> SuitIcon(suit, (13 * k).dp, color)
-                    else -> Txt(sign.text, letters(k, FontWeight.Bold), color, maxLines = 1)
+                    // The empty space above and below the letters may stick out: a line of this font is a little higher than the strip.
+                    else -> Txt(sign.text, letters(k, FontWeight.Bold), color, Modifier.wrapContentHeight(unbounded = true), maxLines = 1)
                 }
             }
         }

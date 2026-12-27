@@ -84,7 +84,7 @@ top_fingerprint() {
 #  * the picture is taken twice, ten seconds apart, and the top of both must be identical. A system banner would make them
 #    differ (it stays for about six seconds, on a slow simulator longer), so the screen is launched and photographed again.
 capture() {
-  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay once="${SHOT_ONCE:-}" second="${4%.png}-b.png"
+  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay once="${SHOT_ONCE:-}" second="${4%.png}-b.png" pid
   case "$screen" in
     flight*) delay=9; once=1;;                        # half way: the card is on its way for 14 seconds
     game*|result|tutorial|lesson*) delay=7;;
@@ -92,7 +92,7 @@ capture() {
   esac
   for attempt in 1 2 3 4; do
     # -AppleLanguages: the words that come from iOS (the Sign in with Apple button) are in the same language.
-    xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" -AppleLanguages "($lang)" >/dev/null || true
+    pid="$(xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" -AppleLanguages "($lang)" | sed 's/.*: *//' || true)"
     sleep "$delay"
     delay=$((delay + 6))                              # for the next attempt
     xcrun simctl io "$udid" screenshot --type=png "$png" >/dev/null 2>&1 || continue
@@ -108,6 +108,12 @@ capture() {
     fi
     sips -s format jpeg -s formatOptions best "$png" --out "$jpg" >/dev/null
     rm -f "$png"
+    # A program of the simulator is an ordinary program of this Mac. If it has ended, the picture shows the home screen.
+    if [[ "$pid" =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
+      echo "::error::The app closed itself: $screen ($lang, $udid)"
+      CLOSED=$((CLOSED + 1))
+      return 0
+    fi
     # Every real screen is far above 200 KB at full resolution; a blank launch screen is ~130 KB.
     if [ "$(file_size "$jpg")" -ge 200000 ]; then return 0; fi
     echo "   (attempt $attempt: $screen looked blank, waiting longer)"
@@ -161,6 +167,7 @@ capture_device() {
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 }
 
+CLOSED=0
 for device in $DEVICES; do capture_device "$device"; done
 
 echo "== Result"
@@ -168,3 +175,10 @@ find "$OUT" -name '*.jpg' | sort | while read -r f; do
   printf '%s  %sx%s  %s bytes\n' "${f#$OUT/}" "$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')" \
     "$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')" "$(file_size "$f")"
 done
+
+if [ "$CLOSED" != 0 ]; then
+  echo "== The app closed itself $CLOSED times. What it was doing:"
+  sleep 20                                            # the reports are written a little later
+  python3 "$(dirname "$0")/crash_reports.py" || true
+  exit 1
+fi
