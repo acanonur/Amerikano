@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amerikano.core.LobbyPolicy
+import com.amerikano.kut.game.FirstWideEnough
 import com.amerikano.kut.online.Account
 import com.amerikano.kut.online.AppUser
 import com.amerikano.kut.online.Backend
@@ -226,13 +227,21 @@ private fun Computers(lobby: Lobby) {
 /** Names are visible to strangers, so every other person can be reported and blocked. */
 @Composable
 private fun Person(name: String, isMe: Boolean, isHost: Boolean, onReport: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = M.buttonSecondary).background(Theme.canvas, RoundedCornerShape(M.radiusChip)).padding(horizontal = M.m),
+    Modifier.fillMaxWidth().heightIn(min = M.buttonSecondary).background(Theme.canvas, RoundedCornerShape(M.radiusChip)).padding(horizontal = M.m, vertical = M.xs),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
 ) {
-    Row(Modifier.weight(1f).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
-        FitText(name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f, fill = false), TextAlign.Start, least = 0.75f)
+    val spoken = listOfNotNull(name, if (isMe) L("common.you") else null, if (isHost) L("online.host") else null).joinToString(", ")
+    @Composable fun Tags() {
         if (isMe) Txt(L("common.you"), Theme.label, Theme.inkSoft, maxLines = 1)
         if (isHost) Txt(L("online.host"), Theme.label, Theme.primary, maxLines = 1)
+    }
+    // Below a long name there is more room for the rest than beside it.
+    Box(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }) {
+        FirstWideEnough({
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) { Txt(name, Theme.bodyStrong, Theme.ink, maxLines = 1); Tags() }
+        }, {
+            Column { FitText(name, Theme.bodyStrong, Theme.ink, align = TextAlign.Start, least = 0.6f); Row(horizontalArrangement = Arrangement.spacedBy(M.s)) { Tags() } }
+        })
     }
     if (!isMe) {
         val label = L("report.menuLabel", name)

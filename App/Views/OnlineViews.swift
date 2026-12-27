@@ -568,18 +568,21 @@ struct LobbyView: View {
     // MARK: Rows
 
     private func personRow(_ seat: Seat) -> some View {
-        HStack(spacing: Theme.M.s) {
-            HStack(spacing: Theme.M.s) {
-                Text(model.name(seat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
-                if seat.uid == model.user.uid {
-                    Text(L("common.you")).font(Theme.label).foregroundStyle(Theme.inkSoft).fixedSize()
-                }
-                if seat.uid == room.hostUid && !room.quick {
-                    Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary).fixedSize()
-                }
-                Spacer(minLength: 0)
+        let name = Text(model.name(seat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.6)
+        let isMe = seat.uid == model.user.uid, isHost = seat.uid == room.hostUid && !room.quick
+        let tags = HStack(spacing: Theme.M.s) {
+            if isMe { Text(L("common.you")).font(Theme.label).foregroundStyle(Theme.inkSoft).lineLimit(1) }
+            if isHost { Text(L("online.host")).font(Theme.label).foregroundStyle(Theme.primary).lineLimit(1) }
+        }
+        return HStack(spacing: Theme.M.s) {
+            // Below a long name there is more room for the rest than beside it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.M.s) { name; tags }
+                VStack(alignment: .leading, spacing: 0) { name; tags }
             }
-            .accessibilityElement(children: .combine)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel([model.name(seat), isMe ? L("common.you") : nil, isHost ? L("online.host") : nil].compactMap { $0 }.joined(separator: ", "))
 
             // Other people's names are visible to strangers, so every other human can be reported and blocked
             // (App Store guideline 1.2). The report goes to the app owner, see RoomService.report.
@@ -598,7 +601,7 @@ struct LobbyView: View {
                 .accessibilityLabel(L("report.menuLabel", model.name(seat)))
             }
         }
-        .padding(.horizontal, Theme.M.m)
+        .padding(.horizontal, Theme.M.m).padding(.vertical, Theme.M.xs)
         .frame(maxWidth: .infinity, minHeight: Theme.M.buttonSecondary, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvas))
     }
