@@ -51,7 +51,6 @@ import com.amerikano.kut.ui.tappable
 @Composable
 fun LoginScreen() {
     val context = LocalContext.current
-    val links = LocalUriHandler.current
     val name = rememberTextFieldState()
     val enter = { Account.continueAsGuest(name.text.toString()) }
     Box(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
@@ -72,20 +71,29 @@ fun LoginScreen() {
                     Box(Modifier.weight(1f).height(2.dp).background(Theme.line))
                 }
             }
-            Field(name, L("login.namePlaceholder"), onDone = enter)
-            AppButton(L("login.guest"), if (Backend.isConfigured) ButtonKind.QUIET else ButtonKind.PRIMARY, onClick = enter)
-            Txt(L("login.guestNote"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
-            Txt(L("login.terms"), Theme.label, Theme.inkSoft, Modifier.padding(top = M.s), TextAlign.Center)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(M.xl, Alignment.CenterHorizontally)) {
-                for ((key, page) in listOf("settings.terms" to Links.TERMS, "settings.privacy" to Links.PRIVACY))
-                    Box(Modifier.heightIn(min = M.minTap).tappable { runCatching { links.openUri(page) } }, contentAlignment = Alignment.Center) {
-                        Txt(L(key), Theme.label.copy(textDecoration = TextDecoration.Underline), Theme.primary)
-                    }
+            AboveKeyboard {
+                Field(name, L("login.namePlaceholder"), onDone = enter)
+                AppButton(L("login.guest"), if (Backend.isConfigured) ButtonKind.QUIET else ButtonKind.PRIMARY, onClick = enter)
             }
+            Txt(L("login.guestNote"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
+            TermsNote(Modifier.padding(top = M.s))
             if (Account.busy) Busy(L("common.loading"))
         }
     }
     Account.error?.let { text -> Message(L("login.errorTitle"), text) { Account.error = null } }
+}
+
+/** The terms are accepted before signing in: both stores ask for that when strangers meet. It stands next to every sign-in button. */
+@Composable
+fun TermsNote(modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val links = LocalUriHandler.current
+    Txt(L("login.terms"), Theme.label, Theme.inkSoft, align = TextAlign.Center)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(M.xl, Alignment.CenterHorizontally)) {
+        for ((key, page) in listOf("settings.terms" to Links.TERMS, "settings.privacy" to Links.PRIVACY))
+            Box(Modifier.heightIn(min = M.minTap).tappable { runCatching { links.openUri(page) } }, contentAlignment = Alignment.Center) {
+                Txt(L(key), Theme.label.copy(textDecoration = TextDecoration.Underline), Theme.primary)
+            }
+    }
 }
 
 @Composable

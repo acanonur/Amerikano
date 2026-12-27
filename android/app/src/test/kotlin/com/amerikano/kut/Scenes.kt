@@ -2,23 +2,37 @@
 
 package com.amerikano.kut
 
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import com.amerikano.core.Card
 import com.amerikano.core.GameState
 import com.amerikano.core.LobbyPolicy
+import com.amerikano.core.Tutorial
 import com.amerikano.kut.demo.DemoScenes
 import com.amerikano.kut.game.GameScreen
 import com.amerikano.kut.game.TutorialScreen
@@ -42,9 +56,12 @@ import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.session.HostSession
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
+import com.amerikano.kut.ui.AppScale
+import com.amerikano.kut.ui.onCutText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
 
 private fun says(text: String) = SemanticsMatcher("says '$text'") { node ->
     val words = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
@@ -73,7 +90,9 @@ fun ComposeUiTest.press(text: String) {
 /** Rolls a long page until it can be seen. */
 fun ComposeUiTest.rollTo(text: String) {
     check(offers(text)) { "no button '$text'" }
+    mainClock.autoAdvance = true                                     // rolling needs a clock that runs
     buttons(text)[0].performScrollTo()
+    mainClock.autoAdvance = false
     pass(300)
 }
 
@@ -84,8 +103,43 @@ fun ComposeUiTest.touch(text: String, corner: Boolean = false) {
     pass(200)
 }
 
+/** Can all of it be seen, or is it (partly) further up or down on a page that rolls? */
+fun ComposeUiTest.wholeInSight(text: String): Boolean {
+    check(offers(text)) { "no button '$text'" }
+    val seen = buttons(text)[0].getBoundsInRoot()
+    val whole = buttons(text)[0].getUnclippedBoundsInRoot()
+    return abs((seen.bottom - seen.top - (whole.bottom - whole.top)).value) < 1f
+}
+
+/** A card she holds in the lesson. */
+fun lessonCard(rank: Int): Card = Tutorial.lessonState("", emptyList()).players[0].hand.first { it.rank == rank }
+
 /** A place in the app, and what has to be pressed to get there. */
 class Scene(val name: String, val show: @Composable () -> Unit, val act: ComposeUiTest.() -> Unit = {})
+
+/**
+ * Goes to every scene and takes a picture of it. Whatever goes wrong on the way is noted with the name of the scene:
+ * a text that is cut off, a button that is not there, and what `inspect` finds.
+ */
+fun photograph(scenes: List<Scene>, complaints: MutableCollection<String>, inspect: ComposeUiTest.() -> List<String> = { emptyList() }, keep: (String, Bitmap) -> Unit) =
+    runAndroidComposeUiTest<ComponentActivity> {
+        var scene by mutableStateOf(scenes.first())
+        var name = ""
+        onCutText = { complaints += "$name: the text $it" }
+        mainClock.autoAdvance = false
+        setContent { AppScale { key(scene) { scene.show() } } }
+        for (next in scenes) {
+            name = next.name
+            scene = next
+            pass(2_500)
+            try {
+                next.act(this)
+                pass(1_500)
+                complaints += inspect().map { "$name: $it" }
+            } catch (e: IllegalStateException) { complaints += "$name: ${e.message}" } catch (e: AssertionError) { complaints += "$name: ${e.message}" }
+            keep(name, onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap())
+        }
+    }
 
 /** Every screen of the app with prepared content, in the language that is set. */
 class Scenes {
@@ -105,8 +159,10 @@ class Scenes {
         GameScreen(remember { HostSession(demo.question(), 0, scope = scope) }, {}, {})
     }) { check(offers(L("claim.take"))) { "she is not asked" } }
 
-    private fun guest() { Account.continueAsGuest(her) }
-    private fun member() { Account.user = AppUser("me", her, isGuest = false) }
+    private fun guest() { online(); Account.continueAsGuest(her) }
+    private fun member() { online(); Account.user = AppUser("me", her, isGuest = false) }
+    /** With the owner's online service, as in the store, or without it, as after a fresh checkout. */
+    private fun online(there: Boolean = true) { Backend.isConfigured = there; Backend.googleClientId = if (there) "somebody" else null }
 
     private fun lobby(quick: Boolean, host: Boolean): Lobby {
         val me = Seat("me", her, false)
@@ -117,21 +173,23 @@ class Scenes {
     }
 
     val shell = listOf(
-        Scene("01-login", { Account.user = null; App() }),
+        Scene("01-login", { online(); Account.user = null; App() }),
+        Scene("01-login-offline", { online(false); Account.user = null; App() }),
         Scene("02-home", { guest(); GameStore.clear(); Nav.home(); App() }),
         Scene("03-home-continue", { guest(); GameStore.save(demo.table(), 0, emptyList()); Nav.home(); App() }),
         Scene("04-new-game", { NewGameScreen({}, {}) }),
         Scene("05-new-game-more", { NewGameScreen({}, {}) }) { press(L("newgame.advanced")) },
         Scene("06-rules", { RulesScreen {} }),
         Scene("07-settings", { remember { Blocked.clear() }; SettingsScreen {} }),
-        Scene("08-menu", { guest(); Nav.home(); App() }) { press(L("home.rename")) },
+        Scene("08-name", { guest(); GameStore.clear(); Nav.home(); App() }) { press(L("home.rename")) },
+        Scene("08-menu", { member(); GameStore.clear(); Nav.home(); App() }) { press(L("settings.account")) },
         Scene("09-tutorial", { TutorialScreen {} }),
-        Scene("10-tutorial-goal", { TutorialScreen {} }) { press("7"); press(L("common.next")) },
+        Scene("10-tutorial-goal", { TutorialScreen {} }) { press(L10n.cardName(lessonCard(7))); press(L("common.next")) },
         Scene("11-settings-blocked", { remember { Blocked.clear(); Blocked.add("somebody", "Kemal") }; SettingsScreen {} }) { rollTo(L("settings.unblock")) },
         Scene("12-settings-end", { remember { Blocked.clear() }; SettingsScreen {} }) { rollTo(L("settings.terms")) },
     )
     val online = listOf(
-        Scene("40-online", { member(); Backend.isConfigured = true; OnlineScreen({}, {}) }),
+        Scene("40-online", { member(); OnlineScreen({}, {}) }),
         Scene("41-online-create", { member(); OnlineScreen({}, {}) }) { press(L("online.createRoom")) },
         Scene("42-lobby-quick", { LobbyScreen(lobby(quick = true, host = false), {}, {}) }),
         Scene("43-lobby-quick-host", { LobbyScreen(lobby(quick = true, host = true), {}, {}) }),

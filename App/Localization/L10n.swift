@@ -6,6 +6,7 @@ func L(_ key: String) -> String { L10n.string(key) }
 
 /// `String(format:)` with positional specifiers (`%1$@`, `%2$d`).
 func L(_ key: String, _ args: CVarArg...) -> String {
+    if args.count == 1, args[0] as? Int == 1, let one = L10n.forOne(key) { return one }
     let template = L10n.string(key)
         .replacingOccurrences(of: "%d", with: "%ld")
         .replacingOccurrences(of: "$d", with: "$ld")
@@ -29,6 +30,9 @@ enum L10n {
         return key
         #endif
     }
+
+    /// "1 card" instead of "1 cards". Turkish nouns keep their form after a number.
+    static func forOne(_ key: String) -> String? { language == .en ? enOne[key] : nil }
 
     // MARK: Helpers
 
@@ -126,7 +130,7 @@ enum L10n {
         return trimmed + "’" + buffer + suffixVowel + "n"
     }
 
-    // MARK: Tables (generated from docs/DESIGN.md §9 — keep in sync with that table)
+    // MARK: Tables (Android gets the same ones: Tools/make_android_strings.py)
 
     static let tr: [String: String] = [
         "common.ok": "Tamam",
@@ -134,7 +138,7 @@ enum L10n {
         "common.close": "Kapat",
         "common.back": "Geri",
         "common.next": "Devam",
-        "common.skip": "Geç",
+        "common.skip": "Anlatımı geç",
         "common.yes": "Evet",
         "common.no": "Hayır",
         "common.undo": "Geri Al",
@@ -182,7 +186,7 @@ enum L10n {
         "login.terms": "Devam ederek Kullanım Koşulları’nı ve Gizlilik Politikası’nı kabul edersiniz.",
         "login.errorTitle": "Giriş yapılamadı",
         "home.continue": "Devam Et",
-        "home.continueDetail": "%1$d. el · %2$@",
+        "common.handDetail": "%1$d. el · %2$@",
         "home.newGame": "Yeni Oyun",
         "home.newGameDetail": "Bilgisayara karşı",
         "home.online": "Online Oyna",
@@ -243,12 +247,12 @@ enum L10n {
         "tutorial.title": "Nasıl Oynanır",
         "tutorial.start": "Öğretici oyunu başlat",
         "tutorial.step1": "Bunlar sizin kartlarınız. İstediğiniz zaman parmağınızla sürükleyip yerlerini değiştirebilirsiniz.",
-        "tutorial.step2": "Her elin bir hedefi var. Bu elde bir üçlü küt ve bir üçlü seri gerekiyor.",
-        "tutorial.step3": "Sıra sizde. Önce bir kart çekin: kapalı desteden ya da yerdeki karttan.",
-        "tutorial.step4": "Kartlarınızı tek dokunuşla düzenleyebilirim. Deneyin.",
-        "tutorial.step5": "Açılışınız hazır olduğunda burası sararır ve size söyler.",
-        "tutorial.step6": "Grupları burada görüyorsunuz. “Masaya aç” deyince kartlar masaya gider.",
-        "tutorial.step7": "Son olarak bir kart atın, sıra diğer oyuncuya geçsin. Hepsi bu kadar!",
+        "tutorial.step2": "Her elin bir hedefi var. Bu elde bir üçlü küt (üç aynı sayı) ve bir üçlü seri (aynı işaretten sıralı üç kart) gerekiyor.",
+        "tutorial.step3": "Sıra sizde. Önce bir kart çekin: kapalı desteye ya da yerdeki karta dokunun.",
+        "tutorial.step4": "Kartlarınızı sizin yerinize dizebilirim. “Otomatik Diz” düğmesine dokunun.",
+        "tutorial.step5": "Açılışınız hazır olunca burası sararır. Gruplarınızı görmek için düğmeye dokunun.",
+        "tutorial.step6": "Gruplarınız burada hazır. Kartları masaya koymak için “Masaya aç” düğmesine dokunun.",
+        "tutorial.step7": "Son olarak bir karta dokunun ve düğmeyle atın. Sonra sıra diğer oyuncuya geçer. Hepsi bu kadar!",
         "tutorial.done": "Hazırsınız!",
         "tutorial.playReal": "Gerçek oyuna başla",
         "rules.title": "Kurallar",
@@ -274,7 +278,7 @@ enum L10n {
         "rules.scoreBody": "As 11, vale/kız/papaz 10, joker 25 puandır. Açamayan oyuncu 100 puan ceza alır. Jokerle biten elde puanlar iki katına çıkar.",
         "rules.handsTitle": "El listesi",
         "online.title": "Online Oyun",
-        "online.needLogin": "Online oynamak için giriş yapmanız gerekir.",
+        "online.needLogin": "Online oynamak için bir kez giriş yapmanız gerekir.",
         "online.quick": "Rastgele Masa Bul",
         "online.quickDetail": "Tanımadığınız oyuncularla oynayın. Gelmeyen oyuncuların yerine bilgisayar oturur.",
         "online.createDetail": "Kodu arkadaşlarınıza gönderin. Kalan yerleri bilgisayarlar doldurur.",
@@ -397,7 +401,7 @@ enum L10n {
         "tray.titleNewGroup": "Yeni Grup",
         "tray.needed": "Bu el için gereken:",
         "tray.groupN": "%d. grup",
-        "tray.newGroup": "Yeni grup",
+        "tray.newGroup": "Bir grup daha ekle",
         "tray.help": "Yardım et",
         "tray.ok": "%@ — tamam",
         "tray.needMore": "eksik kart var",
@@ -445,7 +449,6 @@ enum L10n {
         "result.plus": "+%d",
         "result.thisHand": "Bu el",
         "result.leads": "önde",
-        "result.nextHand": "Sıradaki el (%1$d / %2$d)",
         "result.lastHandDone": "Bu son eldi.",
         "result.next": "Sonraki El",
         "result.finish": "Oyunu Bitir",
@@ -499,7 +502,7 @@ enum L10n {
         "common.close": "Close",
         "common.back": "Back",
         "common.next": "Next",
-        "common.skip": "Skip",
+        "common.skip": "Skip the lesson",
         "common.yes": "Yes",
         "common.no": "No",
         "common.undo": "Undo",
@@ -547,7 +550,7 @@ enum L10n {
         "login.terms": "By continuing you accept the Terms of Use and the Privacy Policy.",
         "login.errorTitle": "Could not sign in",
         "home.continue": "Continue",
-        "home.continueDetail": "Hand %1$d · %2$@",
+        "common.handDetail": "Hand %1$d · %2$@",
         "home.newGame": "New Game",
         "home.newGameDetail": "Against the computer",
         "home.online": "Play Online",
@@ -608,12 +611,12 @@ enum L10n {
         "tutorial.title": "How to Play",
         "tutorial.start": "Start the practice hand",
         "tutorial.step1": "These are your cards. You can drag them into any order you like.",
-        "tutorial.step2": "Every hand has a goal. This one needs one set of three and one run of three.",
-        "tutorial.step3": "It is your turn. First draw a card: from the pile or from the table.",
-        "tutorial.step4": "I can tidy your cards with one tap. Give it a try.",
-        "tutorial.step5": "When you are ready to open, this turns gold and tells you.",
-        "tutorial.step6": "Here are your groups. “Put on the table” sends them out.",
-        "tutorial.step7": "Finally discard one card and the turn passes. That is all!",
+        "tutorial.step2": "Every hand has a goal. This one needs one set of three (same number) and one run of three (same suit, in order).",
+        "tutorial.step3": "It is your turn. First draw a card: tap the pile or the card on the table.",
+        "tutorial.step4": "I can tidy your cards for you. Tap “Tidy Up”.",
+        "tutorial.step5": "When you are ready to open, this turns gold. Tap the button to see your groups.",
+        "tutorial.step6": "Here are your groups. Tap “Put on the table” to lay them down.",
+        "tutorial.step7": "Finally tap a card and discard it with the button. Then it is the next player’s turn. That is all!",
         "tutorial.done": "You are ready!",
         "tutorial.playReal": "Start a real game",
         "rules.title": "Rules",
@@ -639,7 +642,7 @@ enum L10n {
         "rules.scoreBody": "Ace 11, jack/queen/king 10, joker 25. A player who never opened takes a 100-point penalty. Finishing on a joker doubles everyone’s points.",
         "rules.handsTitle": "The hands",
         "online.title": "Play Online",
-        "online.needLogin": "You need to sign in to play online.",
+        "online.needLogin": "To play online you need to sign in once.",
         "online.quick": "Find a Random Table",
         "online.quickDetail": "Play with people you do not know. Computers sit down in the seats nobody takes.",
         "online.createDetail": "Send the code to your friends. Computers fill the remaining seats.",
@@ -651,7 +654,7 @@ enum L10n {
         "online.lobby": "Friends’ Table",
         "online.quickLobby": "Random Table",
         "online.searching": "Looking for players",
-        "online.startsIn": "The game starts in %d second(s)",
+        "online.startsIn": "The game starts in %d seconds",
         "online.startingNow": "Starting the game…",
         "online.quickExplain": "Computers sit down in the seats nobody takes. When somebody joins, the table waits a little longer.",
         "online.waitingPlayer": "Waiting for a player…",
@@ -664,7 +667,7 @@ enum L10n {
         "online.leave": "Leave the table",
         "online.host": "host",
         "online.moreTime": "Give me more time",
-        "online.timeLeft": "%d second(s)",
+        "online.timeLeft": "%d seconds",
         "online.hostSilent": "Cannot reach the host of this table. Wait, or leave.",
         "online.hostLeftTitle": "The table has closed",
         "online.hostLeftBody": "The host left the game, so it has ended.",
@@ -714,7 +717,7 @@ enum L10n {
         "error.appleIncomplete": "Apple sign-in could not be completed.",
         "game.showOpening": "Show me my opening",
         "game.showNewGroup": "Show the new group",
-        "game.arrangeMyself": "Let me arrange it",
+        "game.arrangeMyself": "Do it myself",
         "game.discardCard": "Discard %@",
         "game.deselect": "Cancel",
         "coach.yourTurnDraw": "Your turn. Draw a card.",
@@ -762,7 +765,7 @@ enum L10n {
         "tray.titleNewGroup": "New Group",
         "tray.needed": "This hand needs:",
         "tray.groupN": "Group %d",
-        "tray.newGroup": "New group",
+        "tray.newGroup": "Add another group",
         "tray.help": "Help me",
         "tray.ok": "%@ — good",
         "tray.needMore": "more cards needed",
@@ -810,7 +813,6 @@ enum L10n {
         "result.plus": "+%d",
         "result.thisHand": "This hand",
         "result.leads": "leading",
-        "result.nextHand": "Next hand (%1$d / %2$d)",
         "result.lastHandDone": "That was the last hand.",
         "result.next": "Next Hand",
         "result.finish": "Finish the Game",
@@ -856,5 +858,17 @@ enum L10n {
         "report.confirm": "Report and block",
         "report.thanksTitle": "Thank you",
         "report.thanksBody": "We received your report and will look into it. You can unblock the player in Settings.",
+    ]
+
+    /// What English says when the number is exactly one.
+    static let enOne: [String: String] = [
+        "common.points": "1 point",
+        "common.cards": "1 card",
+        "online.startsIn": "The game starts in 1 second",
+        "online.timeLeft": "1 second",
+        "game.drawDeckCount": "1 card left",
+        "coach.missingToFinish": "1 card short of going out. Tap a card to throw it.",
+        "hand.title": "YOUR HAND (1 card)",
+        "table.summary": "1 group on the table — tap to see",
     ]
 }

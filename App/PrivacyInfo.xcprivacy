@@ -9,7 +9,7 @@
 	<array/>
 
 	<!-- Collected only when someone chooses to sign in (Apple or Google) to play online with friends.
-	     Playing as a guest against the computer collects nothing. Keep in sync with docs/store/PRIVACY_LABELS.md. -->
+	     Playing as a guest against the computer collects nothing. Keep in sync with docs/store/CONNECT_ANSWERS.md, section 4. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>

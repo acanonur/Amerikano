@@ -62,7 +62,7 @@ struct RulesView: View {
                     ForEach(Array(RuleSets.find(ruleSetId).hands.enumerated()), id: \.offset) { i, contract in
                         HStack(alignment: .firstTextBaseline, spacing: Theme.M.s) {
                             Text("\(i + 1).").font(Theme.bodyStrong).foregroundStyle(Theme.primary)
-                                .frame(width: pt(44), alignment: .trailing)
+                                .fixedSize().frame(minWidth: pt(44), alignment: .trailing)
                             Text(L10n.contractPhrase(contract)).font(Theme.body).foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)

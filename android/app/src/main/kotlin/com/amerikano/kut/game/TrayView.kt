@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.amerikano.core.Card
@@ -61,15 +62,17 @@ fun TrayView(
     val half = (width - M.m * 2 - M.s) / 2
     Column(modifier.fillMaxWidth().background(Theme.surface, RoundedCornerShape(M.radiusTray)).padding(M.m), verticalArrangement = Arrangement.spacedBy(M.s)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
-            FitText(L(if (rules.mode == TrayRules.Mode.newGroups) "tray.titleNewGroup" else "tray.title"), Theme.headline, Theme.ink,
-                Modifier.weight(1f).semantics { heading() }, androidx.compose.ui.text.style.TextAlign.Start)
+            Column(Modifier.weight(1f)) {
+                FitText(L(if (rules.mode == TrayRules.Mode.newGroups) "tray.titleNewGroup" else "tray.title"), Theme.headline, Theme.ink,
+                    Modifier.semantics { heading() }, TextAlign.Start)
+                if (rules.mode == TrayRules.Mode.opening) FitText(L("tray.needed"), Theme.body, Theme.ink, align = TextAlign.Start)
+            }
             AppButton(L("common.close"), ButtonKind.QUIET, Modifier.width(120.dp), onClick = onClose)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(M.m)) {
-            if (rules.mode == TrayRules.Mode.opening) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Txt(L("tray.needed"), Theme.body, Theme.ink)
+            if (rules.mode == TrayRules.Mode.opening)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (need in check.needs) NeedChip(need) }
-            } else Txt(L(if (rules.mode == TrayRules.Mode.goOut) "tray.goOutRule" else "tray.newGroupRule"), Theme.body, Theme.ink)
+            else Txt(L(if (rules.mode == TrayRules.Mode.goOut) "tray.goOutRule" else "tray.newGroupRule"), Theme.body, Theme.ink)
 
             for (row in rowsOf(tray, half - PAD * 2, cardW)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(M.s)) {
                 for (i in row) Plate(
@@ -94,7 +97,7 @@ fun TrayView(
             // Always in sight while something is missing; it never scrolls away.
             if (reason != null) AppButton(L("tray.help"), ButtonKind.QUIET, Modifier.width(138.dp), onClick = onHelp)
         }
-        if (reason != null) FitText(reason, Theme.body, Theme.warning, Modifier.fillMaxWidth(), androidx.compose.ui.text.style.TextAlign.Start, maxLines = 2, least = 0.8f)
+        if (reason != null) FitText(reason, Theme.body, Theme.warning, Modifier.fillMaxWidth(), TextAlign.Start, maxLines = 2, least = 0.8f)
     }
 }
 
@@ -145,7 +148,7 @@ private fun Plate(
     i: Int, tray: Tray, status: TrayRules.Status, hand: List<Card>, room: Dp, cardW: Dp, modifier: Modifier, onSelect: () -> Unit, onCard: (Int) -> Unit,
 ) {
     val ids = tray.plates[i]
-    val step = if (ids.size > 1) minOf(cardW * 0.62f, (room - cardW) / (ids.size - 1)) else 0.dp
+    val step = if (ids.size > 1) minOf(cardW * HandLayout.WIDEST, (room - cardW) / (ids.size - 1)) else 0.dp
     Column(plateLook(i == tray.active && tray.plates.size > 1, modifier).tappable(onClick = onSelect).padding(PAD), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Txt(L("tray.groupN", i + 1), Theme.label, Theme.onFelt)
         if (ids.isEmpty()) CardSlot(cardW, null)
@@ -157,7 +160,7 @@ private fun Plate(
             Txt(when (status) {
                 TrayRules.Status.Empty -> L("tray.tapCards")
                 TrayRules.Status.Unfinished -> L("tray.needMore")
-                is TrayRules.Status.Complete -> L("tray.ok", L10n.groupName(status.kind, status.size))
+                is TrayRules.Status.Complete -> L10n.groupName(status.kind, status.size)       // with the tick: short enough for one line in half a tray
                 is TrayRules.Status.Impossible -> L("tray.invalid") + " — " + L(if (status.setLike) "tray.invalidSet" else "tray.invalidRun")
             }, Theme.label, Theme.onFelt)
         }

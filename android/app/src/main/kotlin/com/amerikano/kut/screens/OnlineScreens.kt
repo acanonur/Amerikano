@@ -75,11 +75,13 @@ private enum class Way { CREATE, JOIN }
 fun OnlineScreen(onBack: () -> Unit, onLobby: (Lobby) -> Unit) {
     val user = Account.user ?: return
     val context = LocalContext.current
+    // A guest signs in right here. As soon as that has worked, the tables appear in the same place.
     if (user.isGuest) return ShellScreen(L("online.title"), onBack) {
-        Column(Modifier.fillMaxWidth().panel().padding(M.l), verticalArrangement = Arrangement.spacedBy(M.l)) {
-            Txt(L("online.needLogin"), Theme.body, Theme.ink)
+        Column(Modifier.fillMaxWidth().panel().padding(M.l), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.l)) {
+            Txt(L("online.needLogin"), Theme.body, Theme.ink, align = TextAlign.Center)
             AppButton(L("login.google"), ButtonKind.PRIMARY) { context.activity()?.let(Account::signInWithGoogle) }
             if (Account.busy) Busy(L("common.loading"))
+            TermsNote()
         }
         Account.error?.let { text -> Message(L("login.errorTitle"), text) { Account.error = null } }
     }
@@ -114,9 +116,11 @@ fun OnlineScreen(onBack: () -> Unit, onLobby: (Lobby) -> Unit) {
         if (way == Way.JOIN) ShellSection(L("online.code")) {
             val ready = code.text.length >= 5
             val join = { if (ready) goTo { joinRoom(code.text.toString(), it) } }
-            Field(code, L("online.code"), style = Theme.display(30), capitals = true, input = onlyCode, onDone = join)
-            // Never a dead button: it appears once the code is long enough to try.
-            if (ready) AppButton(L("online.joinRoom"), ButtonKind.PRIMARY, onClick = join)
+            AboveKeyboard(ready) {
+                Field(code, L("online.code"), style = Theme.display(30), capitals = true, input = onlyCode, onDone = join)
+                // Never a dead button: it appears once the code is long enough to try.
+                if (ready) AppButton(L("online.joinRoom"), ButtonKind.PRIMARY, onClick = join)
+            }
         }
     }
     error?.let { text -> Message(text, null) { error = null } }

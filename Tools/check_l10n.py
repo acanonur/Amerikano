@@ -6,7 +6,8 @@ The app localises itself in code. A key that is missing from one language shows 
 
   * a key exists in Turkish but not in English (or the other way round),
   * the code uses "some.key" that is in neither table,
-  * the Turkish and English text of a key use different format placeholders (%@, %d, %1$@ ...).
+  * the Turkish and English text of a key use different format placeholders (%@, %d, %1$@ ...),
+  * a text for exactly one ("1 card") belongs to no text with a number.
 
 Usage: python3 Tools/check_l10n.py
 """
@@ -20,9 +21,11 @@ src = open(os.path.join(ROOT, "App/Localization/L10n.swift"), encoding="utf8").r
 
 i_tr = src.index("static let tr: [String: String] = [")
 i_en = src.index("static let en: [String: String] = [")
+i_one = src.index("static let enOne: [String: String] = [")
 entry = re.compile(r'^\s*"([A-Za-z0-9_.\-]+)"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$', re.M)
 tr = dict(entry.findall(src[i_tr:i_en]))
-en = dict(entry.findall(src[i_en:]))
+en = dict(entry.findall(src[i_en:i_one]))
+one = dict(entry.findall(src[i_one:]))
 
 problems = []
 
@@ -56,6 +59,10 @@ def specs(s):
 for k in sorted(set(tr) & set(en)):
     if specs(tr[k]) != specs(en[k]):
         problems.append(f"placeholders differ for {k}: tr={specs(tr[k])} en={specs(en[k])}")
+
+for k, text in one.items():
+    if specs(en.get(k, "")) != ["%d"] or specs(text) or "1" not in text:
+        problems.append(f"enOne: {k} does not say what \"{en.get(k)}\" says for 1")
 
 print(f"{len(tr)} Turkish keys, {len(en)} English keys, {len(used)} keys used in code")
 code = "\n".join(open(f, encoding="utf8").read() for f in glob.glob(os.path.join(ROOT, "App/**/*.swift"), recursive=True) if not f.endswith("L10n.swift"))

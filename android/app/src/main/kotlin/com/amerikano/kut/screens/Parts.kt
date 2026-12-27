@@ -13,11 +13,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,12 +31,16 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -64,6 +74,15 @@ fun Busy(text: String, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidt
     Txt(text, Theme.bodyStrong, Theme.ink, Modifier.weight(1f))
 }
 
+/** What she fills in and the button that goes with it: both stay in sight while the keyboard is open. `more`: changes when something is added. */
+@Composable
+fun AboveKeyboard(more: Any? = null, content: @Composable ColumnScope.() -> Unit) {
+    val sight = remember { BringIntoViewRequester() }
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(keyboard, more) { if (keyboard > 0) { withFrameNanos { }; sight.bringIntoView() } }
+    Column(Modifier.bringIntoViewRequester(sight), Arrangement.spacedBy(M.m), Alignment.CenterHorizontally, content)
+}
+
 /** One line of text to fill in: big, with a dark frame. */
 @Composable
 fun Field(
@@ -73,7 +92,11 @@ fun Field(
     BasicTextField(
         state, modifier.fillMaxWidth().semantics { contentDescription = label }, inputTransformation = input, textStyle = style.copy(color = Theme.ink), cursorBrush = SolidColor(Theme.primary),
         lineLimits = TextFieldLineLimits.SingleLine,
-        keyboardOptions = KeyboardOptions(if (capitals) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(
+            if (capitals) KeyboardCapitalization.Characters else KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done,
+            // Only when she touches it. Before Android 9 the first field of a page is chosen by the phone itself, and the keyboard would cover the button.
+            showKeyboardOnFocus = false,
+        ),
         onKeyboardAction = { close -> onDone(); close() },
         decorator = { inner ->
             Box(

@@ -38,6 +38,7 @@ struct CardView: View {
     private var useFourColor: Bool { fourColor ?? AppSettings.shared.fourColorDeck }
     private var ink: Color { Theme.suitColor(card.suit?.rawValue, fourColor: useFourColor) }
 
+    private var isTen: Bool { card.rank == 10 }
     private var rankText: String {
         switch card.rank {
         case 1: return "A"
@@ -93,10 +94,14 @@ struct CardView: View {
     private var regularFace: some View {
         ZStack(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: -width * 0.03) {
+                // The only sign with two digits is drawn narrower, as on printed cards: otherwise the next card in the hand covers its 0.
                 Text(rankText)
-                    .font(.system(size: width * 0.36, weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.7)
+                    .font(.system(size: width * 0.36, weight: isTen ? .heavy : .bold, design: .rounded))
+                    .tracking(isTen ? -width * 0.03 : 0)
                     .lineLimit(1)
+                    .fixedSize()
+                    .scaleEffect(x: isTen ? 0.79 : 1, anchor: .leading)
+                    .offset(x: isTen ? -width * 0.02 : 0)
                 Text(card.suit?.symbol ?? "")
                     .font(.system(size: width * 0.28, weight: .regular))
             }

@@ -23,10 +23,10 @@ mkdir -p "$OUT"
 DEVICES="${SHOT_DEVICES:-iphone-6.9 iphone-6.3 ipad-13}"
 LANGS="${SHOT_LANGS:-tr en}"
 
-# screen name -> file name (numbering = order in the App Store gallery)
-STORE_SHOTS="table:01-table question:02-question opening:03-opening home-continue:04-home result:05-result newgame:06-new-game tutorial:07-tutorial rules:08-rules settings:09-settings login:10-login delete:11-delete-account delete-verify:12-delete-account-verify"
+# screen name -> file name (numbering = order in the App Store gallery, which takes ten; the last three are only for checking)
+STORE_SHOTS="table:01-table question:02-question opening:03-opening home-continue:04-home result:05-result newgame:06-new-game lobby-quick:07-random-table tutorial:08-tutorial settings:09-settings rules:10-rules login:11-login delete:12-delete-account delete-verify:13-delete-account-verify"
 # extra screens that are only used for layout checks
-EXTRA_SHOTS="first-turn:20-first-turn first-play:21-first-play new-group:22-new-group game-over:23-game-over arrange:24-arrange lobby-quick:30-lobby-quick lobby-quick-host:31-lobby-quick-host lobby-friends:32-lobby-friends lobby-friends-host:33-lobby-host online-menu:34-online-menu"
+EXTRA_SHOTS="first-turn:20-first-turn first-play:21-first-play new-group:22-new-group game-over:23-game-over arrange:24-arrange leave:25-leave lobby-quick-host:31-lobby-quick-host lobby-friends:32-lobby-friends lobby-friends-host:33-lobby-host online-menu:34-online-menu online-guest:35-online-guest"
 ALL_SHOTS="$STORE_SHOTS $EXTRA_SHOTS"
 SCREENS="${SHOT_SCREENS:-}"
 

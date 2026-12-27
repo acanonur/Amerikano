@@ -242,6 +242,15 @@ final class OnlineTests: XCTestCase {
         }
     }
 
+    /// A Google account brings the full name along. Strangers get to see the first name only.
+    func testStrangersSeeOnlyTheFirstName() {
+        XCTAssertEqual(NameRules.firstName("Hatice Yılmaz"), "Hatice")
+        XCTAssertEqual(NameRules.firstName("  Fatma Nur Kaya "), "Fatma")
+        XCTAssertEqual(NameRules.firstName("Dr. Ayşe Yılmaz"), "Ayşe")
+        XCTAssertEqual(NameRules.firstName("J. Smith"), "J.", "the family name stays private")
+        XCTAssertEqual(NameRules.firstName(""), "", "then the app writes \"Player\"")
+    }
+
     /// A table where one person never answers: every turn of theirs is played by the timeout rule, and the game
     /// still reaches its end (it must not stall).
     func testAFullGameWithAnAbsentPersonFinishes() throws {

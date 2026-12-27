@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,7 +83,7 @@ fun RulesScreen(onBack: () -> Unit) = ShellScreen(L("rules.title"), onBack) {
         Column {
             hands.forEachIndexed { i, contract ->
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(vertical = M.s), horizontalArrangement = Arrangement.spacedBy(M.s)) {
-                    Txt("${i + 1}.", Theme.bodyStrong, Theme.primary, Modifier.width(40.dp), TextAlign.End)
+                    Txt("${i + 1}.", Theme.bodyStrong, Theme.primary, Modifier.widthIn(min = 40.dp), TextAlign.End, maxLines = 1)
                     Txt(L10n.contractPhrase(contract), Theme.body, Theme.ink, Modifier.weight(1f))
                 }
                 if (i < hands.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(Theme.line))

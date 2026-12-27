@@ -54,6 +54,12 @@ jobs:
         with:
           name: android-pictures
           path: android/app/build/pictures
+      # For the store page, see docs/store/SCREENSHOTS.md.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: play-store-pictures
+          path: android/app/build/play-store
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

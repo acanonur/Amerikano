@@ -240,8 +240,7 @@ struct TutorialView: View {
             if ready && !showTray && step == 5 {
                 Button {
                     Feedback.tap()
-                    showTray = true
-                    stepDone = true
+                    advance()
                 } label: { Text(L("game.showOpening")) }
                 .buttonStyle(PrimaryButtonStyle())
             }
@@ -302,6 +301,7 @@ struct TutorialView: View {
                             }
                             .offset(dragging ? dragOffset : .zero)
                             .zIndex(dragging ? 10 : 0)
+                            .accessibilityAddTraits(.isButton)
                             .onTapGesture { tap(c) }
                             .gesture(DragGesture(minimumDistance: 12)
                                 .onChanged { dragID = c.id; dragOffset = $0.translation }
@@ -393,6 +393,7 @@ struct TutorialView: View {
     private func advance() {
         selectedID = nil
         stepDone = false
+        if step == 5 { showTray = true }
         if step == 4 && opening.isEmpty { step = 7 } else { step += 1 }
     }
 
@@ -462,7 +463,9 @@ struct TutorialView: View {
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets ?? .zero
     }
 
-    private var canContinue: Bool { step == 2 || stepDone }
+    /// Steps 1, 2 and 5 only show something. Without a way forward from the start she would see nothing but "skip the
+    /// lesson"; every other step says exactly what to tap, and goes on once she has done it.
+    private var canContinue: Bool { [1, 2, 5].contains(step) || stepDone }
 
     private var bubble: some View {
         VStack(alignment: .leading, spacing: Theme.M.m) {

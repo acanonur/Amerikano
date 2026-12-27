@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -64,10 +67,11 @@ fun HomeScreen() {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(M.gutter, M.l).widthIn(max = 528.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.l),
         ) {
-            Profile(user) { ask = Ask.MENU }
+            // A guest has only a name, so there is nothing to choose from (and nothing to sign out of).
+            Profile(user) { ask = if (user.isGuest) Ask.NAME else Ask.MENU }
             Header()
             Column(verticalArrangement = Arrangement.spacedBy(M.m)) {
-                if (saved != null) AppButton(L("home.continue"), ButtonKind.READY, detail = L("home.continueDetail", saved.handIndex + 1, L10n.contractPhrase(saved.contract))) {
+                if (saved != null) AppButton(L("home.continue"), ButtonKind.READY, detail = L("common.handDetail", saved.handIndex + 1, L10n.contractPhrase(saved.contract))) {
                     GameStore.resume()?.let(Nav::play)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
@@ -76,9 +80,9 @@ fun HomeScreen() {
                 }
                 // Without the owner's online service (docs/RELEASE.md) the app simply does not offer it.
                 if (Backend.isConfigured) AppButton(L("home.online"), ButtonKind.SECONDARY) { Nav.open(Page.ONLINE) }
-                Row(horizontalArrangement = Arrangement.spacedBy(M.m)) {
-                    AppButton(L("home.howTo"), ButtonKind.QUIET, Modifier.weight(1f)) { Nav.open(Page.HOW_TO) }
-                    AppButton(L("home.settings"), ButtonKind.QUIET, Modifier.weight(1f)) { Nav.open(Page.SETTINGS) }
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(M.m)) {
+                    AppButton(L("home.howTo"), ButtonKind.QUIET, Modifier.weight(1f).fillMaxHeight()) { Nav.open(Page.HOW_TO) }
+                    AppButton(L("home.settings"), ButtonKind.QUIET, Modifier.weight(1f).fillMaxHeight()) { Nav.open(Page.SETTINGS) }
                 }
             }
             Txt(L("home.fairness"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
@@ -90,7 +94,7 @@ fun HomeScreen() {
         Ask.MENU -> AppDialog(user.name, onDismiss = close) {
             AppButton(L("home.rename"), ButtonKind.SECONDARY) { ask = Ask.NAME }
             AppButton(L("home.signOut"), ButtonKind.SECONDARY) { close(); Account.signOut(context) }
-            if (!user.isGuest) AppButton(L("account.delete"), ButtonKind.DESTRUCTIVE) { close(); Nav.open(Page.DELETE_ACCOUNT) }
+            AppButton(L("account.delete"), ButtonKind.DESTRUCTIVE) { close(); Nav.open(Page.DELETE_ACCOUNT) }
             AppButton(L("common.close"), ButtonKind.QUIET, onClick = close)
         }
         Ask.NAME -> AppDialog(L("home.rename"), onDismiss = close) {
@@ -113,10 +117,10 @@ private fun Profile(user: AppUser, onMenu: () -> Unit) = Row(
 ) {
     Initial(user.name, 56.dp, Theme.accent, Theme.onAccent)
     FitText(user.name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f), TextAlign.Start, least = 0.75f)
-    val label = L("home.rename")
+    val label = L(if (user.isGuest) "home.rename" else "settings.account")
     Box(
         Modifier.size(M.minTap).clip(RoundedCornerShape(M.radiusChip)).background(Theme.canvasDeep).tappable(onClick = onMenu).semantics { contentDescription = label }, contentAlignment = Alignment.Center,
-    ) { Glyph(Glyph.MORE, 28.dp, Theme.ink) }
+    ) { Glyph(if (user.isGuest) Glyph.PENCIL else Glyph.MORE, 28.dp, Theme.ink) }
 }
 
 /** A piece of the card table: a fan of cards on green cloth, and the name of the game. */

@@ -4,7 +4,6 @@ import AuthenticationServices
 struct LoginView: View {
     @EnvironmentObject var auth: AuthService
     @EnvironmentObject var settings: AppSettings
-    @Environment(\.openURL) private var openURL
     @State private var guestName = ""
 
     var body: some View {
@@ -26,15 +25,7 @@ struct LoginView: View {
                         // Online sign-in is only offered when the build has a Firebase configuration; otherwise
                         // the buttons would lead nowhere (see Backend.swift).
                         if Backend.isConfigured {
-                            SignInWithAppleButton(.continue, onRequest: auth.prepareApple, onCompletion: auth.handleApple)
-                                .signInWithAppleButtonStyle(.black)
-                                .frame(height: Theme.M.buttonPrimary)
-                                .clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
-
-                            if Backend.isGoogleReady {
-                                Button { auth.signInWithGoogle() } label: { Text(L("login.google")) }
-                                    .buttonStyle(SecondaryButtonStyle())
-                            }
+                            SignInButtons()
 
                             HStack(spacing: Theme.M.m) {
                                 Rectangle().fill(Theme.line).frame(height: 2)
@@ -64,25 +55,7 @@ struct LoginView: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
 
-                        VStack(spacing: 0) {
-                            Text(L("login.terms"))
-                                .font(Theme.label)
-                                .foregroundStyle(Theme.inkSoft)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: Theme.M.xl) { legalLinks }
-                                VStack(spacing: 0) { legalLinks }
-                            }
-                        }
-                        .padding(.top, Theme.M.s)
-
-                        if auth.busy {
-                            HStack(spacing: Theme.M.s) {
-                                ProgressView()
-                                Text(L("common.loading")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                            }
-                        }
+                        TermsNote().padding(.top, Theme.M.s)
                     }
                 }
                 .padding(.horizontal, Theme.M.gutter)
@@ -91,10 +64,57 @@ struct LoginView: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .alert(L("login.errorTitle"),
-               isPresented: Binding(get: { auth.errorMessage != nil }, set: { if !$0 { auth.errorMessage = nil } })) {
-            Button(L("common.ok"), role: .cancel) {}
-        } message: { Text(auth.errorMessage ?? "") }
+        .signInErrors(auth)
+    }
+}
+
+/// "Continue with Apple" and "Continue with Google": on the first screen, and wherever a guest wants to play online.
+struct SignInButtons: View {
+    @EnvironmentObject var auth: AuthService
+
+    var body: some View {
+        SignInWithAppleButton(.continue, onRequest: auth.prepareApple, onCompletion: auth.handleApple)
+            .signInWithAppleButtonStyle(.black)
+            .frame(height: Theme.M.buttonPrimary)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
+
+        if Backend.isGoogleReady {
+            Button { auth.signInWithGoogle() } label: { Text(L("login.google")) }
+                .buttonStyle(SecondaryButtonStyle())
+        }
+
+        if auth.busy {
+            HStack(spacing: Theme.M.s) {
+                ProgressView()
+                Text(L("common.loading")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+            }
+        }
+    }
+}
+
+extension View {
+    @MainActor func signInErrors(_ auth: AuthService) -> some View {
+        message(L("login.errorTitle"), auth.errorMessage,
+                isPresented: Binding(get: { auth.errorMessage != nil }, set: { if !$0 { auth.errorMessage = nil } }))
+    }
+}
+
+/// The terms are accepted before signing in: both stores ask for that when strangers meet. It stands next to every sign-in button.
+struct TermsNote: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(L("login.terms"))
+                .font(Theme.label)
+                .foregroundStyle(Theme.inkSoft)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.M.xl) { legalLinks }
+                VStack(spacing: 0) { legalLinks }
+            }
+        }
     }
 
     @ViewBuilder

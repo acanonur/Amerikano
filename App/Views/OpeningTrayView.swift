@@ -24,11 +24,16 @@ struct OpeningTrayView: View {
         let check = rules.check(tray, hand: hand)
         VStack(spacing: Theme.M.s) {
             HStack {
-                Text(rules.mode == .newGroups ? L("tray.titleNewGroup") : L("tray.title")).font(Theme.headline).foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(rules.mode == .newGroups ? L("tray.titleNewGroup") : L("tray.title")).font(Theme.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    if rules.mode == .opening { Text(L("tray.needed")).font(Theme.body) }
+                }
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: Theme.M.s)
                 Button(L("common.close"), action: onClose)
-                    .buttonStyle(QuietButtonStyle()).frame(width: pt(120))
+                    .buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("common.close"), least: pt(120)))
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.M.m) {
@@ -60,7 +65,7 @@ struct OpeningTrayView: View {
                     .buttonStyle(ReadyButtonStyle())
                     // Always in sight while something is missing; it never scrolls away.
                     if !check.ready {
-                        Button(L("tray.help"), action: onHelp).buttonStyle(QuietButtonStyle()).frame(width: pt(138))
+                        Button(L("tray.help"), action: onHelp).buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("tray.help"), least: pt(138)))
                     }
                 }
                 if !check.ready {
@@ -90,11 +95,8 @@ struct OpeningTrayView: View {
     @ViewBuilder
     private func goal(_ check: TrayRules.Check) -> some View {
         if rules.mode == .opening {
-            VStack(alignment: .leading, spacing: pt(6)) {
-                Text(L("tray.needed")).font(Theme.body).foregroundStyle(Theme.ink)
-                FlowLayout(spacing: pt(6)) {
-                    ForEach(Array(check.needs.enumerated()), id: \.offset) { _, need in chip(need) }
-                }
+            FlowLayout(spacing: pt(6)) {
+                ForEach(Array(check.needs.enumerated()), id: \.offset) { _, need in chip(need) }
             }
         } else {
             Text(rules.mode == .goOut ? L("tray.goOutRule") : L("tray.newGroupRule"))
@@ -137,7 +139,7 @@ struct OpeningTrayView: View {
     private func plate(_ i: Int, status: TrayRules.Status, wide: Bool) -> some View {
         let ids = tray.plates[i]
         let room = (wide ? 2 * half + gap : half) - 2 * pad
-        let step = ids.count > 1 ? min(cardW * 0.62, (room - cardW) / CGFloat(ids.count - 1)) : 0
+        let step = ids.count > 1 ? min(cardW * HandLayout.widest, (room - cardW) / CGFloat(ids.count - 1)) : 0
         return VStack(alignment: .leading, spacing: pt(6)) {
             Text(L("tray.groupN", i + 1)).font(Theme.label).foregroundStyle(Theme.onFelt)
             if ids.isEmpty {
@@ -175,9 +177,10 @@ struct OpeningTrayView: View {
             case .empty: Text(L("tray.tapCards"))
             case .unfinished: Text(L("tray.needMore"))
             case .complete(let kind, let size):
-                HStack(spacing: pt(6)) {
+                HStack(spacing: pt(6)) {                          // tick and name: short enough for one line in half a tray
                     Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
-                    Text(L("tray.ok", L10n.groupName(kind: kind, size: size)))
+                    Text(L10n.groupName(kind: kind, size: size))
+                        .accessibilityLabel(L("tray.ok", L10n.groupName(kind: kind, size: size)))
                 }
             case .impossible(let setLike):
                 Text(L("tray.invalid") + " — " + (setLike ? L("tray.invalidSet") : L("tray.invalidRun")))

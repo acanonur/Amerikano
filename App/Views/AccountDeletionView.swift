@@ -44,18 +44,12 @@ struct AccountDeletionView: View {
                     .buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
             }
         }
-        .confirmationDialog(L("account.deleteTitle"), isPresented: $asking, titleVisibility: .visible) {
-            Button(L("account.deleteConfirm"), role: .destructive) { confirmed = true }
-            Button(L("common.cancel"), role: .cancel) {}
-        } message: {
-            Text(L("account.deleteBody"))
+        .question(L("account.deleteTitle"), L("account.deleteBody"), isPresented: $asking) {
+            Button(L("account.deleteConfirm")) { asking = false; confirmed = true }.buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+            Button(L("common.cancel")) { asking = false }.buttonStyle(QuietButtonStyle())
         }
-        .alert(L("account.failedTitle"),
-               isPresented: Binding(get: { auth.deletionError != nil }, set: { if !$0 { auth.deletionError = nil } })) {
-            Button(L("common.ok"), role: .cancel) {}
-        } message: {
-            Text(auth.deletionError ?? "")
-        }
+        .message(L("account.failedTitle"), auth.deletionError,
+                 isPresented: Binding(get: { auth.deletionError != nil }, set: { if !$0 { auth.deletionError = nil } }))
     }
 
     /// Step 2: Apple accounts see the Apple button, Google accounts a Google button.

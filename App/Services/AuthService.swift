@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import AuthenticationServices
+import AmerikanoCore
 import CryptoKit
 import FirebaseAuth
 import FirebaseCore
@@ -34,6 +35,7 @@ final class AuthService: ObservableObject {
 
     init() {
         if Backend.isConfigured {
+            apply(Auth.auth().currentUser)                         // at once: the sign-in screen must not flash up at every start
             handle = Auth.auth().addStateDidChangeListener { [weak self] _, fbUser in
                 Task { @MainActor in self?.apply(fbUser) }
             }
@@ -48,9 +50,12 @@ final class AuthService: ObservableObject {
             return
         }
         let provider: AuthProvider = fb.providerData.contains { $0.providerID == "apple.com" } ? .apple : .google
-        let override = UserDefaults.standard.string(forKey: nameKey + fb.uid)
-        let raw = override ?? fb.displayName ?? fb.email?.components(separatedBy: "@").first ?? ""
-        let name = Self.cleanName(raw)
+        // The name she chose stays, also the one she typed as a guest. Otherwise only the first name of the account:
+        // her family name, or a piece of her email address, is nobody's business at a table of strangers.
+        let typed = user.flatMap { $0.isGuest && $0.name != L("common.guest") ? $0.name : nil }
+        let override = UserDefaults.standard.string(forKey: nameKey + fb.uid) ?? typed
+        if let typed, override == typed { UserDefaults.standard.set(typed, forKey: nameKey + fb.uid) }
+        let name = Self.cleanName(override ?? NameRules.firstName(fb.displayName ?? ""))
         user = AppUser(uid: fb.uid, name: name.isEmpty ? L("common.player") : name, email: fb.email, provider: provider)
     }
 

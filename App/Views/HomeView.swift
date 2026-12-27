@@ -68,10 +68,10 @@ struct HomeView: View {
             Button(L("common.ok")) { auth.rename(newName) }
             Button(L("common.cancel"), role: .cancel) {}
         }
-        .alert(L("home.discardSaveTitle"), isPresented: $confirmNewGame) {
-            Button(L("home.newGame"), role: .destructive) { sheet = .newGame }
-            Button(L("common.cancel"), role: .cancel) {}
-        } message: { Text(L("home.discardSaveBody")) }
+        .question(L("home.discardSaveTitle"), L("home.discardSaveBody"), isPresented: $confirmNewGame) {
+            Button(L("home.newGame")) { confirmNewGame = false; sheet = .newGame }.buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+            Button(L("common.cancel")) { confirmNewGame = false }.buttonStyle(QuietButtonStyle())
+        }
     }
 
     // MARK: Pieces
@@ -89,24 +89,34 @@ struct HomeView: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             Spacer(minLength: Theme.M.s)
-            Menu {
-                Button(L("home.rename")) { newName = auth.user?.name ?? ""; renaming = true }
-                Button(L("home.signOut"), role: .destructive) { auth.signOut() }
-                if auth.user?.isGuest == false {
+            // A guest has only a name, so there is nothing to choose from (and nothing to sign out of).
+            if auth.user?.isGuest ?? true {
+                Button(action: rename) { profileIcon("pencil") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("home.rename"))
+            } else {
+                Menu {
+                    Button(L("home.rename"), action: rename)
+                    Button(L("home.signOut"), role: .destructive) { auth.signOut() }
                     Button(L("account.delete"), role: .destructive) { sheet = .deleteAccount }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: pt(24), weight: .bold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: Theme.M.minTap, height: Theme.M.minTap)
-                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvasDeep))
+                } label: { profileIcon("ellipsis") }
+                .accessibilityLabel(L("settings.account"))
             }
-            .accessibilityLabel(L("home.rename"))
         }
         .padding(Theme.M.m)
         .frame(minHeight: pt(72))
         .panelBackground()
+    }
+
+    private func rename() { newName = auth.user?.name ?? ""; renaming = true }
+
+    private func profileIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: pt(24), weight: .bold))
+            .foregroundStyle(Theme.ink)
+            .frame(width: Theme.M.minTap, height: Theme.M.minTap)
+            .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvasDeep))
+            .contentShape(Rectangle())
     }
 
     /// A piece of the card table: a fan of cards on green cloth, and the name of the game.
@@ -133,7 +143,7 @@ struct HomeView: View {
                 Button { resume() } label: {
                     VStack(spacing: 2) {
                         Text(L("home.continue"))
-                        Text(L("home.continueDetail", s.handIndex + 1, L10n.contractPhrase(s.contract)))
+                        Text(L("common.handDetail", s.handIndex + 1, L10n.contractPhrase(s.contract)))
                             .font(Theme.label)
                     }
                     .padding(.vertical, Theme.M.xs)
@@ -159,10 +169,11 @@ struct HomeView: View {
             }
             HStack(spacing: Theme.M.m) {
                 Button { sheet = .howTo } label: { Text(L("home.howTo")) }
-                    .buttonStyle(QuietButtonStyle())
+                    .buttonStyle(QuietButtonStyle(fills: true))
                 Button { sheet = .settings } label: { Text(L("home.settings")) }
-                    .buttonStyle(QuietButtonStyle())
+                    .buttonStyle(QuietButtonStyle(fills: true))
             }
+            .fixedSize(horizontal: false, vertical: true)          // both as high as the higher one
         }
     }
 

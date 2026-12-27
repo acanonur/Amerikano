@@ -71,7 +71,7 @@ fun TableSheets(table: TableState, s: GameState, onExit: () -> Unit) {
         Sheet.Goal -> SheetPanel(L("game.helpThisHand"), close) { Goal(s, table.seat) }
         Sheet.Scores -> ScoreSheet(s, table.seat, close)
         Sheet.Table -> SheetPanel(L("table.title"), close, dark = true) {
-            Melds(s, table.seat, table.targets(s).mapTo(HashSet()) { it.meld }, 340.dp) { close(); table.tapGroup(it) }
+            Melds(s, table.seat, table.targets(s).mapTo(HashSet()) { it.meld }, 340.dp, table.selected) { close(); table.tapGroup(it) }
         }
         Sheet.Rules -> Overlay { BackHandler(onBack = close); RulesScreen(close) }
         // The tutorial runs on a deal of its own; the game is never touched.

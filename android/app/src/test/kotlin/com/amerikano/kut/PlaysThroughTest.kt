@@ -10,6 +10,7 @@ import com.amerikano.core.Advisor
 import com.amerikano.core.BotLevel
 import com.amerikano.core.GameState
 import com.amerikano.core.GroupKind
+import com.amerikano.core.Meld
 import com.amerikano.core.Phase
 import com.amerikano.core.PlayerState
 import com.amerikano.core.RuleConfig
@@ -29,6 +30,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +61,7 @@ class PlaysThroughTest {
     private fun ComposeUiTest.step(session: HostSession, played: Played) {
         pass(300)
         val s = session.state!!
+        pass(50)                                                     // what the game has decided is on the screen one frame later
         when {
             offers(L("result.next")) -> { touch(L("result.next")); played.results += 1 }
             offers(L("result.finish")) -> touch(L("result.finish"))
@@ -125,6 +128,7 @@ class PlaysThroughTest {
             pass(300)
             if (session.claimOffer != null && offers(L("claim.pass"))) touch(L("claim.pass"))
         }
+        pass(300)
         touch(L("game.drawDeck")); pass(1_000)
         val six = session.state!!.players[0].hand.first { it.rank == 6 && it.suit == Suit.DIAMONDS }
         touch(L10n.cardName(six), corner = true)
@@ -134,19 +138,44 @@ class PlaysThroughTest {
         assertTrue("the six is on the table", session.state!!.melds.first { it.id == run.id }.cards.any { it.id == six.id })
     }
 
+    @Test fun `the group her card belongs to rolls into sight`() = runAndroidComposeUiTest<ComponentActivity> {
+        // Three computers have two groups each. Her ten of spades belongs to the very last one, below the edge of the table.
+        val dealt = deal(
+            players.map { it.copy(opened = true, turnsTaken = 3) }, contract = 0,
+            hands = mapOf(0 to "10s 2h 4c 8d 13c", 1 to "3s 3h 3d 5s 5h 5d", 2 to "6s 6h 6d 12s 12h 12d", 3 to "1s 1h 1d 7s 8s 9s"),
+        )
+        val melds = (1..3).flatMap { seat -> dealt.players[seat].hand.chunked(3).map { it to seat } }
+            .mapIndexed { i, (cards, seat) -> Meld.make(cards, allowJokers = true, config = dealt.config, owner = seat, id = i + 1)!! }
+        val session = show(
+            dealt.copy(
+                phase = Phase.play, melds = melds, nextMeldID = 7, deck = dealt.deck.dropLast(9),
+                players = dealt.players.map { p -> if (p.id == 0) p else p.copy(hand = dealt.deck.takeLast(9).chunked(3)[p.id - 1]) },
+            ),
+        )
+        pass(1_000)
+        val run = melds.last().cards.joinToString(", ") { L10n.cardName(it) }
+        assertFalse("this test needs a table that is full", wholeInSight(run))
+        touch(L10n.cardName(session.state!!.players[0].hand.first { it.rank == 10 }), corner = true); pass(1_000)
+        assertTrue("she can see the group she is asked to tap", wholeInSight(run))
+        touch(run); pass(1_000)
+        assertEquals("the ten is on the table", 4, session.state!!.melds.last().cards.size)
+    }
+
     @Test fun `the lesson can be finished`() = runAndroidComposeUiTest<ComponentActivity> {
         mainClock.autoAdvance = false
         var end: TutorialEnd? = null
         setContent { AppScale { TutorialScreen { end = it } } }
         fun next() { pass(1_000); touch(L("common.next")); pass(1_000) }
         pass(1_000)
-        touch("7", corner = true); next()
+        assertTrue("she can go on without knowing what to do", offers(L("common.next")))
+        touch(L10n.cardName(lessonCard(7)), corner = true); next()
         next()
+        assertFalse("now she has to draw", offers(L("common.next")))
         touch(L("game.drawDeck")); next()
         touch(L("hand.autoArrange")); next()
-        touch(L("game.showOpening")); next()
+        touch(L("game.showOpening")); pass(1_000)
         touch(L("tray.put")); next()
-        touch(L10n.cardName(com.amerikano.core.Tutorial.lessonState("", emptyList()).players[0].hand.first { it.rank == 13 }), corner = true)
+        touch(L10n.cardName(lessonCard(13)), corner = true)
         touch(L("game.discardCard", ""))
         pass(1_000)
         touch(L("tutorial.playReal"))

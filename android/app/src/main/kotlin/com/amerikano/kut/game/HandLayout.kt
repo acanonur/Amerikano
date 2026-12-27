@@ -11,7 +11,7 @@ import kotlin.math.floor
  * area; the cards start `LIFT` below the top, so a card that is picked up has room.
  */
 class HandLayout private constructor(val cardW: Float) {
-    /** Cards that belong together, with their name below and, if one is missing, a dashed place for it. */
+    /** Cards that belong together, with their name below and, if one is missing, a dashed place for it. `FREE` holds a place for a card still to come. */
     class Bunch(val ids: List<Int>, val caption: String?, val missing: String?)
     class Caption(val text: String, val at: Offset, val width: Float)
     class Gap(val text: String, val at: Offset)
@@ -57,6 +57,9 @@ class HandLayout private constructor(val cardW: Float) {
     companion object {
         const val LIFT = 24f
         const val CAPTION = 30f
+        /** The next card lies at most this far away (in card widths): the wider the better to tap, but it stays one hand of cards. */
+        const val WIDEST = 0.86f
+        const val FREE = -1
         private const val NEAR = 14f
 
         /**
@@ -73,7 +76,7 @@ class HandLayout private constructor(val cardW: Float) {
             var step: Float
             while (true) {
                 perRow = ceil(n / rows.toFloat()).toInt()
-                step = if (perRow > 1) minOf(0.62f * cardW, (width - cardW) / (perRow - 1)) else 0.62f * cardW
+                step = if (perRow > 1) minOf(WIDEST * cardW, (width - cardW) / (perRow - 1)) else WIDEST * cardW
                 if (step >= 0.32f * cardW || rows >= n) break
                 rows += 1
             }
@@ -84,14 +87,22 @@ class HandLayout private constructor(val cardW: Float) {
             return out
         }
 
-        /** Bunches with visible gaps and a name under each. */
+        /**
+         * Bunches with visible gaps and a name under each. The cards lie as far apart as they can without one more row.
+         */
         fun grouped(bunches: List<Bunch>, width: Float, cardW: Float): HandLayout {
-            var step = 0.62f * cardW
-            while (true) {
-                val (layout, rows) = pack(bunches, width, cardW, step)
-                if (rows <= 3 || step <= 0.33f * cardW) return layout
-                step -= 0.04f * cardW
+            /** From -8 (0.30 of a card) over 0 (0.62) to 6 (`WIDEST`). */
+            fun packed(notch: Int) = pack(bunches, width, cardW, (0.62f + 0.04f * notch) * cardW)
+            var notch = 0
+            var best = packed(notch)
+            while (best.second > 3 && notch > -8) { notch -= 1; best = packed(notch) }
+            while (notch < 6) {
+                val wider = packed(notch + 1)
+                if (wider.second > best.second) break
+                notch += 1
+                best = wider
             }
+            return best.first
         }
 
         private fun pack(bunches: List<Bunch>, width: Float, cardW: Float, step: Float): Pair<HandLayout, Int> {
@@ -106,7 +117,7 @@ class HandLayout private constructor(val cardW: Float) {
                 val count = b.ids.size + if (b.missing != null) 1 else 0
                 if (count == 0) continue
                 val whole = (count - 1) * step + cardW
-                if (x > 0 && x + whole > width + 0.5f && whole <= width + 0.5f) { row += 1; x = 0f }
+                if (x > 0 && (x + whole > width + 0.5f && whole <= width + 0.5f || x + cardW > width + 0.5f)) { row += 1; x = 0f }
                 var start = x
                 var inRow = 0
                 var named = false
@@ -118,8 +129,9 @@ class HandLayout private constructor(val cardW: Float) {
                 for (i in 0 until count) {
                     if (x > 0 && x + cardW > width + 0.5f && inRow > 0) { nameIt(); row += 1; x = 0f; start = 0f; inRow = 0 }
                     val at = Offset(x, rowTop(row))
-                    if (i < b.ids.size) out.places[b.ids[i]] = at else out.gaps.add(Gap(b.missing!!, at))
                     x += step
+                    if (b.ids.getOrNull(i) == FREE) continue
+                    if (i < b.ids.size) out.places[b.ids[i]] = at else out.gaps.add(Gap(b.missing!!, at))
                     inRow += 1
                 }
                 nameIt()

@@ -7,14 +7,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +36,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.amerikano.core.Contract
 import com.amerikano.core.GameState
 import com.amerikano.core.HandResult
 import com.amerikano.core.Phase
@@ -79,22 +82,26 @@ fun ResultPanel(
     onReplay: (() -> Unit)? = null, /** "Bir El Daha": the same players, the same scores, one more hand. */ onExtraHand: (() -> Unit)? = null,
 ) {
     val over = s.phase == Phase.gameOver
-    val next = s.contracts.getOrNull(s.handIndex + 1)
+    // "3. el · 3 üçlü seri": stands on the button that starts it, so it is in sight on the smallest phone too.
+    val next = s.contracts.getOrNull(s.handIndex + 1)?.let { L("common.handDetail", s.handIndex + 2, L10n.contractPhrase(it)) }
     Column(modifier.fillMaxWidth().background(Theme.surface, RoundedCornerShape(M.radiusTray)).padding(M.l), verticalArrangement = Arrangement.spacedBy(M.l)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(M.m)) {
-            if (over) GameOver(s, mySeat) else HandOver(s, mySeat, next)
+            if (over) GameOver(s, mySeat) else HandOver(s, mySeat, last = next == null)
         }
         Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
             if (over) {
                 if (onExtraHand != null) {
                     AppButton(L("result.extraHand"), ButtonKind.PRIMARY, onClick = onExtraHand)
-                    Row(horizontalArrangement = Arrangement.spacedBy(M.s)) {
-                        if (onReplay != null) AppButton(L("result.playAgain"), ButtonKind.SECONDARY, Modifier.weight(1f), onClick = onReplay)
-                        AppButton(L("result.home"), ButtonKind.SECONDARY, Modifier.weight(1f), onClick = onHome)
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(M.s)) {
+                        if (onReplay != null) AppButton(L("result.playAgain"), ButtonKind.SECONDARY, Modifier.weight(1f).fillMaxHeight(), onClick = onReplay)
+                        AppButton(L("result.home"), ButtonKind.SECONDARY, Modifier.weight(1f).fillMaxHeight(), onClick = onHome)
                     }
                 } else AppButton(L("result.home"), ButtonKind.PRIMARY, onClick = onHome)
-            } else if (isHost) AppButton(L(if (next == null) "result.finish" else "result.next"), ButtonKind.PRIMARY, onClick = onNext)
-            else Txt(L("result.waitHost"), Theme.bodyStrong, Theme.ink, Modifier.fillMaxWidth().padding(vertical = M.l), TextAlign.Center)
+            } else if (isHost) AppButton(L(if (next == null) "result.finish" else "result.next"), ButtonKind.PRIMARY, detail = next, onClick = onNext)
+            else Column(Modifier.fillMaxWidth().padding(vertical = M.m), horizontalAlignment = Alignment.CenterHorizontally) {
+                Txt(L("result.waitHost"), Theme.bodyStrong, Theme.ink, align = TextAlign.Center)
+                if (next != null) Txt(next, Theme.label, Theme.ink, align = TextAlign.Center)
+            }
             AppButton(L("game.scoreboard"), ButtonKind.QUIET, onClick = onScores)
         }
     }
@@ -110,7 +117,7 @@ private fun Headline(title: String, text: String, sign: @Composable () -> Unit) 
 }
 
 @Composable
-private fun ColumnScope.HandOver(s: GameState, mySeat: Int, next: Contract?) {
+private fun ColumnScope.HandOver(s: GameState, mySeat: Int, last: Boolean) {
     val r = s.lastResult ?: return
     val winner = r.winnerSeat
     Headline(L("result.handOver"), when (winner) { null -> L("result.draw"); mySeat -> L("result.winnerYou"); else -> L("result.winner", s.players[winner].name) }) {
@@ -128,11 +135,7 @@ private fun ColumnScope.HandOver(s: GameState, mySeat: Int, next: Contract?) {
                 if (penalty) L("result.notOpened", s.config.notOpenedPenalty) else if (leads) L("result.leads") else null, warning = penalty, leads = leads)
         }
     }
-    if (next == null) Txt(L("result.lastHandDone"), Theme.body, Theme.inkSoft)
-    else Column(Modifier.fillMaxWidth().border(2.dp, Theme.line, RoundedCornerShape(M.radiusChip)).padding(M.m, M.s), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Txt(L("result.nextHand", s.handIndex + 2, s.handCount), Theme.label, Theme.inkSoft)
-        Txt(L10n.contractPhrase(next), Theme.bodyStrong, Theme.ink)
-    }
+    if (last) Txt(L("result.lastHandDone"), Theme.body, Theme.inkSoft)
 }
 
 @Composable
@@ -164,7 +167,7 @@ private fun PlayerRow(p: PlayerState, mySeat: Int, numbers: List<String>, titles
         Modifier.fillMaxWidth().heightIn(min = 56.dp).background(if (leads) Theme.accent else Theme.canvas, RoundedCornerShape(M.radiusChip)).clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = M.s, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
     ) {
-        if (place != null) Txt("$place.", Theme.number, ink, Modifier.width(26.dp), maxLines = 1)
+        if (place != null) Txt("$place.", Theme.number, ink, Modifier.widthIn(min = 26.dp), maxLines = 1)
         Avatar(p, 34.dp)
         Column(Modifier.weight(1f)) {
             FitText(name, Theme.bodyStrong, ink, align = TextAlign.Start, least = 0.75f)

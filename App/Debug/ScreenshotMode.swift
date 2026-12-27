@@ -16,7 +16,8 @@ enum ScreenshotMode {
         case newGame = "newgame"
         case rules, settings, tutorial
         // The table (see DemoScenes): her first turn, in full swing, a question about a thrown card, the opening tray,
-        // the tray while she fills it herself, the tray for a new group, the end of a hand and the end of a game.
+        // the tray while she fills it herself, the tray for a new group, the question before leaving, the end of a hand and
+        // the end of a game.
         case firstTurn = "first-turn"
         case firstPlay = "first-play"
         case table
@@ -24,16 +25,18 @@ enum ScreenshotMode {
         case opening
         case arrange
         case newGroup = "new-group"
+        case leave
         case result
         case gameOver = "game-over"
         case delete
         case deleteVerify = "delete-verify"
-        // The online lobbies, with made-up people (nothing talks to Firebase). Only for checking the layout.
+        // The online lobbies, with made-up people (nothing talks to Firebase). The random table is also a store picture.
         case lobbyQuick = "lobby-quick"
         case lobbyQuickHost = "lobby-quick-host"
         case lobbyFriends = "lobby-friends"
         case lobbyFriendsHost = "lobby-friends-host"
         case onlineMenu = "online-menu"
+        case onlineGuest = "online-guest"
     }
 
     private static func value(for flag: String) -> String? {
@@ -48,9 +51,10 @@ enum ScreenshotMode {
 
     // MARK: Start-up
 
-    /// First thing in `AmerikanoApp.init`: forget everything a previous capture left behind.
+    /// First thing in `AmerikanoApp.init`: forget everything a previous capture left behind. `-fresh` alone starts the
+    /// normal app as if it had just been installed (UITests/PlaysThroughTests.swift).
     static func resetDefaults() {
-        guard screen != nil, let id = Bundle.main.bundleIdentifier else { return }
+        guard screen != nil || ProcessInfo.processInfo.arguments.contains("-fresh"), let id = Bundle.main.bundleIdentifier else { return }
         UserDefaults.standard.removePersistentDomain(forName: id)
         try? FileManager.default.removeItem(at: FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("current-game.json"))
@@ -69,6 +73,12 @@ enum ScreenshotMode {
         if screen == .homeContinue {
             GameStore.shared.save(state: scenes.table() ?? scenes.firstTurn(), mySeat: 0, order: [])
             GameStore.shared.flush()
+        }
+        // These look as they do in the released app, with the sign-in buttons and "Play Online". Nothing is pressed in
+        // a picture, so nothing asks for the owner's Firebase project, which this build does not have.
+        if [.login, .home, .homeContinue, .onlineGuest].contains(screen) {
+            Backend.isConfigured = true
+            Backend.isGoogleReady = true
         }
     }
 
@@ -100,7 +110,7 @@ enum ScreenshotMode {
             return AnyView(LobbyView(model: lobby(quick: false, host: false), onStart: { _ in }))
         case .lobbyFriendsHost:
             return AnyView(LobbyView(model: lobby(quick: false, host: true), onStart: { _ in }))
-        case .onlineMenu:
+        case .onlineMenu, .onlineGuest:
             return AnyView(OnlineMenuView(onBack: {}, onStart: { _ in }))
         case .firstTurn:
             return game(scenes.firstTurn())
@@ -108,7 +118,7 @@ enum ScreenshotMode {
             var s = scenes.firstTurn()
             try? s.apply(.drawDeck, by: 0)          // she has drawn: the "meld / discard" part of her turn
             return game(s)
-        case .table, .newGroup: return game(scenes.table())
+        case .table, .newGroup, .leave: return game(scenes.table())
         case .question: return game(scenes.question())
         case .opening, .arrange: return game(scenes.opening())
         case .result: return game(scenes.finishedHand())

@@ -64,26 +64,16 @@ struct ResultView: View {
                         warning: penalty, leader: leads)
                 }
             }
-            if let next = nextContract {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("result.nextHand", state.handIndex + 2, state.handCount)).font(Theme.label).foregroundStyle(Theme.inkSoft)
-                    Text(L10n.contractPhrase(next)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, Theme.M.m)
-                .padding(.vertical, Theme.M.s)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
-                    .strokeBorder(Theme.line, lineWidth: 2))
-                .accessibilityElement(children: .combine)
-            } else {
+            if nextHand == nil {
                 Text(L("result.lastHandDone")).font(Theme.body).foregroundStyle(Theme.inkSoft)
             }
         }
     }
 
-    private var nextContract: Contract? {
-        state.contracts.indices.contains(state.handIndex + 1) ? state.contracts[state.handIndex + 1] : nil
+    /// "3. el · 3 üçlü seri": stands on the button that starts it, so it is in sight on the smallest phone too.
+    private var nextHand: String? {
+        let i = state.handIndex + 1
+        return state.contracts.indices.contains(i) ? L("common.handDetail", i + 1, L10n.contractPhrase(state.contracts[i])) : nil
     }
 
     private func winnerText(_ r: HandResult) -> String {
@@ -156,13 +146,16 @@ struct ResultView: View {
     /// One player: place, badge, name with a short note, and the points. The last number is the one that counts.
     private func row(_ p: PlayerState, numbers: [String], note: String?, warning: Bool = false, leader: Bool, place: Int? = nil) -> some View {
         HStack(spacing: Theme.M.s) {
-            if let place { Text("\(place).").font(Theme.number).frame(width: pt(26), alignment: .leading) }
+            if let place { Text("\(place).").font(Theme.number).fixedSize().frame(minWidth: pt(26), alignment: .leading) }
             Avatar(player: p, size: pt(34))
             VStack(alignment: .leading, spacing: 0) {
-                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong)
-                if let note { Text(note).font(Theme.small).foregroundStyle(leader ? Theme.onAccent : (warning ? Theme.warning : Theme.inkSoft)) }
+                Text(ScoreText.name(p, mySeat: mySeat)).font(Theme.bodyStrong).lineLimit(1).minimumScaleFactor(0.7)
+                if let note {
+                    Text(note).font(Theme.small).foregroundStyle(leader ? Theme.onAccent : (warning ? Theme.warning : Theme.inkSoft))
+                        .fixedSize(horizontal: false, vertical: true)          // with large letters it takes a second line
+                }
             }
-            .lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.vertical, pt(4))
             Spacer(minLength: 0)
             ForEach(Array(numbers.enumerated()), id: \.offset) { i, n in
                 Text(n).font(i == numbers.count - 1 ? Theme.number.weight(.bold) : Theme.number)
@@ -190,19 +183,30 @@ struct ResultView: View {
                 if let onExtraHand {
                     Button(L("result.extraHand"), action: onExtraHand).buttonStyle(PrimaryButtonStyle())
                     HStack(spacing: Theme.M.s) {
-                        if let onReplay { Button(L("result.playAgain"), action: onReplay).buttonStyle(SecondaryButtonStyle()) }
-                        Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle())
+                        if let onReplay { Button(L("result.playAgain"), action: onReplay).buttonStyle(SecondaryButtonStyle(fills: true)) }
+                        Button(L("result.home"), action: onHome).buttonStyle(SecondaryButtonStyle(fills: true))
                     }
+                    .fixedSize(horizontal: false, vertical: true)          // both as high as the higher one
                 } else {
                     Button(L("result.home"), action: onHome).buttonStyle(PrimaryButtonStyle())
                 }
                 Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle())
             } else {
                 if isHost {
-                    Button(nextContract == nil ? L("result.finish") : L("result.next"), action: onNext).buttonStyle(PrimaryButtonStyle())
+                    Button(action: onNext) {
+                        VStack(spacing: 2) {
+                            Text(nextHand == nil ? L("result.finish") : L("result.next"))
+                            if let nextHand { Text(nextHand).font(Theme.label) }
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
                 } else {
-                    Text(L("result.waitHost")).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: Theme.M.buttonPrimary)
+                    VStack(spacing: 2) {
+                        Text(L("result.waitHost")).font(Theme.bodyStrong)
+                        if let nextHand { Text(nextHand).font(Theme.label) }
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: Theme.M.buttonPrimary)
                 }
                 Button(L("game.scoreboard"), action: onScoreboard).buttonStyle(QuietButtonStyle())
             }

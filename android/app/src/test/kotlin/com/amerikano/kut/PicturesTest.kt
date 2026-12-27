@@ -3,24 +3,14 @@
 package com.amerikano.kut
 
 import android.graphics.Bitmap
-import androidx.activity.ComponentActivity
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.amerikano.kut.settings.AppLanguage
 import com.amerikano.kut.settings.AppSettings
-import com.amerikano.kut.ui.AppScale
 import com.amerikano.kut.ui.onCutText
 import org.junit.After
 import org.junit.Test
@@ -53,29 +43,14 @@ abstract class PicturesTest(private val device: String, private val qualifiers: 
         val folder = File("build/pictures/$device-${language.name}").apply { mkdirs() }
         val complaints = LinkedHashSet<String>()
         val scenes = Scenes().run { shell + online + game }.filter { s -> only == null || only.any { s.name.startsWith(it) } }
-        runAndroidComposeUiTest<ComponentActivity> {
-            var scene by mutableStateOf(scenes.first())
-            var name = ""
-            onCutText = { complaints += "$name: the text $it" }
-            mainClock.autoAdvance = false
-            setContent { AppScale { key(scene) { scene.show() } } }
-            for (next in scenes) {
-                name = next.name
-                scene = next
-                pass(2_500)
-                try {
-                    next.act(this)
-                    pass(1_500)
-                    complaints += buttons(name)
-                } catch (e: IllegalStateException) { complaints += "$name: ${e.message}" }
-                val picture = onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()
-                File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            }
+        photograph(scenes, complaints, { buttons() }) { name, picture ->
+            File(folder, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         check(complaints.isEmpty()) { complaints.joinToString("\n", "$device ${language.name}:\n") }
     }
 
-    private fun ComposeUiTest.buttons(scene: String): List<String> {
+    /** Buttons that a finger would miss, and buttons that leave the screen. */
+    private fun ComposeUiTest.buttons(): List<String> {
         val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
         val width = RuntimeEnvironment.getApplication().resources.displayMetrics.widthPixels
         return onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { node ->
@@ -83,8 +58,8 @@ abstract class PicturesTest(private val device: String, private val qualifiers: 
             val w = node.size.width / density; val h = node.size.height / density
             val left = node.positionInRoot.x
             when {
-                SemanticsActions.OnClick in node.config && (w < 47.5f || h < 47.5f) && !words.contains(Regex("[♠♥♦♣]|Joker")) -> "$scene: the button '$words' is only ${w.toInt()} × ${h.toInt()}"
-                left < -1 || left + node.size.width > width + 1 -> "$scene: the button '$words' leaves the screen"
+                SemanticsActions.OnClick in node.config && (w < 47.5f || h < 47.5f) && !words.contains(Regex("[♠♥♦♣]|Joker")) -> "the button '$words' is only ${w.toInt()} × ${h.toInt()}"
+                left < -1 || left + node.size.width > width + 1 -> "the button '$words' leaves the screen"
                 else -> null
             }
         }

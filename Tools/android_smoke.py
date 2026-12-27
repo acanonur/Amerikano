@@ -2,7 +2,7 @@
 """Plays the Android app on a running emulator (or a phone set to English) by pressing the buttons it can see.
 
 The unit tests run unshrunk code. This proves that the file that goes to the store starts, plays, saves the game and
-brings it back: sign in as a guest, start a game, play three turns, close the app, continue the game.
+brings it back: sign in as a guest, follow the lesson, start a game, play three turns, close the app, continue the game.
 
     python3 Tools/android_smoke.py app-release.apk pictures/
 """
@@ -84,8 +84,14 @@ def start():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
 
 
+def cards(items=None):
+    """The cards she holds."""
+    items = items or look()
+    hand = find(text("hand.title"), items)
+    return [i for i in items if re.search(r"\b(spades|hearts|diamonds|clubs)\b", i.words, re.I) and i.clickable and hand and i.top > hand.top]
+
+
 def play(turns):
-    card = re.compile(r"\b(spades|hearts|diamonds|clubs)\b", re.I)
     thrown, end = 0, time.time() + 300
     while thrown < turns and time.time() < end:
         items = look()
@@ -100,14 +106,33 @@ def play(turns):
         elif find(text("coach.yourTurnDraw").split(".")[0], items) and find(text("game.drawDeck"), items):
             find(text("game.drawDeck"), items).tap()
         else:
-            hand = find(text("hand.title"), items)
-            cards = [i for i in items if card.search(i.words) and i.clickable and hand and i.top > hand.top]
-            if cards and find(text("coach.discardPrompt").split(".")[0], items):
-                cards[-1].tap()
+            hers = cards(items)
+            if hers and find(text("coach.discardPrompt").split(".")[0], items):
+                hers[-1].tap()
         time.sleep(0.7)
     if thrown < turns:
         shot("stuck")
         raise SystemExit(f"only {thrown} turns in five minutes. On the screen: {[i.words for i in look() if i.words]}")
+
+
+def lesson():
+    """Goes through the whole lesson, the way somebody does who follows what it says."""
+    shot("3-lesson")
+    press("common.next")                                     # her cards
+    press("common.next")                                     # the goal of the hand
+    press("game.drawDeck")
+    press("common.next")
+    press("hand.autoArrange")
+    press("common.next")
+    press("game.showOpening")
+    press("tray.put")
+    press("common.next")
+    cards()[-1].tap()
+    time.sleep(1)
+    press("game.discardCard")
+    press("tutorial.playReal")
+    wait(text("hand.title"))
+    time.sleep(3)                                            # the cards are dealt
 
 
 def main(apk):
@@ -120,10 +145,9 @@ def main(apk):
     wait(text("home.newGame"))
     shot("2-home")
     press("home.newGame")
-    if find(text("common.skip")):
-        press("common.skip")
     press("newgame.start")
     wait(text("hand.title"))
+    lesson()                                                 # the first game begins with the lesson
     shot("3-first-turn")
     play(3)
     shot("4-after-three-turns")

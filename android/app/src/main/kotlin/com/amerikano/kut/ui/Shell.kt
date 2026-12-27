@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -234,8 +237,8 @@ fun OptionButton(title: String, selected: Boolean, modifier: Modifier = Modifier
 fun <V> ChoiceRow(options: List<Pair<V, String>>, selection: V, vertical: Boolean = false, onChange: (V) -> Unit) {
     if (vertical) Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
         for ((value, title) in options) OptionButton(title, selection == value, Modifier.fillMaxWidth()) { onChange(value) }
-    } else Row(horizontalArrangement = Arrangement.spacedBy(M.s)) {
-        for ((value, title) in options) OptionButton(title, selection == value, Modifier.weight(1f)) { onChange(value) }
+    } else Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(M.s)) {          // all as high as the highest
+        for ((value, title) in options) OptionButton(title, selection == value, Modifier.weight(1f).fillMaxHeight()) { onChange(value) }
     }
 }
 

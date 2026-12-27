@@ -27,26 +27,27 @@ struct OnlineMenuView: View {
             .navigationDestination(isPresented: Binding(get: { lobby != nil }, set: { if !$0 { lobby = nil } })) {
                 if let lobby { LobbyView(model: lobby, onStart: onStart) }
             }
-            .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button(L("common.ok"), role: .cancel) {}
-            }
+            .message(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } }))
         }
     }
 
+    /// A guest signs in right here. As soon as that has worked, the tables appear in the same place.
     private var guestNotice: some View {
         ShellScreen(title: L("online.title"), onBack: onBack) {
-            VStack(spacing: Theme.M.l) {
+            VStack(spacing: Theme.M.m) {
                 Text(L("online.needLogin"))
                     .font(Theme.body).foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Button { auth.signOut(); onBack() } label: { Text(L("home.signOut")) }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.bottom, Theme.M.s)
+                SignInButtons()
+                TermsNote().padding(.top, Theme.M.s)
             }
             .padding(Theme.M.l)
             .frame(maxWidth: .infinity)
             .panelBackground()
         }
+        .signInErrors(auth)
     }
 
     private var form: some View {
@@ -351,8 +352,7 @@ struct LobbyView: View {
     let onStart: (GameSession) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var reportTarget: Seat?
-    @State private var showReportDialog = false
-    /// One alert for everything this screen has to say (a second `.alert` on the same view is unreliable).
+    /// What this screen has to say.
     @State private var notice: Notice?
 
     private enum Notice: Equatable { case reported, failed(String) }
@@ -379,21 +379,18 @@ struct LobbyView: View {
         .onChange(of: model.errorText) { text in
             if let text { notice = .failed(text); model.errorText = nil }
         }
-        .confirmationDialog(L("report.title"), isPresented: $showReportDialog, titleVisibility: .visible,
-                            presenting: reportTarget) { seat in
-            Button(L("report.confirm"), role: .destructive) {
-                model.report(seat)
+        .question(L("report.title"), L("report.body", reportTarget.map { model.name($0) } ?? ""),
+                  isPresented: Binding(get: { reportTarget != nil }, set: { if !$0 { reportTarget = nil } })) {
+            Button(L("report.confirm")) {
+                if let reportTarget { model.report(reportTarget) }
+                reportTarget = nil
                 notice = .reported
             }
-            Button(L("common.cancel"), role: .cancel) {}
-        } message: { seat in
-            Text(L("report.body", model.name(seat)))
+            .buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+            Button(L("common.cancel")) { reportTarget = nil }.buttonStyle(QuietButtonStyle())
         }
-        .alert(noticeTitle, isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-            Button(L("common.ok"), role: .cancel) {}
-        } message: {
-            Text(noticeMessage)
-        }
+        .message(noticeTitle, notice == .reported ? L("report.thanksBody") : nil,
+                 isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } }))
     }
 
     private var noticeTitle: String {
@@ -402,11 +399,6 @@ struct LobbyView: View {
         case .failed(let text): return text
         case nil: return ""
         }
-    }
-
-    private var noticeMessage: String {
-        if case .reported = notice { return L("report.thanksBody") }
-        return ""
     }
 
     /// "The game starts in 12 seconds" (random table).
@@ -544,7 +536,6 @@ struct LobbyView: View {
             if let uid = seat.uid, uid != model.user.uid {
                 Button {
                     reportTarget = seat
-                    showReportDialog = true
                 } label: {
                     Text(L("report.action")).font(Theme.label).foregroundStyle(Theme.ink)
                         .padding(.horizontal, Theme.M.m)

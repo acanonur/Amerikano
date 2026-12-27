@@ -14,6 +14,7 @@ import java.util.Locale
 /** Looks up a text in the active language and fills in its values. */
 @Suppress("FunctionName")
 fun L(key: String, vararg args: Any?): String {
+    if (args.size == 1 && args[0] == 1) L10n.forOne(key)?.let { return it }
     val text = L10n.string(key)
     return if (args.isEmpty()) text else String.format(L10n.locale, text, *args)
 }
@@ -27,6 +28,9 @@ object L10n {
     val locale: Locale get() = if (turkish) Locale.forLanguageTag("tr-TR") else Locale.US
 
     fun string(key: String): String = (if (turkish) L10nTable.tr else L10nTable.en)[key] ?: key
+
+    /** "1 card" instead of "1 cards". Turkish nouns keep their form after a number. */
+    fun forOne(key: String): String? = if (turkish) null else L10nTable.enOne[key]
 
     /** What a table plays: "Kolay Set · 4 el". */
     fun rulesLine(config: RuleConfig): String =

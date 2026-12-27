@@ -28,6 +28,15 @@ struct ShellHeader: View {
     }
 }
 
+private struct RollToTopKey: EnvironmentKey { static let defaultValue: (String) -> Void = { _ in } }
+extension EnvironmentValues {
+    /// Rolls the page until the part with this id is at the top. For what is unfolded below the edge of the screen.
+    var rollToTop: (String) -> Void {
+        get { self[RollToTopKey.self] }
+        set { self[RollToTopKey.self] = newValue }
+    }
+}
+
 /// Paper screen: canvas background, scrolling content, optional pinned footer (the one big action).
 struct ShellScreen<Content: View, Footer: View>: View {
     let title: String
@@ -48,15 +57,18 @@ struct ShellScreen<Content: View, Footer: View>: View {
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.M.l) {
-                    ShellHeader(title: title, onBack: onBack)
-                    content
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.M.l) {
+                        ShellHeader(title: title, onBack: onBack)
+                        content
+                    }
+                    .padding(.horizontal, Theme.M.gutter)
+                    .padding(.vertical, Theme.M.l)
+                    .frame(maxWidth: pt(620), alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, Theme.M.gutter)
-                .padding(.vertical, Theme.M.l)
-                .frame(maxWidth: pt(620), alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .environment(\.rollToTop, { id in withAnimation(Theme.anim(0.3)) { reader.scrollTo(id, anchor: .top) } })
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if hasFooter {
@@ -96,6 +108,64 @@ struct ShellSection<Content: View>: View {
     }
 }
 
+/// A question or a message in the middle of the screen, with its buttons below each other. The system's own boxes are not used:
+/// their letters are small, and in some places they leave out the button for "no". A tap beside it means "no" as well.
+private struct AppDialog<Buttons: View>: View {
+    let title: String
+    let text: String?
+    let onDismiss: () -> Void
+    @ViewBuilder let buttons: Buttons
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+                .onTapGesture(perform: onDismiss)
+                .accessibilityHidden(true)
+            HuggingScroll {
+                VStack(alignment: .leading, spacing: Theme.M.m) {
+                    Text(title).font(Theme.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if let text {
+                        Text(text).font(Theme.body).fixedSize(horizontal: false, vertical: true)
+                    }
+                    buttons
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(Theme.M.xl)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .panelBackground()
+            .frame(maxWidth: pt(480))
+            .padding(Theme.M.gutter)
+        }
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onDismiss)
+    }
+}
+
+extension View {
+    /// Shows a question over this view while `isPresented` is true. Every button says itself what happens, closing included.
+    func question<Buttons: View>(_ title: String, _ text: String? = nil, isPresented: Binding<Bool>,
+                                 @ViewBuilder buttons: @escaping () -> Buttons) -> some View {
+        overlay {
+            ZStack {
+                if isPresented.wrappedValue {
+                    AppDialog(title: title, text: text, onDismiss: { isPresented.wrappedValue = false }, buttons: buttons).transition(.opacity)
+                }
+            }
+            .animation(Theme.anim(0.2), value: isPresented.wrappedValue)
+        }
+    }
+
+    /// Something she should know, with one button.
+    func message(_ title: String, _ text: String? = nil, isPresented: Binding<Bool>) -> some View {
+        question(title, text, isPresented: isPresented) {
+            Button(L("common.ok")) { isPresented.wrappedValue = false }.buttonStyle(PrimaryButtonStyle())
+        }
+    }
+}
+
 /// One big choice. Selected = gold fill, dark border and a tick in the corner, where it takes no room from the word.
 struct OptionButton: View {
     let title: String
@@ -113,7 +183,7 @@ struct OptionButton: View {
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, Theme.M.s).padding(.vertical, pt(18))
-                .frame(maxWidth: .infinity, minHeight: pt(72))
+                .frame(maxWidth: .infinity, minHeight: pt(72), maxHeight: .infinity)
                 .background(selected ? Theme.accent : Theme.surface)
                 .overlay(alignment: .topTrailing) { if selected { tick } }
                 .clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
@@ -148,7 +218,7 @@ struct ChoiceRow<V: Hashable>: View {
         if vertical {
             VStack(spacing: Theme.M.s) { buttons }
         } else {
-            HStack(spacing: Theme.M.s) { buttons }
+            HStack(spacing: Theme.M.s) { buttons }.fixedSize(horizontal: false, vertical: true)      // all as high as the highest
         }
     }
 }

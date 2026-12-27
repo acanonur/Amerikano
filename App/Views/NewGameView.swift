@@ -90,14 +90,19 @@ struct GameLengthRow: View {
     }
 }
 
-/// "Gelişmiş ayarlar": collapsed by default. Used by the new-game setup and by the online "Oda Kur" form.
+/// "Gelişmiş ayarlar": folded away. Also used by the table for friends. What she unfolds rolls into sight, otherwise
+/// nothing seems to happen.
 struct RuleOptionsSection: View {
+    @Environment(\.rollToTop) private var rollToTop
     @Binding var config: RuleConfig
     @State private var expanded = false
 
     var body: some View {
         VStack(spacing: Theme.M.m) {
-            Button { withAnimation(Theme.anim(0.2)) { expanded.toggle() } } label: {
+            Button {
+                withAnimation(Theme.anim(0.2)) { expanded.toggle() }
+                if expanded { DispatchQueue.main.async { rollToTop("ruleOptions") } }
+            } label: {
                 HStack(spacing: Theme.M.s) {
                     Text(L("newgame.advanced"))
                     Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.system(size: pt(18), weight: .bold))
@@ -139,5 +144,6 @@ struct RuleOptionsSection: View {
                 .panelBackground()
             }
         }
+        .id("ruleOptions")
     }
 }

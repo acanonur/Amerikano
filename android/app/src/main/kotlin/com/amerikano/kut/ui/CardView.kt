@@ -39,6 +39,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -86,8 +87,11 @@ private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, sel
     val corner = CornerRadius(w * 0.10f)
     val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
     val edge = (if (w >= 110.dp.toPx()) 2.5f else if (w < 40.dp.toPx()) 1f else 1.5f).dp.toPx()
-    fun measure(text: String, share: Float, weight: FontWeight, tight: Boolean = false): TextLayoutResult =
-        measurer.measure(text, Theme.text((w * share).toSp(), weight, 1.0.em).copy(letterSpacing = if (tight) (-0.09).em else 0.em), softWrap = false, maxLines = 1)
+    fun measure(text: String, share: Float, weight: FontWeight, narrow: Boolean = false): TextLayoutResult = measurer.measure(
+        text,
+        Theme.text((w * share).toSp(), weight, 1.0.em).let { if (narrow) it.copy(letterSpacing = (-0.12).em, textGeometricTransform = TextGeometricTransform(scaleX = 0.72f)) else it },
+        softWrap = false, maxLines = 1,
+    )
 
     val parts = ArrayList<DrawScope.() -> Unit>()
     if (hidden) {
@@ -114,13 +118,15 @@ private fun CacheDrawScope.cardFace(card: Card, hidden: Boolean, ink: Color, sel
             drawText(word, ink, Offset((w - word.size.width) / 2, h * 0.88f - word.size.height))
         }
     } else {
-        val rank = measure(card.sign, 0.40f, FontWeight.Bold, tight = card.rank == 10)
+        // The only sign with two digits is drawn narrower, as on printed cards: otherwise the next card in the hand covers its 0.
+        val ten = card.rank == 10
+        val rank = measure(card.sign, 0.40f, if (ten) FontWeight.ExtraBold else FontWeight.Bold, narrow = ten)
         val suit = card.suit ?: Suit.SPADES
         val base = w * 0.38f                                        // the line the number stands on
         val small = suitPath(suit, Offset(w * 0.085f, base + w * 0.055f), w * 0.25f)
         val big = suitPath(suit, Offset(w * 0.42f, h - w * 0.14f - w * 0.48f), w * 0.48f)
         parts.add {
-            drawText(rank, ink, Offset(w * if (card.rank == 10) 0.05f else 0.08f, base - rank.firstBaseline))
+            drawText(rank, ink, Offset(w * if (ten) 0.05f else 0.08f, base - rank.firstBaseline))
             drawPath(small, ink)
             drawPath(big, ink)
         }

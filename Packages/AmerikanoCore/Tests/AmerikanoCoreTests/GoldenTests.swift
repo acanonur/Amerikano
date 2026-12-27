@@ -188,6 +188,9 @@ final class GoldenTests: XCTestCase {
         for name in ["Ayşe", "Göktuğ", "Nigâr", "Nazife", "Amina", "Musiker", "Pınar Işık", "Dick Got", "GÖT", "S1KTİR git", "Orospuçocuğu", "ｆｕｃｋ you", "a.q", "A Q", "Pic\u{200D}", "çok $hit"] {
             lines.append("name \(name) \(NameRules.isPolite(name))")
         }
+        for name in ["Hatice Yılmaz", "Dr. Ayşe Yılmaz", "Fatma\u{00A0}Nur Kaya", "  Ali  ", "Ömer", "", "53 Ömer Kaya", "...", "J. R. Smith"] {
+            lines.append("first \(name) > \(NameRules.firstName(name))")
+        }
         try check(lines, "lobby.txt")
     }
 }

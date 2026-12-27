@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -278,7 +280,7 @@ private fun TableSection(table: TableState, s: GameState, oneLine: Boolean, widt
     } else Box(modifier.fillMaxWidth().clip(shape).background(Theme.feltDeep.copy(alpha = 0.55f))) {
         if (s.melds.isEmpty()) GoalPicture(s.contract) else {
             val scroll = rememberScrollState()
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(M.s)) { Melds(s, table.seat, targets, width, flying, marked = true, onTap = table::tapGroup) }
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(M.s)) { Melds(s, table.seat, targets, width, table.selected, flying, marked = true, onTap = table::tapGroup) }
             // What somebody else just put down must be in sight. While she is playing nothing moves by itself.
             val newest = s.moves?.lastOrNull()
             val speed = anim<Float>(250)
@@ -302,18 +304,26 @@ private fun groupOf(m: Move, s: GameState): Int? = when (m.kind) {
     else -> null
 }
 
-/** All groups, sorted by who put them down. `marked`: cards can fly to them. */
+/**
+ * All groups, sorted by who put them down. `marked`: cards can fly to them. The card she has picked can belong to a group further
+ * down. She is asked to tap that group, so it rolls into sight (and nothing moves when it is there already).
+ */
 @Composable
-fun Melds(s: GameState, seat: Int, targets: Set<Int>, width: Dp, flying: Set<Int> = emptySet(), marked: Boolean = false, onTap: (Meld) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
+fun Melds(
+    s: GameState, seat: Int, targets: Set<Int>, width: Dp, picked: Int?, flying: Set<Int> = emptySet(), marked: Boolean = false, onTap: (Meld) -> Unit,
+) = Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
     if (s.melds.isEmpty()) Txt(L("table.empty"), Theme.body, Theme.onFelt)
-    for (p in s.players) {
-        val own = s.melds.filter { it.owner == p.id }
-        if (own.isEmpty()) continue
+    val groups = s.players.map { p -> p to s.melds.filter { it.owner == p.id } }.filter { it.second.isNotEmpty() }
+    val wanted = groups.flatMap { it.second }.firstOrNull { it.id in targets }?.id
+    val sight = remember { BringIntoViewRequester() }
+    LaunchedEffect(picked, wanted) { if (wanted != null) { withFrameNanos { }; sight.bringIntoView() } }
+    for ((p, own) in groups) {
         Txt(if (p.id == seat) L("table.mine") else L("table.ofPlayer", L10n.possessive(p.name)), Theme.label, Theme.onFelt)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(M.s), verticalArrangement = Arrangement.spacedBy(M.s)) {
             for (m in own) key(m.id) {
                 MeldView(
-                    m, AppSettings.cardScale.meld, (if (marked) Modifier.spot(Spot.Group(m.id)) else Modifier).tappable { onTap(m) },
+                    m, AppSettings.cardScale.meld,
+                    (if (marked) Modifier.spot(Spot.Group(m.id)) else Modifier).then(if (m.id == wanted) Modifier.bringIntoViewRequester(sight) else Modifier).tappable { onTap(m) },
                     highlighted = m.id in targets, maxWidth = width - 16.dp, flying = flying,
                 )
             }

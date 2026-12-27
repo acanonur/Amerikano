@@ -92,7 +92,7 @@ struct SettingsView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Button(L("settings.unblock")) { Blocked.remove(uid); blocked = Blocked.people }
                                 .buttonStyle(QuietButtonStyle())
-                                .frame(width: pt(176))
+                                .frame(width: Theme.buttonWidth(L("settings.unblock"), least: pt(176)))
                                 .accessibilityLabel(L("settings.unblock") + ", " + name)
                         }
                     }

@@ -21,8 +21,9 @@ android {
         applicationId = "com.amerikano.kut"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // Google Play accepts every number only once: the next upload needs a higher one (release-android.yml counts by itself).
+        versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
+        versionName = providers.gradleProperty("versionName").getOrElse("1.0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     androidResources { localeFilters += listOf("tr", "en") }

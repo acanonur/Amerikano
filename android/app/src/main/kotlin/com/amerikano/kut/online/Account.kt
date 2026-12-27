@@ -11,6 +11,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.amerikano.core.NameRules
 import com.amerikano.core.GameJson
 import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.text.L
@@ -46,12 +47,17 @@ object Account {
     internal fun start(context: Context) {
         store = context.getSharedPreferences("account", Context.MODE_PRIVATE)
         user = store?.getString(GUEST, null)?.let { runCatching { GameJson.decodeFromString(AppUser.serializer(), it) }.getOrNull() }
-        if (Backend.isConfigured) FirebaseAuth.getInstance().addAuthStateListener { show(it.currentUser) }
+        if (!Backend.isConfigured) return
+        show(FirebaseAuth.getInstance().currentUser)               // at once: the sign-in screen must not flash up at every start
+        FirebaseAuth.getInstance().addAuthStateListener { show(it.currentUser) }
     }
 
     private fun show(account: FirebaseUser?) {
         if (account == null) { if (user?.isGuest == false) user = null; return }
-        val name = store?.getString(NAME + account.uid, null) ?: account.displayName ?: account.email?.substringBefore("@") ?: ""
+        // The name she chose stays, also the one she typed as a guest. Otherwise only the first name of the account: her
+        // family name, or a piece of her email address, is nobody's business at a table of strangers.
+        val typed = user?.takeIf { it.isGuest && it.name != L("common.guest") }?.name
+        val name = store?.getString(NAME + account.uid, null) ?: typed?.also { store?.edit { putString(NAME + account.uid, it) } } ?: NameRules.firstName(account.displayName.orEmpty())
         user = AppUser(account.uid, clean(name).ifEmpty { L("common.player") }, isGuest = false)
     }
 

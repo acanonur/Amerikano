@@ -85,6 +85,14 @@ enum Theme {
     private static func font(_ size: CGFloat, _ weight: Font.Weight) -> Font {
         .system(size: scaled(size) * unit, weight: weight, design: .rounded)
     }
+    #if canImport(UIKit)
+    /// How wide a quiet button has to be for the longest word on it. SwiftUI breaks a word that is too long in two.
+    static func buttonWidth(_ text: String, least: CGFloat) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: scaled(22) * unit, weight: .semibold)
+        let longest = text.split(separator: " ").map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return max(least, longest.rounded(.up) + 2 * M.l + pt(4))
+    }
+    #endif
     static func display(_ s: CGFloat = 40) -> Font { font(s, .bold) }
     static var title: Font { font(30, .bold) }
     static var headline: Font { font(26, .semibold) }
@@ -160,6 +168,8 @@ private struct ButtonBody: View {
     var font: Font
     var height: CGFloat
     var scaleOnPress = false
+    /// As high as the place it is put in, so that two buttons side by side look like a pair.
+    var fills = false
 
     var body: some View {
         configuration.label
@@ -168,7 +178,8 @@ private struct ButtonBody: View {
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.85)
             .padding(.horizontal, Theme.M.l)
-            .frame(maxWidth: .infinity, minHeight: max(height, finger))
+            .padding(.vertical, Theme.M.xs)          // two lines keep a little distance from the edge
+            .frame(maxWidth: .infinity, minHeight: max(height, finger), maxHeight: fills ? .infinity : nil)
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(fill))
             .overlay {
                 if let border {
@@ -203,18 +214,20 @@ struct ReadyButtonStyle: ButtonStyle {
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
+    var fills = false
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration,
                    fill: configuration.isPressed ? Theme.canvasDeep : Theme.surface,
                    text: Theme.primary, border: Theme.primary, borderWidth: 2.5,
-                   font: Theme.button, height: Theme.M.buttonSecondary)
+                   font: Theme.button, height: Theme.M.buttonSecondary, fills: fills)
     }
 }
 
 struct QuietButtonStyle: ButtonStyle {
+    var fills = false
     func makeBody(configuration: Configuration) -> some View {
         ButtonBody(configuration: configuration, fill: Theme.canvasDeep, text: Theme.ink,
-                   font: Theme.button, height: Theme.M.buttonQuiet, scaleOnPress: true)
+                   font: Theme.button, height: Theme.M.buttonQuiet, scaleOnPress: true, fills: fills)
     }
 }
 

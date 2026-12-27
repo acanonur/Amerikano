@@ -88,16 +88,17 @@ private fun captionOf(g: HandGroup, hand: List<Card>): String? {
 
 private fun layoutOf(hand: List<Card>, state: HandState, room: Int, width: Float, cardW: Float): HandLayout {
     val groups = state.shownGroups(hand) ?: return HandLayout.plain(state.ordered(hand).map { it.id }, room, width - 2 * RAIL, cardW)
-    return HandLayout.grouped(groups.map { g ->
-        HandLayout.Bunch(g.cardIDs, captionOf(g, hand), if (!g.complete && g.missing == 1 && g.kind != null) L("group.missingOne") else null)
-    }, width - 2 * RAIL, cardW)
+    // A card that is still to come goes to the loose cards at the end. Its place is kept free, so it moves no other card.
+    val free = List(maxOf(0, room - hand.size)) { HandLayout.FREE }
+    val bunches = groups.map { g ->
+        HandLayout.Bunch(if (g.id == HandState.LATER) g.cardIDs + free else g.cardIDs, captionOf(g, hand), if (!g.complete && g.missing == 1 && g.kind != null) L("group.missingOne") else null)
+    }
+    return HandLayout.grouped(if (groups.lastOrNull()?.id == HandState.LATER) bunches else bunches + HandLayout.Bunch(free, null, null), width - 2 * RAIL, cardW)
 }
 
 /** Height of the hand once it holds `room` cards, whether they are arranged in groups or not. `font`: the letter size of this phone. */
-fun handHeight(hand: List<Card>, state: HandState, room: Int, width: Float, cardW: Float, font: Float): Float {
-    val later = List(maxOf(0, room - hand.size)) { Card(-10 - it, com.amerikano.core.Suit.SPADES, 2) }
-    return layoutOf(hand + later, state, room, width, cardW).height + HEADER * font + 2 * RAIL
-}
+fun handHeight(hand: List<Card>, state: HandState, room: Int, width: Float, cardW: Float, font: Float): Float =
+    layoutOf(hand, state, room, width, cardW).height + HEADER * font + 2 * RAIL
 
 /** Height of a free hand of `n` cards, for the worst case the table has to be ready for. */
 fun handHeight(n: Int, width: Float, cardW: Float, font: Float): Float = HandLayout.plain(List(n) { it }, n, width - 2 * RAIL, cardW).height + HEADER * font + 2 * RAIL

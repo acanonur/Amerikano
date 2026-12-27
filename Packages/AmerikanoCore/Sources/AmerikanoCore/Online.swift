@@ -192,4 +192,12 @@ public enum NameRules {
         let words = String(String.UnicodeScalarView(plain)).split { !($0.isASCII && $0.isLetter) }.map { String($0) }
         return !words.contains { word in alone.contains(word) || anywhere.contains { word.contains($0) } }
     }
+
+    /// What people at a table see of a name that comes from an Apple or Google account: the first name. At a table of
+    /// strangers the family name is nobody's business. Titles ("Dr.") are skipped, an initial ("J.") is not;
+    /// empty when there is nothing to show.
+    public static func firstName(_ full: String) -> String {
+        let words = full.split(whereSeparator: \.isWhitespace).map(String.init)
+        return words.first { !($0.count > 2 && $0.hasSuffix(".")) && $0.contains(where: \.isLetter) } ?? ""
+    }
 }

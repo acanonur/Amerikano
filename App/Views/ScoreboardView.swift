@@ -41,7 +41,7 @@ struct ScoreboardView: View {
                     }
                     Spacer()
                     Button(L("common.close")) { dismiss() }
-                        .buttonStyle(SecondaryButtonStyle()).frame(width: pt(130))
+                        .buttonStyle(SecondaryButtonStyle()).frame(width: Theme.buttonWidth(L("common.close"), least: pt(130)))
                 }
                 if handsPlayed > 0 {
                     Text(L("score.tapRow")).font(Theme.body).foregroundStyle(Theme.inkSoft)
@@ -145,7 +145,7 @@ struct HandDetailView: View {
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button(L("common.close")) { dismiss() }
-                        .buttonStyle(SecondaryButtonStyle()).frame(width: pt(130))
+                        .buttonStyle(SecondaryButtonStyle()).frame(width: Theme.buttonWidth(L("common.close"), least: pt(130)))
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.M.m) {

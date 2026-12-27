@@ -187,28 +187,26 @@ private struct GameScreen: View {
                     for id in (insight.opening ?? []).flatMap({ $0 }).prefix(4) { tapCard(id, s) }
                 } else if ScreenshotMode.opensTray {
                     openTray(prefill: insight.opening ?? insight.newGroups)
+                } else if ScreenshotMode.screen == .leave {
+                    confirmExit = true
                 }
                 #endif
             }
         }
         .onDisappear { KeepAwake.release("game") }
-        .confirmationDialog(L("game.exitTitle"), isPresented: $confirmExit, titleVisibility: .visible) {
-            Button(L("game.exit"), role: .destructive) { session.close(); onExit() }
-            Button(L("game.exitStay"), role: .cancel) {}
-        } message: {
-            Text(exitMessage)
+        .question(L("game.exitTitle"), exitMessage, isPresented: $confirmExit) {
+            Button(L("game.exitStay")) { confirmExit = false }.buttonStyle(SecondaryButtonStyle())
+            Button(L("game.exit")) { session.close(); onExit() }
+                .buttonStyle(PrimaryButtonStyle(tint: session.isOnline ? Theme.danger : Theme.primary))
+        }
+        .question(L("hand.sort"), isPresented: $showSort) {
+            Button(L("hand.sortByRank")) { showSort = false; sort(byRank: true) }.buttonStyle(SecondaryButtonStyle())
+            Button(L("hand.sortBySuit")) { showSort = false; sort(byRank: false) }.buttonStyle(SecondaryButtonStyle())
+            Button(L("common.cancel")) { showSort = false }.buttonStyle(QuietButtonStyle())
         }
         // The host left (or closed) the table while the game was running: nothing more will happen, say so and go home.
-        .alert(L("online.hostLeftTitle"), isPresented: Binding(get: { session.tableProblem == .hostLeft }, set: { _ in })) {
-            Button(L("common.ok")) { session.close(); onExit() }
-        } message: {
-            Text(L("online.hostLeftBody"))
-        }
-        .confirmationDialog(L("hand.sort"), isPresented: $showSort, titleVisibility: .visible) {
-            Button(L("hand.sortByRank")) { sort(byRank: true) }
-            Button(L("hand.sortBySuit")) { sort(byRank: false) }
-            Button(L("common.cancel"), role: .cancel) {}
-        }
+        .message(L("online.hostLeftTitle"), L("online.hostLeftBody"),
+                 isPresented: Binding(get: { session.tableProblem == .hostLeft }, set: { if !$0 { session.close(); onExit() } }))
         .sheet(item: $sheet) { sh in sheetContent(sh) }
         // The tutorial runs on its own scripted state; the live session is never touched.
         .fullScreenCover(isPresented: $showTutorial) {
@@ -427,19 +425,20 @@ private struct GameScreen: View {
     // MARK: Top bar
 
     private func topBar(_ s: GameState, button: CGFloat) -> some View {
-        VStack(spacing: 0) {
+        let exit = L("game.exit"), help = "?\u{00A0}" + L("game.help")          // the question mark stays with its word
+        return VStack(spacing: 0) {
             HStack(spacing: Theme.M.s) {
-                Button(L("game.exit")) { confirmExit = true }
+                Button(exit) { confirmExit = true }
                     .buttonStyle(QuietButtonStyle())
-                    .frame(width: pt(96))
+                    .frame(width: Theme.buttonWidth(exit, least: pt(96)))
                 Spacer(minLength: 0)
                 Text(L("game.handOf", s.handIndex + 1, s.handCount))
                     .font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
-                    .lineLimit(1).minimumScaleFactor(0.85)
+                    .lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
-                Button { sheet = .help } label: { Text("? " + L("game.help")) }
+                Button(help) { sheet = .help }
                     .buttonStyle(QuietButtonStyle())
-                    .frame(width: pt(132))
+                    .frame(width: Theme.buttonWidth(help, least: pt(132)))
             }
             .frame(height: button)
             Text(L("game.goal", L10n.contractPhrase(s.contract)))
@@ -517,12 +516,23 @@ private struct GameScreen: View {
                             guard s.current != mySeat, let m = s.moves?.last, let id = meldOf(m, s) else { return }
                             withAnimation(Theme.anim(0.25)) { reader.scrollTo(id, anchor: .center) }
                         }
+                        // The card she has picked can belong to a group further down. She is asked to tap it, so it rolls
+                        // into sight (and nothing moves when it is there already).
+                        .onChange(of: selectedID) { _ in
+                            guard let id = firstTarget(targetIDs, s) else { return }
+                            withAnimation(Theme.anim(0.25)) { reader.scrollTo(id) }
+                        }
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep.opacity(0.55)))
         }
+    }
+
+    /// The first group with a plus, in the order they are shown.
+    private func firstTarget(_ ids: Set<Int>, _ s: GameState) -> Int? {
+        s.players.flatMap { p in s.melds.filter { $0.owner == p.id } }.first { ids.contains($0.id) }?.id
     }
 
     /// The group a move touched, if any.
@@ -678,14 +688,14 @@ private struct GameScreen: View {
                 Button(L("game.discardCard", c.label)) { discard(c) }
                     .buttonStyle(PrimaryButtonStyle())
                 Button(L("game.deselect")) { clearMessages(); selectedID = nil }
-                    .buttonStyle(QuietButtonStyle()).frame(width: pt(118))
+                    .buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("game.deselect"), least: pt(118)))
             }
         } else if let groups = insight.opening ?? (insight.newGroups.isEmpty ? nil : insight.newGroups) {
             HStack(spacing: Theme.M.s) {
                 Button(me.opened ? L("game.showNewGroup") : L("game.showOpening")) { openTray(prefill: groups) }
                     .buttonStyle(ReadyButtonStyle())
                 Button(L("game.arrangeMyself")) { openTray(prefill: nil) }
-                    .buttonStyle(QuietButtonStyle()).frame(width: pt(138))
+                    .buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("game.arrangeMyself"), least: pt(138)))
             }
         } else {
             PileStrip(deckCount: s.deck.count, top: s.discard.last, detail: pileDetail(s))
@@ -845,11 +855,14 @@ private struct GameScreen: View {
             HStack {
                 Text(L("table.title")).font(Theme.title).foregroundStyle(Theme.onFelt)
                 Spacer()
-                Button(L("common.close")) { sheet = nil }.buttonStyle(QuietButtonStyle()).frame(width: pt(130))
+                Button(L("common.close")) { sheet = nil }.buttonStyle(QuietButtonStyle()).frame(width: Theme.buttonWidth(L("common.close"), least: pt(130)))
             }
-            ScrollView {
-                meldsList(s, targetIDs: ids, width: pt(340), onTap: { tapMeld($0, s) })
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollViewReader { reader in
+                ScrollView {
+                    meldsList(s, targetIDs: ids, width: pt(340), onTap: { tapMeld($0, s) })
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .onAppear { if let id = firstTarget(ids, s) { reader.scrollTo(id, anchor: .center) } }
             }
         }
         .padding(Theme.M.l)

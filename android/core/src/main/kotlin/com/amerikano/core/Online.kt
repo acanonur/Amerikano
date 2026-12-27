@@ -114,4 +114,12 @@ object NameRules {
         val words = plain.map { lookalikes[it] ?: it }.joinToString("").split(Regex("[^a-z]+"))
         return words.none { word -> word in alone || anywhere.any { it in word } }
     }
+
+    /**
+     * What people at a table see of a name that comes from a Google account: the first name. At a table of strangers the
+     * family name is nobody's business. Titles ("Dr.") are skipped, an initial ("J.")
+     * is not; empty when there is nothing to show.
+     */
+    fun firstName(full: String): String =
+        full.map { if (it.isWhitespace()) ' ' else it }.joinToString("").split(' ').firstOrNull { !(it.length > 2 && it.endsWith(".")) && it.any(Char::isLetter) }.orEmpty()
 }

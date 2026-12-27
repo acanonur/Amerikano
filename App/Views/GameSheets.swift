@@ -71,7 +71,6 @@ struct ReportSheet: View {
     let onClose: () -> Void
 
     @State private var target: PlayerState?
-    @State private var asking = false
     @State private var thanks = false
 
     var body: some View {
@@ -85,7 +84,7 @@ struct ReportSheet: View {
                 Text(L("game.reportWho")).font(Theme.body).foregroundStyle(Theme.inkSoft)
                     .multilineTextAlignment(.center)
                 ForEach(players) { p in
-                    Button(p.name) { target = p; asking = true }.buttonStyle(SecondaryButtonStyle())
+                    Button(p.name) { target = p }.buttonStyle(SecondaryButtonStyle())
                 }
             }
             Spacer(minLength: 0)
@@ -94,19 +93,15 @@ struct ReportSheet: View {
         .padding(Theme.M.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.canvas.ignoresSafeArea())
-        .confirmationDialog(L("report.title"), isPresented: $asking, titleVisibility: .visible, presenting: target) { p in
-            Button(L("report.confirm"), role: .destructive) {
-                onReport(p)
+        .question(L("report.title"), L("report.body", target?.name ?? ""), isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
+            Button(L("report.confirm")) {
+                if let target { onReport(target) }
+                target = nil
                 thanks = true
             }
-            Button(L("common.cancel"), role: .cancel) {}
-        } message: { p in
-            Text(L("report.body", p.name))
+            .buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+            Button(L("common.cancel")) { target = nil }.buttonStyle(QuietButtonStyle())
         }
-        .alert(L("report.thanksTitle"), isPresented: $thanks) {
-            Button(L("common.ok"), role: .cancel) { onClose() }
-        } message: {
-            Text(L("report.thanksBody"))
-        }
+        .message(L("report.thanksTitle"), L("report.thanksBody"), isPresented: Binding(get: { thanks }, set: { if !$0 { onClose() } }))
     }
 }

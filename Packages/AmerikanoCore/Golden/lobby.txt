@@ -53,3 +53,12 @@ name a.q true
 name A Q true
 name Pic‍ false
 name çok $hit false
+first Hatice Yılmaz > Hatice
+first Dr. Ayşe Yılmaz > Ayşe
+first Fatma Nur Kaya > Fatma
+first   Ali   > Ali
+first Ömer > Ömer
+first  > 
+first 53 Ömer Kaya > Ömer
+first ... > 
+first J. R. Smith > J.

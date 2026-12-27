@@ -7,7 +7,7 @@ import AmerikanoCore
 /// so a selected (lifted) card has room.
 struct HandLayout {
     struct GroupSpec {
-        var ids: [Int]
+        var ids: [Int]                // `free` holds a place for a card that is still to come
         var caption: String?
         var missingSlot: String?      // dashed slot after the cards, e.g. "bir kart eksik"
     }
@@ -25,6 +25,9 @@ struct HandLayout {
 
     static var liftRoom: CGFloat { pt(24) }
     static var captionBand: CGFloat { pt(30) }
+    /// The next card lies at most this far away (in card widths): the wider the better to tap, but it stays one hand of cards.
+    static let widest: CGFloat = 0.86
+    static let free = -1
 
     /// One free-standing hand: balanced rows, top row first. `room`: the most cards she holds during this turn. The rows are
     /// made for that many, so the drawn card takes a free place and no other card moves.
@@ -37,10 +40,10 @@ struct HandLayout {
         let maxPerRow = max(1, Int(floor((W - cardW) / minStep)) + 1)
         var rows = max(1, min(3, Int(ceil(Double(n) / Double(maxPerRow)))))
         let stepFloor = 0.32 * cardW
-        var perRow = n, step = 0.62 * cardW
+        var perRow = n, step = widest * cardW
         while true {
             perRow = Int(ceil(Double(n) / Double(rows)))
-            step = perRow > 1 ? min(0.62 * cardW, (W - cardW) / CGFloat(perRow - 1)) : 0.62 * cardW
+            step = perRow > 1 ? min(widest * cardW, (W - cardW) / CGFloat(perRow - 1)) : widest * cardW
             if step >= stepFloor || rows >= n { break }
             rows += 1
         }
@@ -57,23 +60,25 @@ struct HandLayout {
         return out
     }
 
-    /// Groups with visible gaps and a caption under each (Otomatik Diz).
+    /// Groups with visible gaps and a caption under each (Otomatik Diz). The cards lie as far apart as they can without one more
+    /// row.
     static func grouped(groups: [GroupSpec], width W: CGFloat, cardW: CGFloat) -> HandLayout {
         let cardH = CardView.height(forWidth: cardW)
-        var out = HandLayout(cardW: cardW, cardH: cardH)
-        let gapWhite = max(pt(14), 0.24 * cardW)
-        let rowStepY = 0.62 * cardH + captionBand
-        var chosen: HandLayout?
-        var s = 0.62 * cardW
-        while true {
-            let trial = pack(groups: groups, W: W, cardW: cardW, cardH: cardH, step: s, gap: gapWhite, rowStepY: rowStepY)
-            let rows = trial.rows
-            chosen = trial.layout
-            if rows <= 3 || s <= 0.33 * cardW { break }
-            s -= 0.04 * cardW
+        /// From -8 (0.30 of a card) over 0 (0.62) to 6 (`widest`).
+        func packed(_ notch: Int) -> (layout: HandLayout, rows: Int) {
+            pack(groups: groups, W: W, cardW: cardW, cardH: cardH, step: (0.62 + 0.04 * CGFloat(notch)) * cardW,
+                 gap: max(pt(14), 0.24 * cardW), rowStepY: 0.62 * cardH + captionBand)
         }
-        out = chosen ?? out
-        return out
+        var notch = 0
+        var best = packed(notch)
+        while best.rows > 3 && notch > -8 { notch -= 1; best = packed(notch) }
+        while notch < 6 {
+            let wider = packed(notch + 1)
+            if wider.rows > best.rows { break }
+            notch += 1
+            best = wider
+        }
+        return best.layout
     }
 
     private static func pack(groups: [GroupSpec], W: CGFloat, cardW: CGFloat, cardH: CGFloat,
@@ -87,7 +92,7 @@ struct HandLayout {
             let k = g.ids.count + (g.missingSlot != nil ? 1 : 0)
             guard k > 0 else { continue }
             let gw = CGFloat(k - 1) * step + cardW
-            if x > 0 && x + gw > W + 0.5 && gw <= W + 0.5 { row += 1; x = 0 }
+            if x > 0 && (x + gw > W + 0.5 && gw <= W + 0.5 || x + cardW > W + 0.5) { row += 1; x = 0 }
             var segStartX = x
             var segCount = 0
             var captionPlaced = false
@@ -105,9 +110,11 @@ struct HandLayout {
                 }
                 let y = liftRoom + CGFloat(row) * rowStepY
                 let f = CGRect(x: x, y: y, width: cardW, height: cardH)
-                if i < g.ids.count { out.frames[g.ids[i]] = f }
-                else if let t = g.missingSlot { out.missingSlots.append(Slot(id: out.missingSlots.count, text: t, frame: f)) }
                 x += step
+                if i < g.ids.count {
+                    if g.ids[i] == Self.free { continue }
+                    out.frames[g.ids[i]] = f
+                } else if let t = g.missingSlot { out.missingSlots.append(Slot(id: out.missingSlots.count, text: t, frame: f)) }
                 segCount += 1
             }
             closeSegment()
@@ -123,6 +130,8 @@ struct HandLayout {
 
 @MainActor
 final class HandArrangeState: ObservableObject {
+    /// The group of the cards that came after she had arranged her hand.
+    nonisolated static let later = 9_000
     private struct Snap { var order: [Int]; var groups: [HandGroup]? }
 
     @Published private(set) var order: [Int] = []
@@ -160,7 +169,7 @@ final class HandArrangeState: ObservableObject {
         }
         let rest = ordered(hand).map { $0.id }.filter { !used.contains($0) }
         if !rest.isEmpty {
-            out.append(HandGroup(id: 9_000, kind: nil, cardIDs: rest, complete: false, missing: 0, contractRelevant: false))
+            out.append(HandGroup(id: Self.later, kind: nil, cardIDs: rest, complete: false, missing: 0, contractRelevant: false))
         }
         return out
     }
@@ -304,21 +313,22 @@ struct HandView: View {
 
     static func layout(hand: [Card], room: Int, arrange: HandArrangeState, containerWidth: CGFloat, cardW: CGFloat) -> HandLayout {
         let inner = containerWidth - 2 * railPad
-        let cards = arrange.ordered(hand)
-        if let groups = arrange.displayGroups(hand) {
-            let specs = groups.map { g -> HandLayout.GroupSpec in
-                HandLayout.GroupSpec(ids: g.cardIDs, caption: caption(for: g, cards: cards),
-                                     missingSlot: (!g.complete && g.missing == 1 && g.kind != nil) ? L("group.missingOne") : nil)
-            }
-            return HandLayout.grouped(groups: specs, width: inner, cardW: cardW)
+        guard let groups = arrange.displayGroups(hand) else {
+            return HandLayout.plain(ids: arrange.ordered(hand).map { $0.id }, room: room, width: inner, cardW: cardW)
         }
-        return HandLayout.plain(ids: cards.map { $0.id }, room: room, width: inner, cardW: cardW)
+        var specs = groups.map { g in
+            HandLayout.GroupSpec(ids: g.cardIDs, caption: caption(for: g, cards: hand),
+                                 missingSlot: (!g.complete && g.missing == 1 && g.kind != nil) ? L("group.missingOne") : nil)
+        }
+        // A card that is still to come goes to the loose cards at the end. Its place is kept free, so it moves no other card.
+        let free = Array(repeating: HandLayout.free, count: max(0, room - hand.count))
+        if groups.last?.id == HandArrangeState.later { specs[specs.count - 1].ids += free } else { specs.append(HandLayout.GroupSpec(ids: free)) }
+        return HandLayout.grouped(groups: specs, width: inner, cardW: cardW)
     }
 
     /// Height of the hand once it holds `room` cards, whether they are arranged in groups or not.
     static func totalHeight(hand: [Card], room: Int, arrange: HandArrangeState, containerWidth: CGFloat, cardW: CGFloat) -> CGFloat {
-        let later = (0..<max(0, room - hand.count)).map { Card(id: -10 - $0, suit: .spades, rank: 2) }
-        return layout(hand: hand + later, room: room, arrange: arrange, containerWidth: containerWidth, cardW: cardW).size.height
+        layout(hand: hand, room: room, arrange: arrange, containerWidth: containerWidth, cardW: cardW).size.height
             + headerHeight + 2 * railPad
     }
 
@@ -331,7 +341,7 @@ struct HandView: View {
     private static func caption(for g: HandGroup, cards: [Card]) -> String? {
         if g.kind == nil {
             if g.cardIDs.count == 1, cards.first(where: { $0.id == g.cardIDs[0] })?.isJoker == true { return L("group.joker") }
-            return g.id == 9_000 && g.cardIDs.count == 1 ? nil : L("group.loose")
+            return g.id == HandArrangeState.later && g.cardIDs.count == 1 ? nil : L("group.loose")
         }
         guard let kind = g.kind else { return nil }
         let size = g.complete ? g.cardIDs.count : g.cardIDs.count + max(g.missing, 0)

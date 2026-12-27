@@ -10,6 +10,7 @@ struct CoachMessage: Equatable {
 
     var text: String {
         guard !args.isEmpty else { return L(key) }
+        if args == ["1"], let one = L10n.forOne(key) { return one }
         let template = L10n.string(key)
             .replacingOccurrences(of: "%d", with: "%ld")
             .replacingOccurrences(of: "$d", with: "$ld")

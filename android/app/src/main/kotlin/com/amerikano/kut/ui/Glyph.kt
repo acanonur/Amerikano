@@ -23,7 +23,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The few signs the app needs, drawn by hand so they look the same on every phone. All in a square of 24. */
-enum class Glyph { LEFT, RIGHT, UP, DOWN, CHECK, CLOSE, MORE, TROPHY, STAR, HAND }
+enum class Glyph { LEFT, RIGHT, UP, DOWN, CHECK, CLOSE, MORE, PENCIL, TROPHY, STAR, HAND }
 
 @Composable
 fun Glyph(glyph: Glyph, size: Dp, color: Color, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { draw(glyph, color) }
@@ -44,6 +44,7 @@ fun DrawScope.draw(glyph: Glyph, color: Color) {
         Glyph.CHECK -> line(4f, 12.5f, 9.5f, 18f, 20f, 6f)
         Glyph.CLOSE -> { line(5f, 5f, 19f, 19f); line(19f, 5f, 5f, 19f) }
         Glyph.MORE -> for (x in listOf(5f, 12f, 19f)) drawCircle(color, 2.3f * k, p(x, 12f))
+        Glyph.PENCIL -> { line(4.5f, 19.5f, 5.6f, 14.9f, 15.6f, 4.9f, 19.1f, 8.4f, 9.1f, 18.4f, 4.5f, 19.5f); line(12.9f, 7.6f, 16.4f, 11.1f) }
         Glyph.HAND -> { line(12f, 3f, 12f, 21f); line(3f, 12f, 21f, 12f) }
         Glyph.STAR -> drawPath(star(p(12f, 12.6f), 11.4f * k, 4.9f * k), color)
         Glyph.TROPHY -> {
@@ -93,7 +94,8 @@ private val suitPaths: Map<Suit, Path> = mapOf(
         cubicTo(.03f, .38f, .40f, .16f, .5f, .02f); close()
     },
     Suit.CLUBS to Path().apply {
-        fun circle(x: Float, y: Float, r: Float) = addOval(Rect(x - r, y - r, x + r, y + r))
+        // The same way round as the stem below: where they run against each other, holes would appear.
+        fun circle(x: Float, y: Float, r: Float) = addOval(Rect(x - r, y - r, x + r, y + r), Path.Direction.Clockwise)
         circle(.5f, .25f, .225f); circle(.245f, .59f, .225f); circle(.755f, .59f, .225f)
         moveTo(.40f, .38f); lineTo(.60f, .38f); lineTo(.68f, .58f); lineTo(.54f, .62f)
         cubicTo(.55f, .80f, .59f, .91f, .67f, .98f); lineTo(.33f, .98f); cubicTo(.41f, .91f, .45f, .80f, .46f, .62f); lineTo(.32f, .58f); close()

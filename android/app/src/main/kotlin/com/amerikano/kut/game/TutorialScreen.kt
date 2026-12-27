@@ -76,6 +76,8 @@ enum class TutorialEnd { SKIPPED, START_REAL, CLOSED }
 private enum class Aim { GOAL, PILES, TRAY, BANNER, BUTTON, HAND }
 
 private const val STEPS = 7
+/** These steps only show something. Without a way forward from the start she would see nothing but "skip the lesson". */
+private val JUST_LOOKING = setOf(1, 2, 5)
 
 /** One real hand with prepared cards, one idea per step. Every step waits for her; nothing plays by itself. */
 private class Lesson(scope: CoroutineScope) {
@@ -125,7 +127,7 @@ private class Lesson(scope: CoroutineScope) {
         done = true
     }
 
-    fun showTray() { if (step == 5) { Feedback.tap(); trayOpen = true; done = true } }
+    fun showTray() { if (step == 5) { Feedback.tap(); next() } }
 
     fun putDown() {
         if (step != 6 || done) return
@@ -145,7 +147,7 @@ private class Lesson(scope: CoroutineScope) {
     }
 
     fun next() {
-        if (step == 5 && !trayOpen) showTray()
+        if (step == 5) trayOpen = true
         selected = null
         done = false
         step += 1
@@ -250,7 +252,7 @@ private fun Bubble(lesson: Lesson, onSkip: () -> Unit) {
     ) {
         Txt("${lesson.step} / $STEPS", Theme.label, Theme.inkSoft)
         Txt(L("tutorial.step${lesson.step}"), Theme.body, Theme.ink, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        if (lesson.step < STEPS && (lesson.done || lesson.step == 2 || lesson.step == 5)) AppButton(L("common.next"), ButtonKind.PRIMARY, onClick = lesson::next)
+        if (lesson.step < STEPS && (lesson.done || lesson.step in JUST_LOOKING)) AppButton(L("common.next"), ButtonKind.PRIMARY, onClick = lesson::next)
         AppButton(L("common.skip"), ButtonKind.QUIET, onClick = onSkip)
     }
 }
