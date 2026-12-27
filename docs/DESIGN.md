@@ -804,6 +804,8 @@ Rules that keep it together:
 * Android: `PicturesTest` draws every screen on a phone, a small phone, a phone with large letters and a tablet both ways, and fails
   when a text is cut off or a word is broken (one of the pictures holds every sentence of the coach banner, with long names in it); `PlaysThroughTest` plays whole games by touching the screen. `Tools/android_smoke.py` plays
   the finished app on real Android 7 and Android 16 systems: it follows the lesson, plays three turns, closes the app and continues.
+* Online: `Tools/android_together.py` lets two Android phones play with each other, `Tools/ios_together.py` an iPhone with an Android
+  phone. Their pictures show what a real table for two looks like: who sits there, the silent host, the way back, a blocked person.
 
 ---
 

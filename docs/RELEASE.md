@@ -16,7 +16,7 @@ personal account for a test with 12 people over 14 days. Then Firebase (section 
 | iPhone and iPad app | Builds for the simulator and for the App Store without warnings |
 | Android app (phones and tablets, Android 7 and newer) | Builds, shrunk and ready for Google Play; played by a script on Android 7 and Android 16 |
 | Rules, computer players, online logic | One engine in Swift, one in Kotlin. Both have to replay the same recorded games card by card |
-| Online play: random tables, friends' tables, computers in empty seats, a player who leaves is replaced | Written and tested without a server. **The live part needs your Firebase project and two phones (sections 4 and 7)** |
+| Online play: random tables, friends' tables, computers in empty seats, a player who leaves is replaced | Played by the real apps against Google's own copy of Firebase for tests, with your database rules: two Android phones, and an iPhone with an Android phone. **The real server needs your Firebase project and two phones (sections 4 and 7)** |
 | Reporting and blocking, hidden rude names, terms of use | Done in both apps (both stores ask for it when strangers meet) |
 | Deleting the account in the app and on a web page | Done |
 | Security rules of the database | Done, tested against the emulator |
@@ -443,6 +443,7 @@ button yourself, for example to open both stores on the same day.
 | --- | --- | --- |
 | `ci.yml` | every push | texts in both languages, lengths of the store texts, engine tests, database rules on the emulator, iPhone build, the lesson, the first turns and a whole hand played on an iPhone and an iPad (simulators), App Store archive without signature, `Tools/preflight.sh` |
 | `android.yml` | every pull request that touches the game | engine tests against the recordings of the Swift engine, online games between pretended phones, whole games played by touching the screen, a picture of every screen on five sizes with a search for cut-off texts and small buttons, lint, the shrunk release build played on Android 7 and 16 |
+| `online.yml` | every pull request that touches online play | two real Android apps, and the iPhone app with the online code of the Android app, meet at one table: a random table with a whole hand, tables with a code, leaving, a phone that loses its connection or closes the app and comes back, reporting and blocking. They use Google's emulator of Firebase with `firestore.rules`; nothing may be refused, and both apps have to write the same kind of documents (`tests/online/documents.txt`) |
 | `layout-qa.yml` | when the screens change | photographs of the table and the online screens on five iPhone and iPad sizes, in both languages (branch `ci-layout-qa`) |
 | `screenshots.yml` | on demand | pictures for the App Store (branch `ci-store-screenshots`) |
 | `release.yml`, `release-android.yml` | on demand, with your keys | the signed files for the stores |
@@ -461,5 +462,5 @@ button yourself, for example to open both stores on the same day.
 | `App/Services/AppLinks.swift`, `android/.../screens/Parts.kt` | The addresses the apps open |
 | `Config/Amerikano.xcconfig` (+ your `Config/Local.xcconfig`) | Team, bundle ID, Google ids of the iPhone app |
 | `android/keystore.properties`, `android/app/google-services.json` (yours, never in git) | Upload key and Firebase of the Android app |
-| `firestore.rules`, `firestore.indexes.json`, `firebase.json`, `tests/rules/` | Rules of the database, clean-up, tests |
+| `firestore.rules`, `firestore.indexes.json`, `firebase.json`, `tests/rules/`, `tests/online/` | Rules of the database, clean-up, tests |
 | `Tools/preflight.sh`, `Tools/preflight_android.py` | The final check before an upload |

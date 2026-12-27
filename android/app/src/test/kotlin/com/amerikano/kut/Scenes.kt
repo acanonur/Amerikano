@@ -270,9 +270,11 @@ class Scenes {
         Scene("02-home", { guest(); GameStore.clear(); Nav.home(); App() }),
         Scene("03-home-continue", { guest(); GameStore.save(demo.table(), 0, emptyList()); Nav.home(); App() }),
         // With a saved game and an online table that is still open: as full as this screen can be.
-        Scene("03-home-table", {
-            member(); online(); GameStore.save(demo.table(), 0, emptyList()); TableMemory.phone.open = lobby(quick = false, host = false).room; Nav.home(); App()
-        }),
+        Scene("03-home-table", { member(); online(); GameStore.save(demo.table(), 0, emptyList()); Nav.home(); App() }) {
+            TableMemory.phone.open = lobby(quick = false, host = false).room      // found when the page is already there
+            pass(300)
+            for (button in listOf("home.continue", "home.newGame", "home.backToTable", "home.howTo", "home.settings")) check(wholeInSight(L(button))) { "'${L(button)}' is not in sight" }
+        },
         Scene("04-new-game", { NewGameScreen({}, {}) }),
         Scene("05-new-game-more", { NewGameScreen({}, {}) }) { press(L("newgame.advanced")) },
         Scene("06-rules", { RulesScreen {} }),

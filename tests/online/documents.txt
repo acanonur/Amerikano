@@ -1,0 +1,148 @@
+# What the apps write into the database while people play online: every field with its type, also inside the texts that are JSON.
+# "*" = in every document of that kind. An iPhone and an Android phone sit at the same tables, so both must write exactly this;
+# Tools/online_watch.mjs compares it while the real apps play (.github/workflows/online.yml). A field that is not in this list
+# is an error: somebody else's cards or the seed of the shuffle must never get here.
+reports/* createdAt time *
+reports/* expireAt time *
+reports/* reportedName text *
+reports/* reportedUid text *
+reports/* reporterUid text *
+reports/* roomCode text *
+rooms/* config text *
+rooms/* config.cardsPerPlayer number
+rooms/* config.decks number
+rooms/* config.doubleIfGoOutFromHand yes/no
+rooms/* config.doubleIfJokerFinish yes/no
+rooms/* config.doubleIfNobodyOpened yes/no
+rooms/* config.handOrder text
+rooms/* config.handsToPlay number
+rooms/* config.jokerInFirstMeld yes/no
+rooms/* config.jokerInGoOut yes/no
+rooms/* config.jokerInPairs yes/no
+rooms/* config.jokerSwap yes/no
+rooms/* config.jokerSwapWaitTurns number
+rooms/* config.jokers number
+rooms/* config.layOffDelayTurns number
+rooms/* config.newGroupsAfterOpening yes/no
+rooms/* config.noOpenOnFirstRound yes/no
+rooms/* config.notOpenedPenalty number
+rooms/* config.outOfTurnPickExtraCard yes/no
+rooms/* config.outOfTurnPickLimit number
+rooms/* config.ruleSetId text
+rooms/* config.setAllowDuplicateSuit yes/no
+rooms/* createdAt time *
+rooms/* expireAt time *
+rooms/* hostSeenAt time *
+rooms/* hostUid text *
+rooms/* humanCount number *
+rooms/* isPublic yes/no *
+rooms/* maxPlayers number *
+rooms/* memberUids list *
+rooms/* memberUids[] text
+rooms/* quick yes/no *
+rooms/* seats text *
+rooms/* seats[].botLevel text
+rooms/* seats[].isBot yes/no
+rooms/* seats[].name text
+rooms/* seats[].uid text
+rooms/* startsAt time
+rooms/* status text *
+rooms/*/actions/* action text *
+rooms/*/actions/* action.discard.card number
+rooms/*/actions/* action.layOff.card number
+rooms/*/actions/* action.layOff.meld number
+rooms/*/actions/* action.layOff.option.swap.joker number
+rooms/*/actions/* action.newGroup.cards[] number
+rooms/*/actions/* action.open.discard number
+rooms/*/actions/* action.open.groups[][] number
+rooms/*/actions/* createdAt time *
+rooms/*/actions/* expireAt time *
+rooms/*/actions/* uid text *
+rooms/*/views/* expireAt time *
+rooms/*/views/* seq number *
+rooms/*/views/* state text *
+rooms/*/views/* state.asking[] number
+rooms/*/views/* state.config.cardsPerPlayer number
+rooms/*/views/* state.config.decks number
+rooms/*/views/* state.config.doubleIfGoOutFromHand yes/no
+rooms/*/views/* state.config.doubleIfJokerFinish yes/no
+rooms/*/views/* state.config.doubleIfNobodyOpened yes/no
+rooms/*/views/* state.config.handOrder text
+rooms/*/views/* state.config.handsToPlay number
+rooms/*/views/* state.config.jokerInFirstMeld yes/no
+rooms/*/views/* state.config.jokerInGoOut yes/no
+rooms/*/views/* state.config.jokerInPairs yes/no
+rooms/*/views/* state.config.jokerSwap yes/no
+rooms/*/views/* state.config.jokerSwapWaitTurns number
+rooms/*/views/* state.config.jokers number
+rooms/*/views/* state.config.layOffDelayTurns number
+rooms/*/views/* state.config.newGroupsAfterOpening yes/no
+rooms/*/views/* state.config.noOpenOnFirstRound yes/no
+rooms/*/views/* state.config.notOpenedPenalty number
+rooms/*/views/* state.config.outOfTurnPickExtraCard yes/no
+rooms/*/views/* state.config.outOfTurnPickLimit number
+rooms/*/views/* state.config.ruleSetId text
+rooms/*/views/* state.config.setAllowDuplicateSuit yes/no
+rooms/*/views/* state.contracts[].goOutFromHand yes/no
+rooms/*/views/* state.contracts[].id number
+rooms/*/views/* state.contracts[].name text
+rooms/*/views/* state.contracts[].requirements[].count number
+rooms/*/views/* state.contracts[].requirements[].kind text
+rooms/*/views/* state.contracts[].requirements[].size number
+rooms/*/views/* state.current number
+rooms/*/views/* state.dealer number
+rooms/*/views/* state.deck[].id number
+rooms/*/views/* state.deck[].rank number
+rooms/*/views/* state.discardFresh yes/no
+rooms/*/views/* state.discard[].id number
+rooms/*/views/* state.discard[].rank number
+rooms/*/views/* state.discard[].suit number
+rooms/*/views/* state.eventSeq number
+rooms/*/views/* state.handIndex number
+rooms/*/views/* state.lastCardWasJoker yes/no
+rooms/*/views/* state.lastDiscardBy number
+rooms/*/views/* state.lastResult.multiplier number
+rooms/*/views/* state.lastResult.points[] number
+rooms/*/views/* state.lastResult.reason text
+rooms/*/views/* state.lastResult.remainingHands[][].id number
+rooms/*/views/* state.lastResult.remainingHands[][].rank number
+rooms/*/views/* state.lastResult.remainingHands[][].suit number
+rooms/*/views/* state.lastResult.winnerSeat number
+rooms/*/views/* state.lastWinnerSeat number
+rooms/*/views/* state.log[] text
+rooms/*/views/* state.melds[].cards[].id number
+rooms/*/views/* state.melds[].cards[].rank number
+rooms/*/views/* state.melds[].cards[].suit number
+rooms/*/views/* state.melds[].id number
+rooms/*/views/* state.melds[].kind text
+rooms/*/views/* state.melds[].low number
+rooms/*/views/* state.melds[].owner number
+rooms/*/views/* state.melds[].rank number
+rooms/*/views/* state.melds[].suit number
+rooms/*/views/* state.moves[].card.id number
+rooms/*/views/* state.moves[].card.rank number
+rooms/*/views/* state.moves[].card.suit number
+rooms/*/views/* state.moves[].count number
+rooms/*/views/* state.moves[].kind text
+rooms/*/views/* state.moves[].seat number
+rooms/*/views/* state.moves[].seq number
+rooms/*/views/* state.nextMeldID number
+rooms/*/views/* state.phase text
+rooms/*/views/* state.players[].botLevel text
+rooms/*/views/* state.players[].claimsUsed number
+rooms/*/views/* state.players[].handScores[] number
+rooms/*/views/* state.players[].hand[].id number
+rooms/*/views/* state.players[].hand[].rank number
+rooms/*/views/* state.players[].hand[].suit number
+rooms/*/views/* state.players[].handsWon number
+rooms/*/views/* state.players[].id number
+rooms/*/views/* state.players[].isBot yes/no
+rooms/*/views/* state.players[].name text
+rooms/*/views/* state.players[].opened yes/no
+rooms/*/views/* state.players[].openedTurn number
+rooms/*/views/* state.players[].totalScore number
+rooms/*/views/* state.players[].turnsTaken number
+rooms/*/views/* state.players[].uid text
+rooms/*/views/* state.reshuffles number
+rooms/*/views/* state.turnDeadline number
+rooms/*/views/* updatedAt time *

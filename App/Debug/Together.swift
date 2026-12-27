@@ -15,7 +15,10 @@ enum Together {
         options.apiKey = "A-key-that-only-the-emulator-can-accept"
         FirebaseApp.configure(options: options)
         Auth.auth().useEmulator(withHost: "127.0.0.1", port: 9099)
-        Firestore.firestore().useEmulator(withHost: "127.0.0.1", port: 8080)
+        let settings = Firestore.firestore().settings
+        settings.host = "127.0.0.1:8080"
+        settings.isSSLEnabled = false                           // `useEmulator` changes only the address
+        Firestore.firestore().settings = settings
         Backend.isConfigured = true
         guard Auth.auth().currentUser == nil else { return }
         // The emulator takes the contents of a Google sign-in as they are.
