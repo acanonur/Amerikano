@@ -92,7 +92,7 @@ struct OnlineMenuView: View {
                             .autocorrectionDisabled()
                             .submitLabel(.join)
                             .onSubmit { joinWithCode() }
-                            .onNewValue(of: code) { code = LobbyPolicy.tableCode(from: $0) }
+                            .onNewValue(of: code) { _ in tidyCode() }
                             .accessibilityLabel(L("online.code"))
                             .padding(.horizontal, Theme.M.l)
                             .frame(minHeight: Theme.M.buttonPrimary)
@@ -128,6 +128,13 @@ struct OnlineMenuView: View {
     }
 
     private var codeIsComplete: Bool { code.count >= 5 }
+
+    /// Takes out what does not belong there (a space, the rest of a pasted invitation), and shows the finished code in capitals. In
+    /// between the line is left alone: whoever types fast would lose a letter if it were written anew after each of them.
+    private func tidyCode() {
+        let clean = LobbyPolicy.tableCode(from: code)
+        if clean.count != code.count || codeIsComplete { code = clean }
+    }
 
     private func joinWithCode() {
         if codeIsComplete { sitDown { try await service.joinRoom(code: code, user: $0) } }
