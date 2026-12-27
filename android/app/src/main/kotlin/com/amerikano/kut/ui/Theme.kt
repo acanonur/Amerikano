@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.amerikano.core.Suit
 import com.amerikano.kut.R
 import com.amerikano.kut.settings.AppSettings
+import kotlin.math.roundToInt
 
 /** The look of the game. The same colours and sizes as App/Views/Theme.swift; see docs/DESIGN.md. */
 object Theme {
@@ -169,16 +171,21 @@ fun <T> anim(millis: Int = 300): FiniteAnimationSpec<T> =
 @Composable
 fun <T> animSpec(millis: Int = 300): AnimationSpec<T> = anim(millis)
 
-/** A soft shadow below something round-cornered. Drawn by hand: the same on every phone, and cheap. */
+/**
+ * A soft shadow below something round-cornered, as on the iPhone for the same numbers: darkest at the edge, gone at a bit
+ * more than twice `blur`. Drawn by hand, in rings too thin to be seen: the same on every phone, and cheap.
+ */
 fun Modifier.softShadow(corner: Dp, alpha: Float = 0.12f, blur: Dp = 6.dp, down: Dp = 2.dp): Modifier = drawBehind {
-    val steps = 4
-    for (i in 1..steps) {
-        val grow = blur.toPx() * i / steps
+    val reach = blur.toPx() * 2.2f
+    val rings = (reach / 1.5f).roundToInt().coerceIn(6, 16)
+    val thick = reach / rings
+    fun dark(from: Float) = Color.Black.copy(alpha = alpha * 0.5f * (1 - from / reach) * (1 - from / reach))
+    drawRoundRect(dark(0f), Offset(0f, down.toPx()), size, CornerRadius(corner.toPx()))
+    for (i in 0 until rings) {
+        val grow = thick * (i + 0.5f)
         drawRoundRect(
-            color = Color.Black.copy(alpha = alpha / steps),
-            topLeft = Offset(-grow, -grow + down.toPx()),
-            size = Size(size.width + 2 * grow, size.height + 2 * grow),
-            cornerRadius = CornerRadius(corner.toPx() + grow),
+            dark(grow), Offset(-grow, -grow + down.toPx()), Size(size.width + 2 * grow, size.height + 2 * grow),
+            CornerRadius(corner.toPx() + grow), Stroke(thick),
         )
     }
 }

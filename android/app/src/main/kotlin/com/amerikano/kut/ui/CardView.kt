@@ -75,7 +75,7 @@ fun CardView(
     Box(
         modifier.size(width, cardHeight(width))
             .then(if (spoken) Modifier.semantics { contentDescription = name; if (onTray != null) stateDescription = onTray } else Modifier.clearAndSetSemantics { })
-            .softShadow(width * 0.10f, if (selected) 0.30f else 0.16f, if (selected) 10.dp else 4.dp, if (selected) 4.dp else 1.5.dp)
+            .softShadow(width * 0.10f, if (selected) 0.36f else 0.18f, if (selected) 14.dp else 8.dp, 3.dp)
             .drawWithCache { cardFace(card, hidden, ink, selected, onTray != null, measurer) },
     ) {
         if (isNew && !hidden) Badge(L("hand.newBadge"), width, Modifier.align(Alignment.BottomCenter).offset(y = -width * 0.10f))

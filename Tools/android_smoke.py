@@ -43,7 +43,8 @@ class Item:
 
 
 def look():
-    """What is on the screen: every word and where it is. A button is found by the words inside of it."""
+    """What is on the screen: every word and where it is. The words of a button or a card stand on a node inside the one that
+    can be pressed, so a button is found by its words alone and pressed where they are."""
     for _ in range(8):
         out = adb("exec-out", "uiautomator", "dump", "/dev/tty", check=False).decode("utf8", "replace")
         if "<hierarchy" in out:
@@ -63,10 +64,10 @@ def find(words, items=None):
     return None
 
 
-def wait(words, seconds=30):
+def wait(words, seconds=30, look_for=find):
     end = time.time() + seconds
     while time.time() < end:
-        item = find(words)
+        item = look_for(words)
         if item:
             return item
         time.sleep(0.5)
@@ -89,11 +90,11 @@ def start():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
 
 
-def cards(items=None):
-    """The cards she holds."""
-    items = items or look()
+def last_card(items):
+    """The last card she holds (never a joker): no other card lies on it."""
     hand = find(text("hand.title"), items)
-    return [i for i in items if re.search(r"\b(spades|hearts|diamonds|clubs)\b", i.words, re.I) and i.clickable and hand and i.top > hand.top]
+    hers = [i for i in items if hand and i.top > hand.top and re.search(r"\b(spades|hearts|diamonds|clubs)\b", i.words, re.I)]
+    return hers[-1] if hers else None
 
 
 def number_of_cards(items):
@@ -107,7 +108,7 @@ def play(turns):
     while thrown < turns and time.time() < end:
         items = look()
         no = find(text("claim.pass"), items)
-        throw = next((i for i in items if i.clickable and re.match(text("game.discardCard") + r" \S", i.words)), None)
+        throw = next((i for i in items if re.fullmatch(text("game.discardCard") + r" \S+", i.words)), None)
         if no:
             no.tap()
         elif throw:
@@ -115,9 +116,9 @@ def play(turns):
             thrown += 1
             print("turn", thrown, "->", throw.words)
         elif number_of_cards(items) > held:                  # she has drawn: a card is picked, then thrown
-            hers = cards(items)
-            if hers:
-                hers[-1].tap()
+            card = last_card(items)
+            if card:
+                card.tap()
         elif find(text("coach.yourTurnDraw"), items) and find(text("game.drawDeck"), items):
             find(text("game.drawDeck"), items).tap()
         time.sleep(0.7)
@@ -146,8 +147,9 @@ def lesson():
     wait(text("tutorial.step6.done"))
     shot("3-lesson-opened")
     press("common.next")
-    cards()[-1].tap()
+    wait("a card in her hand", look_for=lambda _: last_card(look())).tap()
     time.sleep(1)
+    shot("3-lesson-throw")
     press("game.discardCard")
     press("tutorial.playReal")
     wait(text("hand.title"))
@@ -188,4 +190,5 @@ def main(apk):
 if __name__ == "__main__":
     FOLDER = sys.argv[2] if len(sys.argv) > 2 else "build/android-smoke"
     os.makedirs(FOLDER, exist_ok=True)
+    sys.stdout.reconfigure(line_buffering=True)              # the log shows when each step was done
     main(sys.argv[1])
