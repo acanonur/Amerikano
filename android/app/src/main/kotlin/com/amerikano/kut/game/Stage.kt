@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.amerikano.core.Card
 import com.amerikano.core.Contract
@@ -178,25 +179,22 @@ fun CountdownRing(start: Double, seconds: Double, modifier: Modifier = Modifier)
 /** While nobody has opened, the empty table shows what this hand asks for, as pictures. */
 @Composable
 fun GoalPicture(contract: Contract, modifier: Modifier = Modifier) {
-    val examples = remember(contract) { goalExamples(contract) }
     val spoken = listOfNotNull(L("table.empty"), L("game.goal", L10n.contractPhrase(contract)), L10n.contractRule(contract)).joinToString(" ")
     Box(modifier.fillMaxSize().padding(8.dp).clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
-        FirstThatFits({
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Txt(L10n.contractRule(contract) ?: L("table.goalExample"), Theme.body, Theme.onFelt, align = TextAlign.Center)
-                if (examples.isNotEmpty()) FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) { for (m in examples) MeldView(m, 44.dp) }
-            }
-        }, {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (contract.firstToOpenWins) Txt(L("game.firstWins"), Theme.body, Theme.onFelt, align = TextAlign.Center)       // of all rules this one must be known
-                if (examples.isNotEmpty()) FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) { for (m in examples) MeldView(m, 36.dp, showCaption = false) }
-            }
-        }, { FitText(L(if (contract.firstToOpenWins) "game.firstWins" else "table.empty"), Theme.body, Theme.onFelt, maxLines = 2) })
+        // Less room: smaller cards without their names. But never without the words above: they would look like groups on the table.
+        FirstThatFits({ GoalExamples(contract, 44.dp) }, { GoalExamples(contract, 36.dp, named = false) }, {
+            FitText(L(if (contract.firstToOpenWins) "game.firstWins" else "table.empty"), Theme.body, Theme.onFelt, maxLines = 2)       // of all rules this one must be known
+        })
     }
+}
+
+@Composable
+private fun GoalExamples(contract: Contract, card: Dp, named: Boolean = true) = Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val examples = remember(contract) { goalExamples(contract) }
+    Txt(L10n.contractRule(contract) ?: L("table.goalExample"), Theme.body, Theme.onFelt, align = TextAlign.Center)
+    if (examples.isNotEmpty()) FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { for (m in examples) MeldView(m, card, showCaption = named) }
 }
 
 /** One example per group: different numbers and suits, so nobody takes them for real cards on the table. */

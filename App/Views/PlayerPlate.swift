@@ -81,7 +81,9 @@ struct PlayerPlate: View {
 
     /// What they did last, as long as there is room for: "yerden aldı 9♣", "aldı 9♣", "aldı". A card that was thrown needs no word.
     @ViewBuilder private var lastMove: some View {
-        if let last, !player.isAway {
+        if compact, stacked, !player.isAway, last?.kind == .discard, let card = last?.card {
+            CardChip(card: card, tight: true)               // on no plate a word, so that they look alike
+        } else if let last, !player.isAway {
             let word = L(Self.verbKey(last.kind) + ".short")
             ViewThatFits(in: .horizontal) {
                 wordAndCard(L(Self.verbKey(last.kind)), last.card)

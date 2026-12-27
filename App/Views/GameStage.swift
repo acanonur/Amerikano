@@ -182,17 +182,10 @@ struct GoalPicture: View {
 
     var body: some View {
         ViewThatFits(in: .vertical) {
-            VStack(spacing: pt(8)) {
-                Text(L10n.contractRule(contract) ?? L("table.goalExample"))
-                    .font(Theme.body).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !examples.isEmpty {
-                    FlowLayout(spacing: pt(8)) {
-                        ForEach(examples) { MeldView($0, width: pt(44)) }
-                    }
-                }
-            }
-            // No room for the pictures. Of all rules this one must be known.
+            pictures(card: pt(44))
+            // Less room: smaller cards without their names. But never without the words above: they would look like groups on the table.
+            pictures(card: pt(36), named: false)
+            // Of all rules this one must be known.
             Text(contract.firstToOpenWins ? L("game.firstWins") : L("table.empty")).font(Theme.body).multilineTextAlignment(.center)
         }
         .foregroundStyle(Theme.onFelt)
@@ -200,6 +193,19 @@ struct GoalPicture: View {
         .padding(pt(8))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([L("table.empty"), L("game.goal", L10n.contractPhrase(contract)), L10n.contractRule(contract)].compactMap { $0 }.joined(separator: " "))
+    }
+
+    private func pictures(card: CGFloat, named: Bool = true) -> some View {
+        VStack(spacing: pt(8)) {
+            Text(L10n.contractRule(contract) ?? L("table.goalExample"))
+                .font(Theme.body).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if !examples.isEmpty {
+                FlowLayout(spacing: pt(8), centered: true) {
+                    ForEach(examples) { MeldView($0, width: card, showCaption: named) }
+                }
+            }
+        }
     }
 
     /// One example per group of the contract: different numbers and suits, so nobody takes them for real cards on the table.

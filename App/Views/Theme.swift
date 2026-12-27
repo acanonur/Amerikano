@@ -294,6 +294,8 @@ extension View {
 /// Basit satır-kaydıran yerleşim.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// A row that is not full stands in the middle.
+    var centered = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         layout(subviews, width: proposal.width ?? 300).size
@@ -314,6 +316,12 @@ struct FlowLayout: Layout {
             if x + s.width > width, x > 0 { x = 0; y += rowH + spacing; rowH = 0 }
             frames.append(CGRect(x: x, y: y, width: s.width, height: s.height))
             x += s.width + spacing; rowH = max(rowH, s.height); maxW = max(maxW, x)
+        }
+        if centered {
+            for row in Dictionary(grouping: frames.indices, by: { frames[$0].minY }).values {
+                let free = maxW - spacing - (row.map { frames[$0].maxX }.max() ?? 0)
+                for i in row { frames[i].origin.x += free / 2 }
+            }
         }
         return (CGSize(width: maxW, height: y + rowH), frames)
     }

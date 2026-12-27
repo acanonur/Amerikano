@@ -436,8 +436,8 @@ ELİNİZ (13 kart)
 **Players** (`PlayerPlate`). Name, number of cards as a small card and a number, “açtı” with a tick, and **what they did last** with
 the card (“attı 9♣”, “desteden çekti”). The one whose turn it is has a gold ring. Computers say **Bilgisayar** until their first
 move — never an emoji. With a long name, or four others on a phone, every name gets the whole first line; on low plates the number of
-cards then stands beside the card that was thrown. All plates keep their lines on one level, and a little card that finds too little
-room gets smaller as a whole: its suit sign is never squeezed.
+cards then stands beside the card that was thrown, without the word “attı” on any of them. All plates keep their lines on one level, and
+a little card that finds too little room gets smaller as a whole: its suit sign is never squeezed.
 
 **Groups on the table.** All of them are in sight at all times, because they are what she decides by: is this card of any use to me?
 They stand in the order of the players, beginning with her. How they look depends on the room:
@@ -449,7 +449,8 @@ They stand in the order of the players, beginning with her. How they look depend
 | neither (`MiniGroups`) | In short, see below: a crowded table while the others play. |
 
 While nobody has opened, the empty table shows what this hand asks for as pictures, and in the one hand that is won by opening first
-(three sets of four, §4.10) that rule. Nothing scrolls. When a card of hers is
+(three sets of four, §4.10) that rule. The pictures never stand there without their sentence: they would look like groups that somebody
+has put down. Where there is no room for both, the sentence stands alone. Nothing scrolls. When a card of hers is
 selected, every group that takes it gets a gold frame and a “+”; only these are buttons, at least 48 high on the glass. A tap anywhere
 else on the small cards opens all groups with whole cards. The table keeps its height, so nothing below it moves.
 

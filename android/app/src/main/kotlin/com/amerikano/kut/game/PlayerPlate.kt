@@ -90,20 +90,24 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
         }
         Row(Modifier.height(chipHeight()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (compact && stacked) CardCount(player.hand.size, tight = true)
-            LastMove(player, active, last, tight = stacked)
+            LastMove(player, active, last, tight = stacked, bare = compact && stacked)
         }
     }
 }
 
-/** What they did last, as long as there is room for: "yerden aldı 9♣", "aldı 9♣", "aldı". A card that was thrown needs no word. */
+/**
+ * What they did last, as long as there is room for: "yerden aldı 9♣", "aldı 9♣", "aldı". A card that was thrown needs no word.
+ * `bare`: then it has none on any plate, so that they look alike.
+ */
 @Composable
-private fun LastMove(player: PlayerState, active: Boolean, last: Move?, tight: Boolean) {
+private fun LastMove(player: PlayerState, active: Boolean, last: Move?, tight: Boolean, bare: Boolean) {
     val card = last?.card?.takeUnless { player.isAway }
     @Composable fun wordAndCard(word: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Txt(word, Theme.small, Theme.onFelt, maxLines = 1)
         if (card != null) CardChip(card, tight = tight)
     }
-    if (last != null && !player.isAway) {
+    if (bare && card != null && last.kind == Move.Kind.discard) ShrinkToFit { CardChip(card, tight = tight) }
+    else if (last != null && !player.isAway) {
         val word = L(verb(last.kind) + ".short")
         FirstWideEnough({ wordAndCard(L(verb(last.kind))) }, { wordAndCard(word) }, {
             if (card != null && last.kind == Move.Kind.discard) ShrinkToFit { CardChip(card, tight = tight) } else FitText(word, Theme.small, Theme.onFelt, align = TextAlign.Start, least = 0.6f)
