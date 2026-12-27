@@ -3,13 +3,15 @@
 
 The unit tests play online games without a network. This proves the rest: a file made like the one for the store, Google's own
 libraries, and firestore.rules, which must not refuse anything the app asks for. Anna and Berta meet at a random table and play a
-whole hand; one leaves, then the host leaves; they meet again with a code, lose the connection and get it back; one is blocked.
+whole hand; one leaves, then the host leaves; they meet again with a code, lose the connection and get it back; both phones close
+the app in the background, and they come back to the table; one is blocked.
 
     cd android && ./gradlew :app:assembleRelease -PdebugSigned -Ptogether && cd ..
     npx firebase-tools@15 emulators:exec --only auth,firestore --project demo-amerikano \\
         "python3 Tools/android_together.py android/app/build/outputs/apk/release/app-release.apk pictures"
 
-Two emulators have to be running, emulator-5554 and emulator-5556, both in English.
+Two emulators have to be running, emulator-5554 and emulator-5556, both in English. An iPhone at one table with an Android phone:
+Tools/ios_together.py.
 """
 import json
 import os
@@ -109,12 +111,13 @@ def play(phones, enough, seconds=300):
 
 
 def turns_each(phones, number):
-    """Enough = everybody has thrown this many more cards."""
+    """Enough = everybody has thrown this many more cards. (When the hand ends before that, the next one begins by itself.)"""
     goal = {p.name: p.done["turns"] + number for p in phones}
-    return lambda me, items: hand_is_over(items) or all(p.done["turns"] >= goal[p.name] for p in phones)
+    return lambda me, items: all(p.done["turns"] >= goal[p.name] for p in phones)
 
 
 def at_the_table(phones, seconds=60):
+    """All of them have cards and see each other, but nothing else about each other than the first name."""
     for p in phones:
         at(p)
         wait(text("hand.title"), seconds)
@@ -191,9 +194,11 @@ def strangers(anna, berta):
         at(p)
         wait(ENGLISH["game.handOf"].replace("%1$d", "2").replace("%2$d", "4"))
     play(both, turns_each(both, 1))
+    at_the_table(both)
     leave(berta)
     is_told(anna, ENGLISH["online.someoneLeft"].replace("%s", "Berta"), [anna])
     play([anna], turns_each([anna], 1))
+    at_the_table([anna])
     leave(anna)
 
 
@@ -205,6 +210,7 @@ def the_host_leaves(berta, anna):
         tap(berta, "online.startNow")
     at_the_table(both)
     play(both, turns_each(both, 1))
+    at_the_table(both)
     leave(berta)
     at(anna)
     wait(text("online.hostLeftTitle"))
@@ -228,13 +234,39 @@ def lower(key):
     stop(f"'{text(key)}' is not on this page", "missing")
 
 
+def the_phone_closes_the_app(phone, name):
+    """In the background, for want of memory. Nobody is told anything, and when it is opened again the way back is on the home screen."""
+    at(phone)
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    for _ in range(10):
+        time.sleep(2)
+        adb("shell", "am", "kill", APP)
+        if not adb("shell", "pidof", APP, check=False).strip():
+            break
+    else:
+        stop("the phone does not close the app", "still-open")
+    print(f"{phone.name}'s phone has closed the app")
+    start()
+    wait(text("home.backToTable"), 60)
+    shot(name)
+    tap(phone, "home.backToTable")
+
+
 def friends(anna, berta):
-    """A table with a code. The host's phone loses the connection for a while; then Anna blocks Berta."""
+    """A table with a code. The host's phone loses the connection for a while; both phones close the app; then Anna blocks Berta."""
     both = [anna, berta]
     tap(anna, "home.online", "online.createRoom")
     lower("online.openTable")
-    code = see(code_of).words.replace(ENGLISH["online.code"], "").replace(" ", "")
+    letters = see(code_of).words
     shot("2-friends-table")
+    tap(anna, "common.back")                                # by mistake: nobody could come with this code any more
+    wait(text("online.closeTitle"))
+    shot("2-close-the-table")
+    tap(anna, "online.closeStay")
+    the_phone_closes_the_app(anna, "2-while-she-sends-the-code")
+    if see(code_of).words != letters:
+        stop(f"this is not the table with the code {letters}", "2-another-table")
+    code = letters.replace(ENGLISH["online.code"], "").replace(" ", "")
     tap(berta, "home.online", "online.joinRoom")
     see(lambda items: next((i for i in items if i.typing), None)).tap()
     adb("shell", "input", "text", code.lower())
@@ -249,6 +281,7 @@ def friends(anna, berta):
     at_the_table(both)
     play(both, turns_each(both, 1))
 
+    at_the_table(both)
     at(anna)
     adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
     at(berta)
@@ -262,13 +295,22 @@ def friends(anna, berta):
     print("the host is back")
     play(both, turns_each(both, 1))
 
+    for p, name in ((berta, "8-back-as-a-guest"), (anna, "8-back-as-the-host")):
+        the_phone_closes_the_app(p, name)
+        at_the_table(both)
+        play(both, turns_each(both, 1))
+
+    at_the_table(both)
     tap(anna, "game.help", "game.reportPlayer")             # she is the only other person, so there is nobody to choose from
     shot("8-report")
     tap(anna, "report.confirm", "common.ok")
     see(lambda items: plate("Player 2", items) and not plate("Berta", items))
     shot("8-blocked")
+    at(berta)
+    wait(text("hand.title"), 60)
     leave(berta)
     is_told(anna, ENGLISH["online.someoneLeft"].replace("%s", "Player 2"), [anna])
+    at_the_table([anna])
     leave(anna)
     return code
 
@@ -330,7 +372,7 @@ def main(apk, folder, serials):
         if "FATAL EXCEPTION" in log or f"ANR in {APP}" in log:
             i = max(log.find("FATAL EXCEPTION"), log.find(f"ANR in {APP}"))
             raise SystemExit(f"{p.name}'s app has crashed:\n{log[i:i + 4000]}")
-    print("Two phones meet online, play, leave, lose the connection and come back; nothing was refused.")
+    print("Two phones meet online, play, leave, lose the connection or the app and come back; nothing was refused.")
 
 
 if __name__ == "__main__":

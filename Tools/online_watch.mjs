@@ -15,6 +15,8 @@ const EXPECTED = fileURLToPath(new URL("../tests/online/documents.txt", import.m
 const TYPES = { stringValue: "text", intValue: "number", integerValue: "number", doubleValue: "decimal", boolValue: "yes/no", booleanValue: "yes/no", timestampValue: "time", nullValue: "nothing" };
 
 const refused = [];
+const unanswered = new Set(); // "list rooms/ABCDE/actions/*"
+const unclear = [];
 const written = new Map(); // "rooms/*" -> { documents: 12, fields: Map("config text" -> 12) }
 
 /** Every field of a document with its type, also the fields inside the texts that are JSON (the game, a move, the rules). */
@@ -31,10 +33,16 @@ function json(value, name, add) {
   else add(`${name} ${value === null ? "nothing" : { string: "text", number: "number", boolean: "yes/no" }[typeof value]}`);
 }
 
-function heard({ outcome, rulesContext: { method, path, request } = {} }) {
+function heard({ outcome, rulesContext: { method, path, request, resource } = {} }) {
+  const writes = ["create", "update", "delete"].includes(method);
   const place = (path ?? "?").replace(/^.*\/documents\//, "");
+  // The emulator goes through the rules before it has read the document, for everything that the request could mean. The answer to a
+  // write always comes after that. Whoever reads gets an "error" when the rules need another document, and then the answer.
+  if (writes && resource && "undefined" in resource) return;
+  if (!writes && outcome === "error") return void unanswered.add(`${method} ${place}`);
+  unanswered.delete(`${method} ${place}`);
   if (outcome !== "allow") refused.push(`${outcome} ${method} ${place}`);
-  if (method !== "create" && method !== "update") return;
+  if (!writes || method === "delete") return;
   const kind = place.split("/").map((part, i) => (i % 2 ? "*" : part)).join("/");
   const all = written.get(kind) ?? { documents: 0, fields: new Map() };
   const here = new Set();
@@ -51,7 +59,8 @@ const lines = () => [...written].flatMap(([kind, all]) => [...all.fields].map(([
 })).sort();
 
 function finish() {
-  const problems = [...new Set(refused)].map((r) => `firestore.rules: ${r}`);
+  for (const request of unanswered) refused.push(`error ${request}`);
+  const problems = [...[...new Set(refused)].map((r) => `firestore.rules: ${r}`), ...new Set(unclear)];
   writeFileSync(`${folder}/documents.txt`, lines().join("\n") + "\n");
   if (existsSync(EXPECTED)) {
     const expected = readFileSync(EXPECTED, "utf8").split("\n").filter((l) => l && !l.startsWith("#"));
@@ -69,5 +78,9 @@ process.on("SIGTERM", finish);
 process.on("SIGINT", finish);
 
 const socket = new WebSocket("ws://127.0.0.1:9150/requests");
-socket.onmessage = (message) => [].concat(JSON.parse(message.data)).forEach(heard);
+socket.onmessage = (message) => {
+  for (const one of [].concat(JSON.parse(message.data))) {
+    try { heard(one); } catch (error) { unclear.push(`cannot be read: ${error.message} in ${JSON.stringify({ ...one, rules: undefined }).slice(0, 600)}`); }
+  }
+};
 socket.onerror = () => { console.log("the emulator of Firestore cannot be heard"); process.exit(1); };

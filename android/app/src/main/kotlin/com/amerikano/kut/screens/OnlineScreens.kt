@@ -96,7 +96,7 @@ fun OnlineScreen(onBack: () -> Unit, onLobby: (Lobby) -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
-            try { onLobby(Lobby(service.find(user), user, service)) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = Backend.explain(e) } finally { busy = false }
+            try { Lobby.sitDown(scope, service, user) { find(user) }?.let { onLobby(Lobby(it, user, service)) } } catch (e: CancellationException) { throw e } catch (e: Exception) { error = Backend.explain(e) } finally { busy = false }
         }
     }
 
@@ -149,14 +149,17 @@ fun LobbyScreen(lobby: Lobby, onStart: (GameSession) -> Unit, onBack: () -> Unit
     DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
     LaunchedEffect(lobby.started) { lobby.started?.let(onStart) }
     LaunchedEffect(lobby.closed) { if (lobby.closed) onBack() }
-    BackHandler(onBack = onBack)
+    // Alone at a table for friends: without her it is gone, and nobody can come with the code she has just sent. So she is asked first.
+    var closing by remember { mutableStateOf(false) }
+    val leave = { if (lobby.isHost && !room.quick && room.people.size == 1) closing = true else onBack() }
+    BackHandler(onBack = leave)
 
     // The host's one big button. A table always has 3 to 5 seats, so the game can always start.
     val footer: @Composable () -> Unit = {
         if (lobby.starting) Box(Modifier.panel().padding(M.l)) { Busy(L("online.startingNow")) }
         else AppButton(L(if (room.quick) "online.startNow" else "online.start"), if (room.quick) ButtonKind.SECONDARY else ButtonKind.PRIMARY) { lobby.start() }
     }
-    ShellScreen(L(if (room.quick) "online.quickLobby" else "online.lobby"), onBack, footer = if (lobby.isHost) footer else null) {
+    ShellScreen(L(if (room.quick) "online.quickLobby" else "online.lobby"), leave, footer = if (lobby.isHost) footer else null) {
         // What matters most comes first: on a phone the lower part of a long page is out of sight.
         if (room.quick) Searching(lobby) else { Code(room); Computers(lobby) }
         ShellSection(L("online.players", room.people.size, room.maxPlayers)) {
@@ -166,7 +169,7 @@ fun LobbyScreen(lobby: Lobby, onStart: (GameSession) -> Unit, onBack: () -> Unit
             }
         }
         // The host of a random table has "Start Now" pinned here and "Back" above: a third button would only be half hidden.
-        if (!(room.quick && lobby.isHost)) AppButton(L("online.leave"), ButtonKind.DESTRUCTIVE, onClick = onBack)
+        if (!(room.quick && lobby.isHost)) AppButton(L("online.leave"), ButtonKind.DESTRUCTIVE, onClick = leave)
     }
 
     reporting?.let { seat ->
@@ -176,6 +179,10 @@ fun LobbyScreen(lobby: Lobby, onStart: (GameSession) -> Unit, onBack: () -> Unit
         }
     }
     if (thanks) Message(L("report.thanksTitle"), L("report.thanksBody")) { thanks = false }
+    if (closing) AppDialog(L("online.closeTitle"), L("online.closeBody"), { closing = false }) {
+        AppButton(L("online.closeStay"), ButtonKind.SECONDARY) { closing = false }
+        AppButton(L("online.close"), ButtonKind.DANGER, onClick = onBack)
+    }
     lobby.error?.let { text -> Message(text, null) { lobby.error = null } }
 }
 

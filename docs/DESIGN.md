@@ -351,6 +351,8 @@ Background `canvas`. No felt here — this is a paper screen.
   colours on white, frame `#747775`, letters `#1F1F1F` in the phone’s own font. The sign is drawn from the file Google offers there; its colours
   and proportions stay as they are.
 * The keyboard opens only when the name is touched, and the guest button stays in sight above it.
+* The terms are in sight before she signs in. On a low screen (iPhone SE), or with large letters, the logo is therefore smaller, and on the
+  iPhone, which has two sign-in buttons, it stands beside the name.
 
 ### 4.2 Home
 
@@ -376,6 +378,8 @@ Background `canvas`. No felt here — this is a paper screen.
   account it is a `⋯` menu: “Adı değiştir”, “Çıkış yap”, “Hesabı sil”.
 * If a saved game exists, **Devam Et** is the top, gold, biggest button, and **Yeni Oyun** asks for
   confirmation — two-step, because it is destructive.
+* While she still sits at an online table, **Online Oyna** is **Masaya Dön** (“Online masanız hâlâ açık”) and the only gold button.
+  It takes the same place, so nothing moves away under her finger when the answer of the server arrives a moment later (§4.11).
 
 ### 4.3 New game setup
 
@@ -629,9 +633,15 @@ Arkadaş Masası  code + [ Arkadaş Davet Et ], how many computers (1–3), who 
 Misafir         “Online oynamak için bir kez giriş yapmanız gerekir.” + the sign-in buttons and the terms, right here
 ```
 * The phone of the person who opened the table is the referee. The others only ever receive what they may see.
+* A table for friends that is closed takes its code with it. So the host who is still alone there is asked first (“Masa kapatılsın mı?
+  Gönderdiğiniz kod artık çalışmaz.”), and the page cannot be pulled down by accident. Everybody else can come back with the same code.
 * When somebody leaves or stays away, a computer plays their seat; nobody waits. The others are told who has left, once, while it
   is not their own turn ("Ayşe ayrıldı. Yerine bilgisayar oynuyor."). When the referee leaves, the table closes and
   everybody is told.
+* **A closed app is not leaving.** Phones close apps in the background, for a call or for want of memory. The table is remembered on the
+  phone (`TableMemory`; on the phone of the referee with the whole game), and Home shows the way back for as long as the table is open, at most
+  half an hour. The same seat, the same cards; the person in turn gets the full time again when it was the referee who was gone. After
+  half an hour the referee’s table is closed for everybody. It works in the lobby too: the code is sent with another app.
 * **Strangers see nothing of her but her first name.** A Google account brings the full name along; the app cuts it, and never falls
   back to the email address. A name she typed herself stays as it is. There is no chat. `Bildir` stands next to every other person before the game and in
   `? Yardım` during it. It asks once and then does both: the report goes to us, and the person is blocked **on this phone only** — the
@@ -773,7 +783,7 @@ Two stacks, both always visible as one **↶ Geri Al** button:
 | The table | `GameView.swift`, `GameStage.swift`, `PlayerPlate.swift`, `HandView.swift`, `SmallCards.swift`, `MiniGroups.swift`, `OpeningTrayView.swift`, `TableMotion.swift` | `game/*` |
 | Other screens | `App/Views/*` | `screens/*` |
 | Referee, saved game | `App/Session` | `session/*` |
-| Sign-in, tables on the server, blocked people | `App/Services` | `online/*` |
+| Sign-in, tables on the server, the way back to a table, blocked people | `App/Services` | `online/*` |
 | All texts | `App/Localization/L10n.swift` | `text/L10nTable.kt`, generated from it by `Tools/make_android_strings.py` |
 | Sounds, icon | `App/Sounds`, `Assets.xcassets` | the same files, copied by the build |
 

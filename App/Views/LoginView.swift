@@ -9,54 +9,73 @@ struct LoginView: View {
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
-            ScrollView {
-                VStack(spacing: Theme.M.l) {
-                    VStack(spacing: Theme.M.s) {
-                        LogoView(size: pt(160)).tight()
-                        Text(L("app.name")).font(Theme.display(40)).foregroundStyle(Theme.primary)
-                        Text(L("app.subtitle")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                        Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.top, Theme.M.l)
-                    .padding(.bottom, Theme.M.s)
-                    .accessibilityElement(children: .combine)
+            GeometryReader { geo in
+                // The whole screen, also while the keyboard is open.
+                let height = geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
+                ScrollView {
+                    VStack(spacing: Theme.M.l) {
+                        header(low: height < pt(740) * Theme.letters)
+                        VStack(spacing: Theme.M.m) {
+                            // Online sign-in is only offered when the build has a Firebase configuration; otherwise
+                            // the buttons would lead nowhere (see Backend.swift).
+                            if Backend.isConfigured {
+                                SignInButtons()
 
-                    VStack(spacing: Theme.M.m) {
-                        // Online sign-in is only offered when the build has a Firebase configuration; otherwise
-                        // the buttons would lead nowhere (see Backend.swift).
-                        if Backend.isConfigured {
-                            SignInButtons()
-
-                            HStack(spacing: Theme.M.m) {
-                                Rectangle().fill(Theme.line).frame(height: 2)
-                                Text(L("login.or")).font(Theme.body).foregroundStyle(Theme.inkSoft)
-                                Rectangle().fill(Theme.line).frame(height: 2)
+                                HStack(spacing: Theme.M.m) {
+                                    Rectangle().fill(Theme.line).frame(height: 2)
+                                    Text(L("login.or")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                                    Rectangle().fill(Theme.line).frame(height: 2)
+                                }
+                                .accessibilityHidden(true)
                             }
-                            .accessibilityHidden(true)
+
+                            NameField(name: $guestName)
+
+                            Button { auth.continueAsGuest(name: guestName) } label: { Text(L("login.guest")) }
+                                .buttonStyle(QuietButtonStyle())
+
+                            Text(L("login.guestNote"))
+                                .font(Theme.body)
+                                .foregroundStyle(Theme.inkSoft)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            TermsNote().padding(.top, Theme.M.s)
                         }
-
-                        NameField(name: $guestName)
-
-                        Button { auth.continueAsGuest(name: guestName) } label: { Text(L("login.guest")) }
-                            .buttonStyle(QuietButtonStyle())
-
-                        Text(L("login.guestNote"))
-                            .font(Theme.body)
-                            .foregroundStyle(Theme.inkSoft)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        TermsNote().padding(.top, Theme.M.s)
                     }
+                    .padding(.horizontal, Theme.M.gutter)
+                    .padding(.bottom, Theme.M.xl)
+                    .frame(maxWidth: pt(520))
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, Theme.M.gutter)
-                .padding(.bottom, Theme.M.xl)
-                .frame(maxWidth: pt(520))
-                .frame(maxWidth: .infinity)
             }
         }
         .signInErrors(auth)
+    }
+
+    /// On a low screen, or with large letters, the name stands beside the picture: then the terms are in sight before she signs in.
+    private func header(low: Bool) -> some View {
+        let name = Text(L("app.name")).font(Theme.display(low ? 34 : 40)).foregroundStyle(Theme.primary).lineLimit(1).minimumScaleFactor(0.7)
+        let game = Text(L("app.subtitle")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+        return Group {
+            if low {
+                HStack(spacing: Theme.M.m) {
+                    LogoView(size: pt(130)).tight().padding(.horizontal, -pt(130) * 0.16)
+                    VStack(alignment: .leading, spacing: 0) { name; game }
+                }
+                .padding(.top, Theme.M.s)
+            } else {
+                VStack(spacing: Theme.M.s) {
+                    LogoView(size: pt(160)).tight()
+                    name
+                    game
+                    Text(L("app.tagline")).font(Theme.body).foregroundStyle(Theme.inkSoft).multilineTextAlignment(.center)
+                }
+                .padding(.top, Theme.M.l)
+                .padding(.bottom, Theme.M.s)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

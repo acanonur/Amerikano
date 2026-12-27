@@ -12,6 +12,7 @@ import androidx.core.view.WindowCompat
 import com.amerikano.kut.game.tablesInSight
 import com.amerikano.kut.screens.App
 import com.amerikano.kut.session.Feedback
+import com.amerikano.kut.online.TableMemory
 import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.ui.AppScale
 
@@ -36,5 +37,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         GameStore.flush()
+        TableMemory.phone.flush()
     }
 }

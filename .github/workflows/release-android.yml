@@ -59,6 +59,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # As in .github/actions/android, but without a copy from other runs: everything in the store file is fetched anew.
+      - name: Patience with the download servers
+        run: |
+          mkdir -p ~/.gradle
+          printf 'systemProp.org.gradle.internal.repository.max.tentatives=8\nsystemProp.org.gradle.internal.repository.initial.backoff=1000\n' >> ~/.gradle/gradle.properties
+
       - name: Write the keys
         run: |
           umask 077

@@ -65,6 +65,7 @@ class HostSession(
         }
         refreshUndo()
         publish()
+        if (isOnline) autosave()
         drive()
     }
 
@@ -225,8 +226,10 @@ class HostSession(
 
     private fun autosave() {
         val s = state ?: return
-        if (isOnline) return
-        if (s.phase == Phase.gameOver) GameStore.clear() else GameStore.save(s, mySeat, handOrder)
+        val over = s.phase == Phase.gameOver
+        if (service == null) { if (over) GameStore.clear() else GameStore.save(s, mySeat, handOrder) }
+        else if (over) service.memory.forget()
+        else if (code != null && hostUid != null) service.memory.keep(code, hostUid, withRealNames(s), mySeat, handOrder)
     }
 
     private fun publish() {
@@ -388,6 +391,7 @@ class HostSession(
     override fun close() {
         // The host leaving ends an online game for everybody: the others are told, instead of waiting for ever.
         if (service != null && code != null && state?.phase != Phase.gameOver) service.inBackground { setStatus(code, "abandoned") }
+        service?.memory?.forget()
         service?.stopListening()
         if (!isOnline) GameStore.flush()
         stop()

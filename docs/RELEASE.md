@@ -334,6 +334,8 @@ Android: through the **internal test** in Play Console (section 9.2) or from And
 * [ ] B does nothing for a few minutes: the seat is played for B, and B gets it back with one tap.
 * [ ] Press the side button on A (the host): after about 45 s B is told that the host cannot be reached. Open the game on A again: it goes on,
   and whoever was in turn still has the time that was left.
+* [ ] Swipe the app away on B in the middle of a hand and open it again: the first page now says **Masaya Dön / Back to the Table**. One tap and
+  B is back at the same table. Then the same on A (the host). It works for 30 minutes.
 * [ ] A leaves the game: B is told that the table has closed and goes back to the menu.
 
 If anything fails, fix it before submitting: the reviewers do exactly these things.

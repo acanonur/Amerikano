@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,12 +59,14 @@ import com.amerikano.kut.ui.tightLogo
 fun LoginScreen() {
     val name = rememberTextFieldState()
     val enter = { Account.continueAsGuest(name.text.toString()) }
-    Box(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Theme.canvas), contentAlignment = Alignment.TopCenter) {
+        // On a low screen the picture is smaller: then the terms are in sight before she signs in.
+        val low = maxHeight < 700.dp * LocalDensity.current.fontScale
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(M.gutter, M.l).widthIn(max = 488.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.m),
+            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(M.gutter, M.l).widthIn(max = 488.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.m),
         ) {
             Column(Modifier.semantics(mergeDescendants = true) { }.padding(bottom = M.m), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
-                Logo(150.dp, Modifier.tightLogo())
+                Logo(if (low) 110.dp else 150.dp, Modifier.tightLogo())
                 FitText(L("app.name"), Theme.display(), Theme.primary)
                 Txt(L("app.subtitle"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
                 Txt(L("app.tagline"), Theme.body, Theme.inkSoft, align = TextAlign.Center)

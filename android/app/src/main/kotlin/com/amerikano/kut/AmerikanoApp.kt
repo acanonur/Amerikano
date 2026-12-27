@@ -3,6 +3,7 @@ package com.amerikano.kut
 import android.app.Application
 import android.content.res.Configuration
 import com.amerikano.kut.online.Backend
+import com.amerikano.kut.online.TableMemory
 import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.session.Sound
 import com.amerikano.kut.settings.AppSettings
@@ -12,6 +13,7 @@ class AmerikanoApp : Application() {
         super.onCreate()
         AppSettings.load(this)
         GameStore.open(filesDir.resolve("current-game.json"))
+        TableMemory.phone.load(filesDir.resolve("online-table.json"))
         Sound.load(this)
         Backend.start(this)
     }

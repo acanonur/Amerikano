@@ -229,6 +229,8 @@ final class HostSession: GameSession {
     private var heartbeat: Task<Void, Never>?
     /// When this phone was last seen awake (see `noticeSleep`).
     private var awake = Date()
+    /// She has left. What still arrives is not for this table any more.
+    private var closed = false
 
     override var isOnline: Bool { service != nil }
     override var roomCode: String? { code }
@@ -266,6 +268,7 @@ final class HostSession: GameSession {
         }
         refreshUndo()
         publish()
+        if isOnline { autosave() }
         drive()
     }
 
@@ -277,7 +280,7 @@ final class HostSession: GameSession {
     }
 
     private func receive(_ action: Action, fromUID uid: String) {
-        guard let seat = state?.players.first(where: { $0.uid == uid })?.id else { return }
+        guard !closed, let seat = state?.players.first(where: { $0.uid == uid })?.id else { return }
         handle(action, seat: seat)
     }
 
@@ -465,9 +468,15 @@ final class HostSession: GameSession {
     }
 
     private func autosave() {
-        guard !isOnline, let state else { return }
-        if state.phase == .gameOver { GameStore.shared.clear() }
-        else { GameStore.shared.save(state: state, mySeat: mySeat, order: handOrder) }
+        guard !closed, let state else { return }
+        let over = state.phase == .gameOver
+        if !isOnline {
+            if over { GameStore.shared.clear() } else { GameStore.shared.save(state: state, mySeat: mySeat, order: handOrder) }
+        } else if over {
+            TableMemory.phone.forget()
+        } else if let code, let hostUid {
+            TableMemory.phone.keep(code: code, uid: hostUid, state: withRealNames(state), seat: mySeat, order: handOrder)
+        }
     }
 
     private func publish() {
@@ -630,6 +639,7 @@ final class HostSession: GameSession {
     }
 
     override func close() {
+        closed = true
         loop?.cancel()
         heartbeat?.cancel()
         // The host leaving ends an online game for everybody: the others are told, instead of waiting for ever.
@@ -637,7 +647,7 @@ final class HostSession: GameSession {
             Task { await service.setStatus(code: code, "abandoned") }
         }
         service?.stopListening()
-        if !isOnline { GameStore.shared.flush() }
+        if isOnline { TableMemory.phone.forget() } else { GameStore.shared.flush() }
     }
 }
 
@@ -654,6 +664,10 @@ final class ClientSession: GameSession {
     private var lastBeat: Date?
     private var lastBeatArrived = Date()
     private var watchdog: Task<Void, Never>?
+    /// Until when she has only just sat down.
+    private var arrival = Date().addingTimeInterval(15)
+    /// She has left. What still arrives is not for this table any more.
+    private var closed = false
 
     override var isHost: Bool { false }
     override var isOnline: Bool { true }
@@ -666,9 +680,14 @@ final class ClientSession: GameSession {
         super.init()
         service.listenView(code: code, uid: uid) { [weak self] st in
             Task { @MainActor in
-                guard let self else { return }
-                if let seat = st.players.first(where: { $0.uid == uid })?.id { self.mySeat = seat }
+                guard let self, !self.closed else { return }
+                if let me = st.players.first(where: { $0.uid == uid }) {
+                    self.mySeat = me.id
+                    // The computer has played for her while the phone had closed the app: here she is again. (The first view can be an old one.)
+                    if me.isAway, Date() < self.arrival { self.arrival = .distantPast; self.submit(.imBack) }
+                }
                 self.state = self.adopt(st)
+                if self.gameIsOver { TableMemory.phone.forget() } else { TableMemory.phone.keep(code: code, uid: uid) }
                 self.refreshOffer(st)
             }
         }
@@ -721,10 +740,14 @@ final class ClientSession: GameSession {
     }
 
     private func roomChanged(_ room: Room?) {
-        guard tableProblem != .hostLeft, !gameIsOver else { return }
+        guard !closed, tableProblem != .hostLeft, !gameIsOver else { return }
         // The room is gone, or the host left while the game was still going: nothing more will happen.
         // ("finished" is the normal end of a game; the host's last move may arrive after the room changed.)
-        guard let room, room.status != "abandoned" else { tableProblem = .hostLeft; return }
+        guard let room, room.status != "abandoned" else {
+            tableProblem = .hostLeft
+            TableMemory.phone.forget()
+            return
+        }
         if room.hostSeenAt != lastBeat {
             lastBeat = room.hostSeenAt
             lastBeatArrived = Date()
@@ -750,10 +773,12 @@ final class ClientSession: GameSession {
     override func undo() { banner = BannerMessage(key: "coach.noUndoOnline", tone: .info) }
 
     override func close() {
+        closed = true
         watchdog?.cancel()
         offerTimer?.cancel()
         // Leaving a running game: the computer takes the seat so the others can finish.
         if tableProblem != .hostLeft, !gameIsOver { service.send(code: code, uid: uid, action: .leaveTable) }
+        TableMemory.phone.forget()
         service.stopListening()
     }
 }

@@ -11,7 +11,11 @@ import com.amerikano.core.GameState
 import com.amerikano.core.PlayerState
 import com.amerikano.kut.game.GameScreen
 import com.amerikano.kut.online.Account
+import com.amerikano.kut.online.AppUser
 import com.amerikano.kut.online.Lobby
+import com.amerikano.kut.online.Room
+import com.amerikano.kut.online.RoomService
+import com.amerikano.kut.online.TableMemory
 import com.amerikano.kut.session.GameSession
 import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.session.HostSession
@@ -39,6 +43,12 @@ object Nav {
 
     fun wait(at: Lobby) { lobby = at }
     fun leaveLobby() { lobby?.leave(); lobby = null }
+
+    /** To the online table she was sitting at when the phone closed the app. */
+    fun goBack(table: Room, user: AppUser) {
+        val service = RoomService()
+        if (table.status == "lobby") wait(Lobby(table, user, service)) else TableMemory.phone.goBack(table, user.uid, service)?.let(::play)
+    }
 
     fun play(session: GameSession) { leaveLobby(); home(); game = session }
     fun leaveGame() { game = null }

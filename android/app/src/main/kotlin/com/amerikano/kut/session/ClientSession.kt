@@ -21,6 +21,8 @@ class ClientSession(
     /** The last heartbeat of the host and when it arrived here (by this phone's clock, so a wrong clock cannot matter). */
     private var lastBeat: Double? = null
     private var lastBeatArrived = Clock.now()
+    /** Until when she has only just sat down. */
+    private var arrival = Clock.now() + 15
     private var answeredThrow: Int? = null
     private var offerTimer: Job? = null
 
@@ -33,8 +35,13 @@ class ClientSession(
 
     init {
         service.listenView(code, uid) { s ->
-            s.players.firstOrNull { it.uid == uid }?.let { mySeat = it.id }
+            s.players.firstOrNull { it.uid == uid }?.let {
+                mySeat = it.id
+                // The computer has played for her while the phone had closed the app: here she is again. (The first view can be an old one.)
+                if (it.isAway && Clock.now() < arrival) { arrival = 0.0; submit(Action.ImBack) }
+            }
             state = adopt(s)
+            if (gameIsOver) service.memory.forget() else service.memory.keep(code, uid)
             refreshOffer(s)
         }
         service.listenRoom(code) { roomChanged(it) }
@@ -79,7 +86,7 @@ class ClientSession(
         if (tableProblem == TableProblem.HOST_LEFT || gameIsOver) return
         // The room is gone, or the host left while the game was still going: nothing more will happen.
         // ("finished" is the normal end of a game; the host's last move may arrive after the room changed.)
-        if (room == null || room.status == "abandoned") { tableProblem = TableProblem.HOST_LEFT; return }
+        if (room == null || room.status == "abandoned") { tableProblem = TableProblem.HOST_LEFT; service.memory.forget(); return }
         if (room.hostSeenAt != lastBeat) {
             lastBeat = room.hostSeenAt
             lastBeatArrived = Clock.now()
@@ -99,6 +106,7 @@ class ClientSession(
     override fun close() {
         // Leaving a running game: the computer takes the seat so the others can finish.
         if (tableProblem != TableProblem.HOST_LEFT && !gameIsOver) service.send(code, uid, Action.LeaveTable)
+        service.memory.forget()
         service.stopListening()
         stop()
     }

@@ -5,15 +5,18 @@ struct HomeView: View {
     @EnvironmentObject var auth: AuthService
     @EnvironmentObject var settings: AppSettings
     @ObservedObject private var store = GameStore.shared
+    @ObservedObject private var table = TableMemory.phone
     @State private var game: GameSession?
     @State private var sheet: Sheet?
     @State private var renaming = false
     @State private var newName = ""
     @State private var confirmNewGame = false
 
-    enum Sheet: String, Identifiable {
+    enum Sheet: Identifiable {
         case newGame, online, howTo, settings, deleteAccount
-        var id: String { rawValue }
+        /// Back to a table that is still waiting for players.
+        case lobby(LobbyModel)
+        var id: String { String(describing: self) }
     }
 
     var body: some View {
@@ -53,12 +56,17 @@ struct HomeView: View {
                     SettingsView(onBack: { sheet = nil }, onNewGame: closeAndPlay)
                 case .deleteAccount:
                     AccountDeletionView(onClose: { sheet = nil })
+                case .lobby(let model):
+                    LobbyView(model: model) { g in start(g) }
                 }
             }
             .environmentObject(auth).environmentObject(settings)
             .asLargePage()
         }
         .fullScreenCover(item: $game) { g in GameView(session: g) { game = nil } }
+        .onAppear { lookForTable() }
+        .onNewValue(of: auth.user?.uid) { _ in table.stopLooking(); lookForTable() }
+        .onNewValue(of: game?.id) { playing in if playing == nil { lookForTable() } else { table.stopLooking() } }
         .question(L("home.rename"), isPresented: $renaming) {
             NameField(name: $newName, asksAtOnce: true)
                 .onSubmit { auth.rename(newName); renaming = false }
@@ -138,19 +146,12 @@ struct HomeView: View {
     @ViewBuilder private var buttons: some View {
         VStack(spacing: Theme.M.m) {
             if let s = saved {
-                Button { resume() } label: {
-                    VStack(spacing: 2) {
-                        Text(L("home.continue"))
-                        Text(L("common.handDetail", s.handIndex + 1, L10n.contractPhrase(s.contract)))
-                            .font(Theme.label)
-                    }
-                    .padding(.vertical, Theme.M.xs)
-                }
-                .buttonStyle(ReadyButtonStyle())
+                let button = Button(action: resume) { twoLines(L("home.continue"), L("common.handDetail", s.handIndex + 1, L10n.contractPhrase(s.contract))) }
+                if table.open == nil { button.buttonStyle(ReadyButtonStyle()) } else { button.buttonStyle(SecondaryButtonStyle()) }
             }
 
             VStack(spacing: Theme.M.xs) {
-                if saved != nil {
+                if saved != nil || table.open != nil {
                     Button { newGame() } label: { Text(L("home.newGame")) }
                         .buttonStyle(SecondaryButtonStyle())
                 } else {
@@ -160,8 +161,12 @@ struct HomeView: View {
                 Text(L("home.newGameDetail")).font(Theme.label).foregroundStyle(Theme.inkSoft)
             }
 
-            // Playing with friends needs the online backend; builds without it simply do not offer it.
-            if Backend.isConfigured {
+            // Still sitting at a table that the phone had closed the app at: the same button is the way back, so nothing moves.
+            if let room = table.open {
+                Button { goBack(to: room) } label: { twoLines(L("home.backToTable"), L("home.backToTableDetail")) }
+                    .buttonStyle(ReadyButtonStyle())
+            // Without the owner's online service (docs/RELEASE.md) the app simply does not offer it.
+            } else if Backend.isConfigured {
                 Button { sheet = .online } label: { Text(L("home.online")) }
                     .buttonStyle(SecondaryButtonStyle())
             }
@@ -175,7 +180,27 @@ struct HomeView: View {
         }
     }
 
+    private func twoLines(_ title: String, _ detail: String) -> some View {
+        VStack(spacing: 2) {
+            Text(title)
+            Text(detail).font(Theme.label)
+        }
+        .padding(.vertical, Theme.M.xs)
+    }
+
     // MARK: Actions
+
+    /// Is this person still sitting at an online table? (Then the phone had closed the app.)
+    private func lookForTable() {
+        guard Backend.isConfigured, game == nil, let user = auth.user, !user.isGuest else { return }
+        table.look(for: user.uid)
+    }
+
+    private func goBack(to room: Room) {
+        guard let user = auth.user else { return }
+        if room.status == "lobby" { sheet = .lobby(LobbyModel(room: room, user: user)) }
+        else if let session = table.goBack(to: room, uid: user.uid) { game = session }
+    }
 
     /// It replaces the saved game, so she is asked first.
     private func newGame() { if saved != nil { confirmNewGame = true } else { sheet = .newGame } }

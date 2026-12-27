@@ -4,7 +4,7 @@ import FirebaseCore
 import FirebaseFirestore
 import Foundation
 
-/// Two iPhones at one online table without any real account (UITests/PlaysTogetherTests.swift). Started with `-together Anna`,
+/// An online table without any real account (UITests/PlaysTogetherTests.swift). Started with `-together Anna`,
 /// the app talks to Google's emulator of Firebase on this computer instead of to Google's servers, and signs in there by itself
 /// as Anna. Everything else is the app as it is. The same for Android is in android/app/src/together.
 enum Together {

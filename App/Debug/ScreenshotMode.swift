@@ -13,6 +13,8 @@ enum ScreenshotMode {
     enum Screen: String {
         case login, home
         case homeContinue = "home-continue"
+        /// With a saved game and an online table that is still open: as full as this screen can be.
+        case homeTable = "home-table"
         case newGame = "newgame"
         case rules, settings
         // The steps of the lesson, played up to there; "done" is after she has done what the step asks for.
@@ -68,8 +70,10 @@ enum ScreenshotMode {
     static func resetDefaults() {
         guard screen != nil || ProcessInfo.processInfo.arguments.contains("-fresh"), let id = Bundle.main.bundleIdentifier else { return }
         UserDefaults.standard.removePersistentDomain(forName: id)
-        try? FileManager.default.removeItem(at: FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("current-game.json"))
+        for file in ["current-game.json", "online-table.json"] {
+            try? FileManager.default.removeItem(at: FileManager.default
+                .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(file))
+        }
     }
 
     /// After the services exist: language, tutorial flag, guest sign-in and (for one screen) a saved game.
@@ -79,16 +83,20 @@ enum ScreenshotMode {
         settings.hasSeenTutorial = true
         switch screen {
         case .login: break
-        case .delete, .deleteVerify, .onlineMenu: auth.debugSignInForScreenshots(name: playerName)
+        case .delete, .deleteVerify, .onlineMenu, .homeTable: auth.debugSignInForScreenshots(name: playerName)
         default: auth.continueAsGuest(name: playerName)
         }
-        if screen == .homeContinue {
+        if screen == .homeContinue || screen == .homeTable {
             GameStore.shared.save(state: scenes.table() ?? scenes.firstTurn(), mySeat: 0, order: [])
             GameStore.shared.flush()
         }
+        if screen == .homeTable {
+            TableMemory.phone.open = Room(code: "K7M2P", hostUid: "friend", status: "playing", isPublic: false, maxPlayers: 4, seats: [],
+                                          config: LobbyPolicy.quickConfig)
+        }
         // These look as they do in the released app, with the sign-in buttons and "Play Online". Nothing is pressed in
         // a picture, so nothing asks for the owner's Firebase project, which this build does not have.
-        if [.login, .home, .homeContinue, .onlineGuest].contains(screen) {
+        if [.login, .home, .homeContinue, .homeTable, .onlineGuest].contains(screen) {
             Backend.isConfigured = true
             Backend.isGoogleReady = true
         }
@@ -100,7 +108,7 @@ enum ScreenshotMode {
     /// (the login screen when nobody is signed in, the home screen when the guest is).
     @MainActor static func content(for screen: Screen) -> AnyView? {
         switch screen {
-        case .login, .home, .homeContinue:
+        case .login, .home, .homeContinue, .homeTable:
             return nil
         case .newGame:
             return AnyView(NewGameView(onBack: {}, onStart: { _ in }))

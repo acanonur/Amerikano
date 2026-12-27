@@ -13,20 +13,25 @@ import com.amerikano.core.applying
 import com.amerikano.kut.online.Blocked
 import com.amerikano.kut.online.Lobby
 import com.amerikano.kut.online.Room
+import com.amerikano.kut.online.TableMemory
 import com.amerikano.kut.session.ClientSession
 import com.amerikano.kut.session.Clock
 import com.amerikano.kut.session.GameSession
 import com.amerikano.kut.session.HostSession
 import com.amerikano.kut.session.TableProblem
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -44,6 +49,7 @@ import org.robolectric.annotation.Config
 class OnlineTest {
     private lateinit var net: FakeNet
     private val open = ArrayList<CoroutineScope>()
+    private val lobbies = HashMap<Lobby, CoroutineScope>()
     /** Seconds in which all phones slept: the time goes on, but nothing runs and nothing arrives. */
     private var slept = 0.0
 
@@ -55,7 +61,7 @@ class OnlineTest {
     }
 
     private fun TestScope.scope() = CoroutineScope(StandardTestDispatcher(testScheduler) + Job()).also { open += it }
-    private fun TestScope.lobby(phone: FakeNet.Phone, room: Room) = Lobby(room, phone.user, phone, scope = scope(), gameScope = { scope() })
+    private fun TestScope.lobby(phone: FakeNet.Phone, room: Room) = scope().let { mine -> Lobby(room, phone.user, phone, scope = mine, gameScope = { scope() }).also { lobbies[it] = mine } }
     private suspend fun waitFor(seconds: Int, what: String, done: () -> Boolean) {
         repeat(seconds * 4) { if (done()) return; delay(250) }
         assertTrue("$what did not happen within $seconds s", done())
@@ -267,6 +273,194 @@ class OnlineTest {
         waitFor(LobbyPolicy.claimWindow.toInt() + 2, "the question goes away") { guest.claimOffer == null }
         waitFor(20, "the computer has played") { host.state!!.current == 2 }
         assertEquals(13, guest.state!!.players[2].hand.size)
+    }
+
+    // MARK: The phone closes the app
+
+    /** The phone closes the app while this lobby is on the screen. */
+    private fun FakeNet.Phone.closeApp(lobby: Lobby) = closeApp(lobbies.getValue(lobby))
+
+    /** The app is opened again on this phone: what the home screen offers (null: no table). */
+    private suspend fun TestScope.reopened(phone: FakeNet.Phone): Room? {
+        phone.memory.look(phone.user.uid, phone)
+        delay(1_000)
+        return phone.memory.open
+    }
+
+    @Test fun `a guest whose phone closed the app goes back to the same game`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val phone = net.phones.getValue("Beren")
+        person(host)
+        val absent = person(guest)
+        delay(40_000)
+        absent.cancel()
+        phone.closeApp(guest.scope)
+        waitFor(30 * 60, "the computer plays for the guest") { host.state!!.players[guest.mySeat].isAway }
+        val table = reopened(phone)
+        assertNotNull("the home screen offers the way back", table)
+        val again = phone.memory.goBack(table!!, "Beren", phone, scope())!!
+        waitFor(5, "the seat is given back") { again.state?.players?.get(again.mySeat)?.isAway == false }
+        assertEquals(guest.mySeat, again.mySeat)
+        assertEquals("nobody was told that the guest had left", null, host.whoLeft)
+        person(again)
+        waitFor(4 * 3_600, "the end of the game") { host.state!!.phase == Phase.gameOver && again.state!!.phase == Phase.gameOver }
+        assertEquals(host.state!!.players.map { it.totalScore }, again.state!!.players.map { it.totalScore })
+        assertNull("the game is over, so there is no way back", reopened(phone))
+    }
+
+    @Test fun `a host whose phone closed the app goes on as the referee`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val phone = net.phones.getValue("Ayla")
+        val absent = person(host)
+        waitFor(300, "a turn of the guest") { guest.state!!.let { it.current == guest.mySeat && it.phase == Phase.draw && it.players[0].turnsTaken > 0 } }
+        absent.cancel()
+        val before = host.state!!
+        phone.closeApp(host.scope)
+        guest.submit(Action.DrawDeck)                                    // it waits until the referee is there again
+        waitFor(60, "the guest is told") { guest.tableProblem == TableProblem.HOST_SILENT }
+        delay(5 * 60_000)
+        val again = phone.memory.goBack(reopened(phone)!!, "Ayla", phone, scope())!!
+        waitFor(15, "all is well again") { guest.tableProblem == null && guest.state!!.phase == Phase.play }
+        assertTrue("the referee sits in the same seat of the same game", again.mySeat == host.mySeat && again.state!!.handIndex == before.handIndex)
+        assertEquals("the move that waited has arrived", before.players[guest.mySeat].hand.size + 1, again.state!!.players[guest.mySeat].hand.size)
+        assertEquals("with the full time for the turn", LobbyPolicy.turnLimit(quick = false, missedTurns = 0), guest.state!!.turnDeadline!! - Clock.now(), 20.0)
+        person(again); person(guest)
+        waitFor(4 * 3_600, "the end of the game") { again.state!!.phase == Phase.gameOver && guest.state!!.phase == Phase.gameOver }
+        assertEquals(again.state!!.players.map { it.totalScore }, guest.state!!.players.map { it.totalScore })
+        assertNull("the game is over, so there is no way back", reopened(phone))
+    }
+
+    @Test fun `somebody who sent the code with another app finds the lobby again`() = online {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.createRoom(a.user, RuleConfig(), 3, isPublic = false, quick = false))
+        val code = first.room.code
+        delay(1_000)
+        a.closeApp(first)
+        val second = lobby(b, b.joinRoom(code, b.user))
+        delay(5 * 60_000)
+        val again = lobby(a, reopened(a)!!)
+        assertEquals(code to 2, again.room.let { it.code to it.people.size })
+        assertTrue(again.isHost)
+        again.start()
+        waitFor(5, "the start") { again.started != null && second.started?.state != null }
+    }
+
+    @Test fun `there is no way back to a table that was left or closed`() = online {
+        // The guest leaves on purpose.
+        val (host, guest) = friendsTable(seats = 3)
+        val ayla = net.phones.getValue("Ayla"); val beren = net.phones.getValue("Beren")
+        delay(2_000)
+        guest.close()
+        delay(1_000)
+        assertNull("left", reopened(beren))
+        // The host closes the table while the app of the other phone is closed.
+        host.close()
+        val (host2, guest2) = friendsTable(seats = 3)
+        delay(2_000)
+        net.phones.getValue("Beren").closeApp(guest2.scope)
+        assertEquals("only for the person who sat there", null, net.phones.getValue("Beren").memory.run { look("Ceren", net.phones.getValue("Beren")); delay(1_000); open })
+        host2.close()
+        delay(1_000)
+        assertNull("closed", reopened(net.phones.getValue("Beren")))
+        assertNull("and forgotten", net.phones.getValue("Beren").memory.kept)
+        assertNull("the host has left", reopened(ayla))
+        // A lobby is left with "Back".
+        val lobby = lobby(ayla, ayla.createRoom(ayla.user, RuleConfig(), 3, isPublic = false, quick = false))
+        delay(1_000)
+        lobby.leave()
+        delay(1_000)
+        assertNull("left before the start", reopened(ayla))
+    }
+
+    /** The app was opened again, and she did not wait for the way back to appear. */
+    @Test fun `whoever sits down at another table gives up the old seat`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val beren = net.phones.getValue("Beren")
+        delay(2_000)
+        beren.closeApp(guest.scope)
+        val other = lobby(beren, beren.quickMatch(beren.user))
+        waitFor(5, "a computer sits down") { host.state!!.players[guest.mySeat].isBot }
+        assertEquals("Beren", host.whoLeft)
+        delay(1_000)
+        assertEquals("at the new table", other.room.code, beren.memory.kept?.code)
+        // The host: nobody can go on without the referee.
+        val ayla = net.phones.getValue("Ayla")
+        ayla.closeApp(host.scope)
+        val hers = lobby(ayla, ayla.createRoom(ayla.user, RuleConfig(), 3, isPublic = false, quick = false))
+        waitFor(5, "the old table is closed") { net.rooms.getValue(host.roomCode!!).status == "abandoned" }
+        assertEquals("the new one is not", "lobby", net.rooms.getValue(hers.room.code).status)
+        assertEquals(hers.room.code, ayla.memory.kept?.code)
+    }
+
+    @Test fun `after half an hour the table is closed for everybody`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        val phone = net.phones.getValue("Ayla")
+        delay(2_000)
+        phone.closeApp(host.scope)
+        delay(31 * 60_000)
+        assertNull(reopened(phone))
+        waitFor(5, "the guest is told") { guest.tableProblem == TableProblem.HOST_LEFT }
+    }
+
+    @Test fun `a referee without the game ends it for the others`() = online {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.createRoom(a.user, RuleConfig(), 3, isPublic = false, quick = false))
+        val second = lobby(b, b.joinRoom(first.room.code, b.user))
+        delay(1_000)
+        a.closeApp(first)
+        a.beginPlaying(first.room.code, "Ayla")                          // the phone was gone right after this
+        waitFor(5, "the start") { second.started != null }
+        assertNull(reopened(a))
+        waitFor(5, "the guest is told") { second.started!!.tableProblem == TableProblem.HOST_LEFT }
+    }
+
+    @Test fun `whoever leaves in the moment of the start leaves nobody waiting`() = online {
+        // The guest: the start was already on its way when "Back" was pressed.
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.createRoom(a.user, RuleConfig(), 3, isPublic = false, quick = false))
+        val second = lobby(b, b.joinRoom(first.room.code, b.user))
+        delay(1_000)
+        first.start()
+        waitFor(1, "the start") { net.rooms.getValue(first.room.code).status == "playing" }
+        assertNull(second.started)
+        second.leave()
+        waitFor(5, "a computer sits down") { first.started?.state?.players?.single { it.name == "Beren" }?.isBot == true }
+        // The host: the game would have no referee.
+        val third = lobby(a, a.createRoom(a.user, RuleConfig(), 3, isPublic = false, quick = false))
+        val fourth = lobby(b, b.joinRoom(third.room.code, b.user))
+        delay(1_000)
+        third.start()
+        delay(50)
+        third.leave()
+        waitFor(5, "the guest is told") { fourth.closed || fourth.started?.tableProblem == TableProblem.HOST_LEFT }
+    }
+
+    @Test fun `a seat that is found too late is given back`() = online {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.quickMatch(a.user))
+        val page = scope()
+        page.launch { Lobby.sitDown(page, b, b.user) { quickMatch(b.user) } }
+        delay(300)
+        page.cancel()                                                    // "Back", because it took too long
+        delay(2_000)
+        assertEquals(listOf("Ayla"), first.room.people.map { it.name })
+        assertEquals("no other table was opened", 1, net.rooms.size)
+    }
+
+    @Test fun `the table is still known after the app was opened again`() = online {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val (host, guest) = friendsTable(seats = 3)
+        val file = java.io.File.createTempFile("table", ".json").apply { delete() }
+        val phone = net.phones.getValue("Ayla")
+        phone.memory.load(file)
+        host.updateHandOrder(host.state!!.players[0].hand.map { it.id }.reversed())
+        phone.memory.flush()
+        val memory = TableMemory().apply { load(file) }
+        assertEquals(phone.memory.kept, memory.kept)
+        assertEquals(host.handOrder, memory.kept!!.order)
+        guest.close(); host.close()
+        assertFalse("nothing is left when the table is closed", file.exists())
+        Dispatchers.resetMain()
     }
 
     @Test fun `a random table whose host vanished is left for another one`() = online {

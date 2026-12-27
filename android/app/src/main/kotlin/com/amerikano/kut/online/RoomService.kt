@@ -32,6 +32,7 @@ class RoomService : TableService {
     private val db: FirebaseFirestore get() = FirebaseFirestore.getInstance()
     private val rooms get() = db.collection("rooms")
     private val listeners = ArrayList<ListenerRegistration>()
+    override val memory get() = TableMemory.phone
 
     // MARK: The way to a table
 
@@ -84,9 +85,11 @@ class RoomService : TableService {
      */
     override suspend fun leaveRoom(code: String, uid: String) {
         val ref = rooms.document(code)
+        var hasBegun = false
         runCatching {
             transaction { tx ->
                 val room = decode(tx.get(ref)) ?: return@transaction
+                hasBegun = room.hostUid != uid && room.status == "playing" && room.isOpenWith(uid)
                 if (room.status != "lobby") return@transaction
                 val seats = room.seats.filter { it.uid != uid }
                 val next = seats.firstOrNull { !it.isBot && it.uid != null }?.uid
@@ -97,6 +100,7 @@ class RoomService : TableService {
                 }
             }
         }
+        if (hasBegun) send(code, uid, Action.LeaveTable)
     }
 
     override suspend fun setMaxPlayers(code: String, seats: Int) { runCatching { rooms.document(code).update("maxPlayers", seats).await() } }

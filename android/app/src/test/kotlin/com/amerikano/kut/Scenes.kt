@@ -71,6 +71,7 @@ import com.amerikano.kut.online.Blocked
 import com.amerikano.kut.online.Lobby
 import com.amerikano.kut.online.Room
 import com.amerikano.kut.online.Seat
+import com.amerikano.kut.online.TableMemory
 import com.amerikano.kut.screens.App
 import com.amerikano.kut.screens.DeleteAccountScreen
 import com.amerikano.kut.screens.LobbyScreen
@@ -255,10 +256,10 @@ class Scenes {
     /** With the owner's online service, as in the store, or without it, as after a fresh checkout. */
     private fun online(there: Boolean = true) { Backend.isConfigured = there; Backend.googleClientId = if (there) "somebody" else null }
 
-    private fun lobby(quick: Boolean, host: Boolean): Lobby {
+    private fun lobby(quick: Boolean, host: Boolean, alone: Boolean = false): Lobby {
         val me = Seat("me", her, false)
         val friend = Seat("friend", if (L10n.turkish) "Ahmet" else "Alex", false)
-        val seats = if (host) listOf(me, friend) else listOf(friend, me)
+        val seats = if (alone) listOf(me) else if (host) listOf(me, friend) else listOf(friend, me)
         val room = Room("K7M2P", seats[0].uid!!, "lobby", quick, quick, if (quick) 4 else 5, seats, LobbyPolicy.quickConfig, createdAt = Clock.now(), hostSeenAt = Clock.now())
         return Lobby(room, AppUser("me", her, false), FakeNet(frozen).phone("me"), live = false).apply { if (quick) secondsLeft = 14 }
     }
@@ -268,6 +269,10 @@ class Scenes {
         Scene("01-login-offline", { online(false); Account.user = null; App() }),
         Scene("02-home", { guest(); GameStore.clear(); Nav.home(); App() }),
         Scene("03-home-continue", { guest(); GameStore.save(demo.table(), 0, emptyList()); Nav.home(); App() }),
+        // With a saved game and an online table that is still open: as full as this screen can be.
+        Scene("03-home-table", {
+            member(); online(); GameStore.save(demo.table(), 0, emptyList()); TableMemory.phone.open = lobby(quick = false, host = false).room; Nav.home(); App()
+        }),
         Scene("04-new-game", { NewGameScreen({}, {}) }),
         Scene("05-new-game-more", { NewGameScreen({}, {}) }) { press(L("newgame.advanced")) },
         Scene("06-rules", { RulesScreen {} }),
@@ -294,6 +299,7 @@ class Scenes {
         Scene("43-lobby-quick-host", { LobbyScreen(lobby(quick = true, host = true), {}, {}) }),
         Scene("44-lobby-friends", { LobbyScreen(lobby(quick = false, host = false), {}, {}) }),
         Scene("45-lobby-friends-host", { LobbyScreen(lobby(quick = false, host = true), {}, {}) }),
+        Scene("45-lobby-close", { LobbyScreen(lobby(quick = false, host = true, alone = true), {}, {}) }) { press(L("common.back")) },
         Scene("46-delete", { member(); DeleteAccountScreen {} }),
         Scene("47-delete-verify", { member(); DeleteAccountScreen {} }) { press(L("account.delete")); press(L("account.deleteConfirm")) },
         Scene("48-online-guest", { guest(); OnlineScreen({}, {}) }),

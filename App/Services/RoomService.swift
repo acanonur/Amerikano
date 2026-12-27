@@ -13,7 +13,7 @@ struct Seat: Codable, Equatable, Identifiable {
 struct Room: Equatable {
     var code: String
     var hostUid: String
-    var status: String          // lobby | playing | finished | abandoned (the host left a running game)
+    var status: String          // lobby | playing | finished | abandoned (the host left when the game had begun)
     var isPublic: Bool
     /// A random table ("Rastgele masa"): opened by the quick match, found by strangers, starts by itself.
     var quick = false
@@ -28,6 +28,12 @@ struct Room: Equatable {
     var hostSeenAt: Date? = nil
 
     var humans: [Seat] { seats.filter { !$0.isBot } }
+
+    /// People wait or play here, and this person is one of them.
+    func isOpen(with uid: String) -> Bool { (status == "lobby" || status == "playing") && seats.contains { $0.uid == uid } }
+
+    /// The table as this phone remembers it from the search, before the person sat down. What the server says comes right after it.
+    func isFromBefore(_ uid: String) -> Bool { status == "lobby" && !isOpen(with: uid) }
 }
 
 enum RoomError: LocalizedError {
@@ -148,13 +154,15 @@ final class RoomService {
 
     /// Leaves a table that has not started. When the host leaves and somebody else is still there, that person
     /// becomes the host (a lobby has no game state, so the table simply carries on); the room is deleted when
-    /// nobody is left. Done in one transaction so a person joining at the same moment is never left behind.
+    /// nobody is left. Done in one transaction so a person joining at the same moment is never left behind. When the
+    /// game has just begun, the computer takes the seat.
     func leaveRoom(code: String, uid: String) async {
         let ref = rooms().document(code)
-        _ = try? await db.runTransaction { tx, errorPointer -> Any? in
+        let hasBegun = try? await db.runTransaction { tx, errorPointer -> Any? in
             let snap: DocumentSnapshot
             do { snap = try tx.getDocument(ref) } catch let e as NSError { errorPointer?.pointee = e; return nil }
-            guard var room = Self.decode(snap), room.status == "lobby" else { return nil }
+            guard var room = Self.decode(snap) else { return nil }
+            guard room.status == "lobby" else { return room.status == "playing" && room.hostUid != uid && room.isOpen(with: uid) }
             room.seats.removeAll { $0.uid == uid }
             if room.hostUid == uid {
                 if let next = room.humans.first(where: { $0.uid != nil }), let nextUid = next.uid {
@@ -170,6 +178,7 @@ final class RoomService {
             }
             return nil
         }
+        if hasBegun as? Bool == true { send(code: code, uid: uid, action: .leaveTable) }
     }
 
     /// Host: changes the size of the table (a table of friends: how many computers sit with them). Only this one

@@ -14,7 +14,7 @@ data class Seat(val uid: String? = null, val name: String, val isBot: Boolean, v
 data class Room(
     val code: String,
     val hostUid: String,
-    /** lobby | playing | finished | abandoned (the host left a running game) */
+    /** lobby | playing | finished | abandoned (the host left when the game had begun) */
     val status: String,
     val isPublic: Boolean,
     /** A random table: opened by the quick match, found by strangers, starts by itself. */
@@ -30,6 +30,12 @@ data class Room(
     val hostSeenAt: Double? = null,
 ) {
     val people: List<Seat> get() = seats.filter { !it.isBot }
+
+    /** People wait or play here, and this person is one of them. */
+    fun isOpenWith(uid: String): Boolean = (status == "lobby" || status == "playing") && seats.any { it.uid == uid }
+
+    /** The table as this phone remembers it from the search, before the person sat down. What the server says comes right after it. */
+    fun isFromBefore(uid: String): Boolean = status == "lobby" && !isOpenWith(uid)
 
     /** True when the host was heard from recently: the heartbeat comes every 10 s, the rest is room for slow networks and clocks. */
     fun isAlive(now: Double): Boolean = (hostSeenAt ?: createdAt)?.let { now - it < 90 } ?: false
@@ -50,11 +56,15 @@ class RoomError(val key: String) : Exception(key) {
 
 /** Everything the app asks of the network. `RoomService` does it with Firestore; the tests do it in memory. */
 interface TableService {
+    /** The table this phone sits at. */
+    val memory: TableMemory
+
     // The way to a table
     suspend fun createRoom(host: AppUser, config: RuleConfig, maxPlayers: Int, isPublic: Boolean, quick: Boolean): Room
     suspend fun joinRoom(code: String, user: AppUser, requireAlive: Boolean = false): Room
     /** Sits the person at an open random table, or opens a new one. `excluding`: tables that were given up on. */
     suspend fun quickMatch(user: AppUser, excluding: Set<String> = emptySet()): Room
+    /** Before the start the seat is free again. When the game has just begun, the computer takes it. */
     suspend fun leaveRoom(code: String, uid: String)
     suspend fun setMaxPlayers(code: String, seats: Int)
     /** Host: takes the people who sit there right now, fills the empty seats with computers and starts. */

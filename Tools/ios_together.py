@@ -1,104 +1,85 @@
 #!/usr/bin/env python3
-"""Two iPhones (simulators) play online with each other, against Google's emulator of Firebase on this Mac.
+"""A real iPhone app (on a simulator) plays online with an Android phone, against Google's emulator of Firebase on this Mac.
 
-What they do stands in UITests/PlaysTogetherTests.swift; .github/workflows/online.yml builds the app and makes the two simulators,
-"Anna" and "Berta". The same for Android: Tools/android_together.py.
+The other phone has no screen, because a Mac on GitHub can carry neither an Android emulator nor a second iPhone: it is a Java
+program with the lobby, the referee and the guest of the Android app (android/app/src/test/kotlin/com/amerikano/kut/OtherPhone.kt).
+What the iPhone does stands in UITests/PlaysTogetherTests.swift; .github/workflows/online.yml builds both. Two complete Android apps:
+Tools/android_together.py.
 
-    npx firebase-tools@15 emulators:exec --only auth,firestore --project demo-amerikano "python3 Tools/ios_together.py build/together"
+    (cd android && ./gradlew :app:otherPhone)
+    SIMULATOR=<id> npx firebase-tools@15 emulators:exec --only auth,firestore --project demo-amerikano \\
+        "python3 Tools/ios_together.py android/app/build/other-phone/other-phone.jar build/together"
 """
 import glob
-import json
 import os
 import re
-import signal
 import subprocess
 import sys
 import time
 
-NAMES = ["Anna", "Berta"]
+IPHONE, OTHER = "Anna", "Berta"
 WATCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "online_watch.mjs")
 
 
-def simulator(name):
-    found = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
-    return next(d["udid"] for devices in found.values() for d in devices if d["name"] == name)
-
-
-def tell_app(phone, what):
-    """An app on a simulator is a program of this Mac. Stopped, it is like an app that iOS has put to sleep in the background."""
-    path = f"Devices/{phone}/data/Containers/Bundle/Application/[^/]+/Amerikano.app/Amerikano"
-    programs = subprocess.run(["pgrep", "-f", path], capture_output=True, text=True).stdout.split()
-    for program in programs:
-        os.kill(int(program), what)
-    print(f"{signal.Signals(what).name} to {len(programs)} program(s)")
-
-
-def main(folder):
+def main(jar, folder):
     folder = os.path.abspath(folder)
     letters = os.path.join(folder, "letters")
     os.makedirs(letters, exist_ok=True)
-    phones = {name: simulator(name) for name in NAMES}
     tests = glob.glob("build/DerivedData/Build/Products/*.xctestrun")[0]
     options = ["-parallel-testing-enabled", "NO", "-only-testing:AmerikanoUITests/PlaysTogetherTests"]
     if "-collect-test-diagnostics" in subprocess.run(["xcodebuild", "-help"], capture_output=True, text=True).stdout:
         options += ["-collect-test-diagnostics", "never"]           # a full diagnosis after a failure takes many minutes
 
-    watcher = subprocess.Popen(["node", WATCH, folder])
-    logs = {name: os.path.join(folder, name + ".log") for name in NAMES}
-    runs, ended = {}, {}
-    for name in NAMES:
-        runs[name] = subprocess.Popen(
-            ["xcodebuild", "test-without-building", "-xctestrun", tests, "-destination", f"id={phones[name]}", *options],
-            stdout=open(logs[name], "w"), stderr=subprocess.STDOUT, env={**os.environ, "TEST_RUNNER_PICTURES": folder})
+    logs = {name: os.path.join(folder, name + ".log") for name in (IPHONE, OTHER)}
+
+    def start(name, command, **more):
+        return subprocess.Popen(command, stdout=open(logs[name], "w"), stderr=subprocess.STDOUT, env={**os.environ, **more})
 
     def read(name):
         return open(logs[name], encoding="utf8", errors="replace").read()
 
-    heard = set()
+    def has_met(name):
+        return f"PLAYED: {name} has met" in read(name)
 
-    def pass_on():
-        for name in NAMES:
+    watcher = subprocess.Popen(["node", WATCH, folder])
+    runs = {
+        OTHER: start(OTHER, ["java", "-Xmx256m", "-Dstdout.encoding=UTF-8", "-jar", jar, OTHER, folder]),
+        IPHONE: start(IPHONE, ["xcodebuild", "test-without-building", "-xctestrun", tests, "-destination", f"id={os.environ['SIMULATOR']}", *options],
+                      TEST_RUNNER_PICTURES=folder, TEST_RUNNER_TOGETHER="1"),
+    }
+
+    heard = set()
+    over = None
+    while any(run.poll() is None for run in runs.values()):
+        time.sleep(1)
+        for name in runs:
             for line in re.findall(r"^PLAYED: .*", read(name), re.M):
                 if line not in heard:
                     heard.add(line)
                     print(line)
-
-    asleep = False
-    while any(run.poll() is None for run in runs.values()):
-        time.sleep(1)
-        pass_on()
-        said = set(os.listdir(letters))
-        if not asleep and "Berta puts the phone away" in said and "Berta takes the phone again" not in said:
-            time.sleep(5)
-            tell_app(phones["Berta"], signal.SIGSTOP)
-            asleep = True
-        if asleep and ("Berta takes the phone again" in said or "Anna has given up" in said):
-            tell_app(phones["Berta"], signal.SIGCONT)
-            asleep = False
-        for name in NAMES:
-            # xcodebuild 26 does not always end after a failed test: one minute after the last line of the test it is stopped.
-            if runs[name].poll() is None and re.search(r"^Test Suite '(Selected|All) tests' (passed|failed)", read(name), re.M):
-                ended.setdefault(name, time.time())
-                if time.time() - ended[name] > 60:
-                    print(f"xcodebuild for {name} had to be stopped")
-                    runs[name].kill()
-    pass_on()
+            # Whoever ends too early cannot always say so, and the other one must not wait for nothing.
+            if runs[name].poll() is not None and not has_met(name):
+                open(os.path.join(letters, f"{name} has given up"), "a").close()
+        # xcodebuild 26 does not always end after a failed test: one minute after the last line of the test it is stopped.
+        if runs[IPHONE].poll() is None and re.search(r"^Test Suite '(Selected|All) tests' (passed|failed)", read(IPHONE), re.M):
+            over = over or time.time()
+            if time.time() - over > 60:
+                print("xcodebuild had to be stopped")
+                runs[IPHONE].kill()
     watcher.terminate()
     agreed = watcher.wait() == 0
 
-    fine = True
-    for name in NAMES:
-        if f"PLAYED: {name} has met" not in read(name):
-            fine = False
+    for name in runs:
+        if not has_met(name):
             print(f"\n{name} has not played to the end:")
-            print("\n".join(re.findall(r"^.*(?:error:|Test Case .*(?:failed|skipped)|\*\* TEST).*$", read(name), re.M)[:12])[:6000] or read(name)[-3000:])
-    if not fine:
+            print("\n".join(re.findall(r"^.*(?:error:|Exception|\*\* TEST|Test Case .*(?:failed|skipped)).*$", read(name), re.M)[:12])[:6000] or read(name)[-3000:])
+    if not all(has_met(name) for name in runs):
         raise SystemExit(1)
     if not agreed:
-        raise SystemExit("the app and the server do not agree, see above")
-    print("Two iPhones meet online, play, leave, fall asleep and come back; nothing was refused.")
+        raise SystemExit("the phones and the server do not agree, see above")
+    print("An iPhone and an Android phone meet online, play, leave, close the app and come back; nothing was refused.")
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(line_buffering=True)
-    main(sys.argv[1] if len(sys.argv) > 1 else "build/together")
+    main(*sys.argv[1:3])

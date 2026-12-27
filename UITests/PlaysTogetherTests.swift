@@ -1,25 +1,26 @@
 import XCTest
 
-/// Two people at one online table. The same test runs at the same time on two simulators that are called Anna and Berta: each
-/// presses only what is on its own screen, and they meet in Google's emulator of Firebase on this computer, which knows our
-/// firestore.rules. Tools/ios_together.py starts everything; alone this test is skipped.
+/// A real iPhone app at one online table with an Android phone. They meet in Google's emulator of Firebase on this computer, which
+/// knows our firestore.rules. The other phone has the lobby, the referee and the guest of the Android app, but no screen
+/// (android/app/src/test/kotlin/com/amerikano/kut/OtherPhone.kt, where the same meeting stands for Berta). Tools/ios_together.py
+/// starts everything; alone this test is skipped.
 ///
-/// What only the other phone can know (the code of the table, "I have left") they tell each other with small files.
+/// What only the other phone can know (the code of the table, "I have closed the app") they tell each other with small files.
 @MainActor
 final class PlaysTogetherTests: PlaysTheApp {
-    private let me = ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] ?? ""
-    private var other: String { me == "Anna" ? "Berta" : "Anna" }
-    override var album: String { me.lowercased() }
+    private let me = "Anna", other = "Berta"
+    override var album: String { "anna" }
 
-    func testTwoPhonesAtOneTable() throws {
-        try XCTSkipUnless(["Anna", "Berta"].contains(me), "needs two simulators that are called Anna and Berta (Tools/ios_together.py)")
+    func testAnIPhoneAndAnAndroidPhoneAtOneTable() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["TOGETHER"] != nil, "needs the other phone (Tools/ios_together.py)")
         do {
             open(fresh: true, with: ["-together", me])
             try wait("home.online", within: 180)
             picture("home")
             try strangersPlayAWholeHand()
-            try friendsWithACode()
-            print("PLAYED: \(me) has met \(other) at two tables")
+            try friends(atTheTableOf: me)
+            try friends(atTheTableOf: other)
+            print("PLAYED: \(me) has met \(other) at three tables")
         } catch {
             tell("has given up", "\(error)")                    // so that the other one does not wait for nothing
             throw error
@@ -31,13 +32,9 @@ final class PlaysTogetherTests: PlaysTheApp {
     /// Anna opens it, Berta finds it, it starts by itself. They play a hand; then Berta leaves and Anna is told.
     private func strangersPlayAWholeHand() throws {
         try press("home.online")
-        try wait("online.quick")
-        if me == "Berta" { _ = try hear("Anna waits at a random table", within: 240) }
         try press("online.quick")
-        if me == "Anna" {
-            try people(1)
-            tell("waits at a random table")
-        }
+        try people(1)
+        tell("waits at a random table")
         try people(2)
         picture("random-table")
         try sitTogether()
@@ -55,41 +52,38 @@ final class PlaysTogetherTests: PlaysTheApp {
         }
         print("PLAYED: \(me) \(hand.turns) turns, \(hers) went out, \(thrown.count - 1) cards of \(other) have arrived")
 
-        if me == "Anna" { try press("result.next") }
+        try press("result.next")
         let second = Self.texts["game.handOf"]!.replacingOccurrences(of: "%1$d", with: "2").replacingOccurrences(of: "%2$d", with: "4")
         try see("the second hand") { $0.contains { $0.words == second } }
-        _ = try play(turns: 1, hints: true, within: 300)
-        if me == "Berta" {
-            try leave()
-        } else {
-            let sentence = Self.texts["online.someoneLeft"]!.replacingOccurrences(of: "%@", with: other)
-            var told = false
-            _ = try play(turns: .max, hints: true, within: 300) { seen in
-                told = seen.contains { $0.words.contains(sentence) }
-                return told
-            }
-            try check(told, "nobody tells Anna that Berta has left")
-            picture("told-who-has-left")
-            try leave()
-        }
+        let sentence = Self.texts["online.someoneLeft"]!.replacingOccurrences(of: "%@", with: other)
+        try goOn { $0.contains { $0.words.contains(sentence) } }
+        picture("told-who-has-left")
+        try leave()
     }
 
     // MARK: A table with a code
 
-    /// Berta opens it and Anna types the code. Berta's phone goes to sleep for a while, Anna blocks her, Berta closes the table.
-    private func friendsWithACode() throws {
+    /// The host opens it, the guest types the code. Both phones close the app in the middle of the game and come back. At her own
+    /// table Anna leaves in the end; at Berta's she blocks her, and Berta closes the table.
+    private func friends(atTheTableOf host: String) throws {
+        let here = "at the table of \(host)"
         try press("home.online")
-        if me == "Berta" {
+        if me == host {
             try press("online.createRoom")
             try press("online.openTable")
             try people(1)
-            let label = Self.texts["online.code"]! + " "
-            guard let code = look().first(where: { $0.words.range(of: "^\(label)([A-Z0-9] ){4}[A-Z0-9]$", options: .regularExpression) != nil }) else {
-                throw Stuck(description: "the table has no code: \(look().map(\.words))")
-            }
-            tell("has opened a table", code.words.dropFirst(label.count).replacingOccurrences(of: " ", with: ""))
+            let code = try codeOfTheTable()
+            try press("common.back")                            // by mistake: nobody could come with this code any more
+            try wait("online.closeTitle")
+            picture("close-the-table")
+            try press("online.closeStay")
+            closeTheApp()                                       // while she sends the code to her friend
+            try openTheAppAgain()
+            try people(1)
+            try check(try codeOfTheTable() == code, "this is not the table with the code \(code)")
+            tell("has opened a table", code)
         } else {
-            let code = try hear("Berta has opened a table", within: 240)
+            let code = try hear("\(host) has opened a table", within: 240)
             try press("online.joinRoom")
             pause(1)
             guard let field = look().last(where: { $0.type == .textField }) else { throw Stuck(description: "there is no place for the code") }
@@ -104,46 +98,70 @@ final class PlaysTogetherTests: PlaysTheApp {
         }
         try people(2)
         picture("friends-table")
-        if me == "Berta" { try press("online.start") }
+        if me == host { try press("online.start") }
         try sitTogether()
-        _ = try play(turns: 1, hints: true, within: 400)
+        try goOn(turns: 1)
 
-        if me == "Berta" {
-            XCUIDevice.shared.press(.home)
-            tell("puts the phone away")                         // Tools/ios_together.py now stops the app, as iOS does after a while
-            _ = try hear("Anna cannot reach the host", within: 240)
-            tell("takes the phone again")
-            pause(3)
-            app.activate()
-            try wait("hand.title", within: 60)
-            picture("back-at-the-table")
-        } else {
-            _ = try hear("Berta puts the phone away", within: 400)
-            try wait("online.hostSilent", within: 150)
-            picture("the-host-is-silent")
-            tell("cannot reach the host")
-            try see("the host again", within: 120) { !self.says("online.hostSilent", $0) && self.plate(self.other, $0) != nil }
+        for person in [host, host == me ? other : me] {
+            if person == me {
+                closeTheApp()
+                tell("has closed the app \(here)")
+                if me == host { _ = try hear("\(other) cannot reach the host", within: 200) }
+                try openTheAppAgain()
+                try wait("hand.title", within: 60)
+                tell("is back \(here)")
+            } else {
+                try goOn { _ in self.heard("\(person) has closed the app \(here)") != nil }
+                if person == host {
+                    try wait("online.hostSilent", within: 150)
+                    picture("the-host-is-silent")
+                    tell("cannot reach the host")
+                }
+                _ = try hear("\(person) is back \(here)", within: 240)
+                try see("a table that goes on", within: 120) { !self.says("online.hostSilent", $0) && self.plate(self.other, $0) != nil }
+            }
+            try sitTogether()
+            try goOn(turns: 1)
         }
-        _ = try play(turns: 1, hints: true, within: 400)
 
-        if me == "Anna" {
-            try press("game.help")
-            try press("game.reportPlayer")                      // there is only one other person, so nobody to choose from
-            pause(1)
-            picture("report")
-            try press("report.confirm")
-            try press("common.ok")
-            try see("another name for her", within: 20) { $0.contains { $0.words.hasPrefix(Self.texts["common.player"]! + " ") } && self.plate(self.other, $0) == nil }
-            picture("blocked")
-            tell("has blocked her")
-            _ = try play(turns: .max, hints: true, within: 400) { self.says("online.hostLeftTitle", $0) }
-            picture("the-host-has-left")
-            try press("common.ok")
-            try wait("home.online")
-        } else {
-            _ = try play(turns: .max, hints: true, within: 400) { _ in self.heard("Anna has blocked her") != nil }
-            try leave()
+        guard me != host else { return try leave() }
+        try wait("hand.title", within: 90)
+        try press("game.help")
+        try press("game.reportPlayer")                          // there is only one other person, so nobody to choose from
+        pause(1)
+        picture("report")
+        try press("report.confirm")
+        try press("common.ok")
+        try see("another name for her", within: 20) { $0.contains { $0.words.hasPrefix(Self.texts["common.player"]! + " ") } && self.plate(self.other, $0) == nil }
+        picture("blocked")
+        tell("has blocked her")
+        try goOn { self.says("online.hostLeftTitle", $0) }
+        picture("the-host-has-left")
+        try press("common.ok")
+        try wait("home.online")
+    }
+
+    /// In the background, for want of memory. Nobody at the table is told anything.
+    private func closeTheApp() {
+        XCUIDevice.shared.press(.home)
+        pause(2)
+        app.terminate()
+    }
+
+    /// The way back is on the home screen.
+    private func openTheAppAgain() throws {
+        open(fresh: false, with: ["-together", me])
+        try wait("home.backToTable", within: 60)
+        picture("way-back")
+        try press("home.backToTable")
+    }
+
+    private func codeOfTheTable() throws -> String {
+        let label = Self.texts["online.code"]! + " "
+        guard let code = look().first(where: { $0.words.range(of: "^\(label)([A-Z0-9] ){4}[A-Z0-9]$", options: .regularExpression) != nil }) else {
+            throw Stuck(description: "the table has no code: \(look().map(\.words))")
         }
+        return code.words.dropFirst(label.count).replacingOccurrences(of: " ", with: "")
     }
 
     // MARK: The other one
@@ -177,7 +195,19 @@ final class PlaysTogetherTests: PlaysTheApp {
         try see(line, within: 60) { $0.contains { $0.words == line } }
     }
 
+    /// So many turns, or until it is enough. When the hand ends before that, the next one begins by itself.
+    private func goOn(turns: Int = .max, until enough: ([Item]) throws -> Bool = { _ in false }) throws {
+        let end = Date().addingTimeInterval(400)
+        var left = turns, done = false
+        while left > 0, !done {
+            let played = try play(turns: left, hints: true, within: max(1, end.timeIntervalSinceNow)) { done = try enough($0); return done }
+            left -= played.turns
+            if !done, played.over { try wait("hand.title", within: 90) }
+        }
+    }
+
     private func leave() throws {
+        try wait("hand.title", within: 90)                      // not in the middle of the result
         try press("game.exit")
         pause(1)
         picture("leave")

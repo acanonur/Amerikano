@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.util.Properties
 
 plugins {
@@ -109,4 +110,23 @@ dependencies {
     androidTestImplementation(libs.compose.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext)
+}
+
+// This app's online code as a plain Java program: the other phone for the iPhone app in Tools/ios_together.py (see OtherPhone.kt).
+tasks.register<Jar>("otherPhone") {
+    notCompatibleWithConfigurationCache("the libraries are unpacked while it runs")
+    val heavy = setOf("org.robolectric", "org.conscrypt", "org.bouncycastle", "com.ibm.icu")
+    val libraries = configurations["debugUnitTestRuntimeClasspath"].incoming.artifactView {
+        attributes { attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar") }
+        componentFilter { (it as? ModuleComponentIdentifier)?.group !in heavy }
+    }.files
+    from(listOf("compileDebugKotlin", "compileDebugUnitTestKotlin").map { name -> tasks.named<KotlinJvmCompile>(name).flatMap { it.destinationDirectory } })
+    dependsOn(libraries)
+    from({ (libraries + files(androidComponents.sdkComponents.bootClasspath)).map { zipTree(it) } })
+    exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/versions/**")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    isZip64 = true
+    archiveFileName = "other-phone.jar"
+    destinationDirectory = layout.buildDirectory.dir("other-phone")
+    manifest { attributes("Main-Class" to "com.amerikano.kut.OtherPhoneKt") }
 }

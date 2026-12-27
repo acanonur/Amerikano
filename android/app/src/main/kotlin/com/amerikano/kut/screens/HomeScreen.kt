@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,8 @@ import com.amerikano.kut.game.felt
 import com.amerikano.kut.online.Account
 import com.amerikano.kut.online.AppUser
 import com.amerikano.kut.online.Backend
+import com.amerikano.kut.online.RoomService
+import com.amerikano.kut.online.TableMemory
 import com.amerikano.kut.session.GameStore
 import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
@@ -62,8 +65,13 @@ fun HomeScreen() {
     val user = Account.user ?: return
     val context = LocalContext.current
     val saved = GameStore.savedSummary
+    val table = TableMemory.phone.open
     var ask by remember { mutableStateOf<Ask?>(null) }
     val close = { ask = null }
+    DisposableEffect(user.uid) {
+        if (Backend.isConfigured && !user.isGuest) TableMemory.phone.look(user.uid, RoomService())
+        onDispose { TableMemory.phone.stopLooking() }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         // Smaller on a small phone: then every button is in sight, also with "Continue".
@@ -75,15 +83,17 @@ fun HomeScreen() {
             Profile(user) { ask = if (user.isGuest) Ask.NAME else Ask.MENU }
             Header(fan)
             Column(verticalArrangement = Arrangement.spacedBy(M.m)) {
-                if (saved != null) AppButton(L("home.continue"), ButtonKind.READY, detail = L("common.handDetail", saved.handIndex + 1, L10n.contractPhrase(saved.contract))) {
+                if (saved != null) AppButton(L("home.continue"), if (table != null) ButtonKind.SECONDARY else ButtonKind.READY, detail = L("common.handDetail", saved.handIndex + 1, L10n.contractPhrase(saved.contract))) {
                     GameStore.resume()?.let(Nav::play)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(M.xs)) {
-                    AppButton(L("home.newGame"), if (saved != null) ButtonKind.SECONDARY else ButtonKind.PRIMARY, onClick = Nav::newGame)
+                    AppButton(L("home.newGame"), if (saved != null || table != null) ButtonKind.SECONDARY else ButtonKind.PRIMARY, onClick = Nav::newGame)
                     Txt(L("home.newGameDetail"), Theme.label, Theme.inkSoft)
                 }
+                // Still sitting at a table that the phone had closed the app at: the same button is the way back, so nothing moves.
+                if (table != null) AppButton(L("home.backToTable"), ButtonKind.READY, detail = L("home.backToTableDetail")) { Nav.goBack(table, user) }
                 // Without the owner's online service (docs/RELEASE.md) the app simply does not offer it.
-                if (Backend.isConfigured) AppButton(L("home.online"), ButtonKind.SECONDARY) { Nav.open(Page.ONLINE) }
+                else if (Backend.isConfigured) AppButton(L("home.online"), ButtonKind.SECONDARY) { Nav.open(Page.ONLINE) }
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(M.m)) {
                     AppButton(L("home.howTo"), ButtonKind.QUIET, Modifier.weight(1f).fillMaxHeight()) { Nav.open(Page.HOW_TO) }
                     AppButton(L("home.settings"), ButtonKind.QUIET, Modifier.weight(1f).fillMaxHeight()) { Nav.open(Page.SETTINGS) }

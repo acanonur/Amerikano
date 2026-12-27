@@ -12,10 +12,12 @@ import com.amerikano.kut.session.GameSession
 import com.amerikano.kut.session.HostSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 
 /** The time between "I want to play" and the first card: who sits at the table, and when it starts. */
@@ -60,17 +62,20 @@ class Lobby(
         }
     }
 
-    private fun listen() = service.listenRoom(room.code) { changed(it) }
+    private fun listen() {
+        // She may switch to another app to send the code to somebody, and the phone may close this one meanwhile.
+        service.memory.sitDown(room.code, user.uid, service)
+        service.listenRoom(room.code) { changed(it) }
+    }
 
     private fun changed(new: Room?) {
-        if (started != null) return
-        if (new == null) return tableGone()
+        if (started != null || new?.isFromBefore(user.uid) == true) return
+        // A table that is closed, or that started without me in it (my seat was lost): there is nothing to wait for.
+        if (new?.isOpenWith(user.uid) != true) return tableGone()
         val somebodyJoined = new.people.size > room.people.size
         room = new
         if (new.hostSeenAt != lastBeat) { lastBeat = new.hostSeenAt; lastBeatArrived = Clock.now() }
         if (new.status == "playing" && !isHost) {
-            // A table that started without me in it (my seat was lost): there is nothing to join.
-            if (new.seats.none { it.uid == user.uid }) return tableGone()
             started = ClientSession(service, new.code, user.uid, gameScope())
             return
         }
@@ -85,7 +90,7 @@ class Lobby(
     }
 
     /** The table vanished. At a random table that just means: look for another one. */
-    private fun tableGone() { if (room.quick) lookAgain() else closed = true }
+    private fun tableGone() { if (room.quick) lookAgain() else { service.memory.forget(); closed = true } }
 
     /** Not a good random table to wait at: leaves it and looks for another one. */
     private fun moveOn() {
@@ -100,13 +105,14 @@ class Lobby(
         if (searching || started != null) return
         searching = true
         service.stopListening()
+        service.memory.forget()
         scope.launch {
             try {
-                room = service.quickMatch(user, givenUp)
+                room = sitDown(scope, service, user) { quickMatch(user, givenUp) } ?: return@launch
                 lastBeat = room.hostSeenAt
                 lastBeatArrived = Clock.now()
                 listen()
-            } catch (_: Exception) { closed = true } finally { searching = false }
+            } catch (_: Exception) { service.memory.forget(); closed = true } finally { searching = false }
         }
     }
 
@@ -177,9 +183,25 @@ class Lobby(
     /** The screen is closed. When a game has started the table stays as it is. */
     fun leave() {
         scope.cancel()
-        if (!live || started != null || starting) return
+        if (!live || started != null) return
+        service.memory.forget()
         service.stopListening()
         val code = room.code
-        service.inBackground { leaveRoom(code, user.uid) }
+        // In the very moment in which the game starts: it would have no referee, so the others are told.
+        val begun = starting
+        service.inBackground { if (begun) setStatus(code, "abandoned") else leaveRoom(code, user.uid) }
+    }
+
+    companion object {
+        /**
+         * Finds a seat. Whoever closes the page in the meantime does not know about the seat that is found after all, and the others
+         * would wait for nobody: so it is given back. (Null then.)
+         */
+        suspend fun sitDown(page: CoroutineScope, service: TableService, user: AppUser, find: suspend TableService.() -> Room): Room? {
+            val room = withContext(NonCancellable) { service.find() }
+            if (page.isActive) return room
+            service.inBackground { leaveRoom(room.code, user.uid) }
+            return null
+        }
     }
 }

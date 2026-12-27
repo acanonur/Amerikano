@@ -4,7 +4,7 @@ package com.amerikano.kut.text
 
 @Suppress("LargeClass", "LongMethod", "MaxLineLength")
 internal object L10nTable {
-    val tr: Map<String, String> = HashMap<String, String>(732).apply {
+    val tr: Map<String, String> = HashMap<String, String>(744).apply {
         put("common.ok", "Tamam")
         put("common.cancel", "Vazgeç")
         put("common.close", "Kapat")
@@ -58,6 +58,8 @@ internal object L10nTable {
         put("login.errorTitle", "Giriş yapılamadı")
         put("home.continue", "Devam Et")
         put("common.handDetail", "%1\$d. el · %2\$s")
+        put("home.backToTable", "Masaya Dön")
+        put("home.backToTableDetail", "Online masanız hâlâ açık")
         put("home.newGame", "Yeni Oyun")
         put("home.newGameDetail", "Bilgisayara karşı")
         put("home.online", "Online Oyna")
@@ -176,6 +178,10 @@ internal object L10nTable {
         put("online.start", "Oyunu Başlat")
         put("online.waitHost", "Oyunun başlaması bekleniyor…")
         put("online.leave", "Masadan ayrıl")
+        put("online.closeTitle", "Masa kapatılsın mı?")
+        put("online.closeBody", "Gönderdiğiniz kod artık çalışmaz.")
+        put("online.closeStay", "Masada kal")
+        put("online.close", "Masayı kapat")
         put("online.host", "masa sahibi")
         put("online.moreTime", "Biraz daha zaman ver")
         put("online.timeLeft", "%d saniye")
@@ -373,7 +379,7 @@ internal object L10nTable {
         put("report.thanksBody", "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.")
     }
 
-    val en: Map<String, String> = HashMap<String, String>(732).apply {
+    val en: Map<String, String> = HashMap<String, String>(744).apply {
         put("common.ok", "OK")
         put("common.cancel", "Cancel")
         put("common.close", "Close")
@@ -427,6 +433,8 @@ internal object L10nTable {
         put("login.errorTitle", "Could not sign in")
         put("home.continue", "Continue")
         put("common.handDetail", "Hand %1\$d · %2\$s")
+        put("home.backToTable", "Back to the Table")
+        put("home.backToTableDetail", "Your online table is still open")
         put("home.newGame", "New Game")
         put("home.newGameDetail", "Against the computer")
         put("home.online", "Play Online")
@@ -545,6 +553,10 @@ internal object L10nTable {
         put("online.start", "Start Game")
         put("online.waitHost", "Waiting for the game to start…")
         put("online.leave", "Leave the table")
+        put("online.closeTitle", "Close the table?")
+        put("online.closeBody", "The code you sent will stop working.")
+        put("online.closeStay", "Stay at the table")
+        put("online.close", "Close the table")
         put("online.host", "host")
         put("online.moreTime", "Give me more time")
         put("online.timeLeft", "%d seconds")

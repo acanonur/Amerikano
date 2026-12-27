@@ -1,8 +1,9 @@
 name: Online
 
 # Two phones at one online table: the real apps with Google's own libraries, against Google's emulator of Firebase (sign-in and
-# database with our firestore.rules). No account and no project of the owner is needed for it, and nothing of it is in the apps
-# for the stores. Runs when something changes that online play depends on.
+# database with our firestore.rules). First two Android phones, then an iPhone with an Android phone that has no screen, because a
+# Mac here cannot carry two phones. No account and no project of the owner is needed for it, and nothing of it is in the apps for
+# the stores. Runs when something changes that online play depends on.
 
 on:
   pull_request:
@@ -16,6 +17,8 @@ on:
       - "android/app/src/main/kotlin/**/screens/OnlineScreens.kt"
       - "android/app/src/main/kotlin/**/screens/Nav.kt"
       - "android/app/src/together/**"
+      - "android/app/src/test/kotlin/com/amerikano/kut/PlainNet.kt"
+      - "android/app/src/test/kotlin/com/amerikano/kut/OtherPhone.kt"
       - "android/core/src/main/**"
       - "App/Services/**"
       - "App/Session/**"
@@ -29,6 +32,7 @@ on:
       - "Tools/*_together.py"
       - "Tools/online_watch.mjs"
       - ".github/workflows/online.yml"
+      - ".github/actions/android/**"
   workflow_dispatch:
 
 concurrency:
@@ -45,12 +49,9 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: ./.github/actions/android
         with:
-          distribution: temurin
-          java-version: 21
-          cache: gradle
-          cache-dependency-path: "android/**/*.gradle.kts\nandroid/gradle/libs.versions.toml"
+          cache: online
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -103,10 +104,29 @@ jobs:
             phone-*.log
             *-debug.log
 
+  other-phone:
+    name: An Android phone without a screen
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android
+        with:
+          cache: other-phone
+      - name: Put the online code of the Android app into one file
+        working-directory: android
+        run: ./gradlew :app:otherPhone --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: other-phone
+          path: android/app/build/other-phone/other-phone.jar
+          retention-days: 7
+
   iphone:
-    name: Two iPhones at one table (simulators)
+    name: An iPhone and an Android phone at one table (simulator)
+    needs: other-phone
     runs-on: macos-26
-    timeout-minutes: 80
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -124,20 +144,16 @@ jobs:
       - name: Allow the app to talk to this Mac without encryption
         run: |
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" App/Info.plist
-      - name: Make two iPhones, Anna and Berta, and start them
+      - name: Choose the simulator and start it
         shell: bash
         run: |
-          read -r type runtime < <(xcrun simctl list -j | python3 -c '
+          id=$(xcrun simctl list devices available -j | python3 -c '
           import json, re, sys
-          all = json.load(sys.stdin)
-          runtime = max((r for r in all["runtimes"] if r["isAvailable"] and "iOS" in r["name"]), key=lambda r: [int(n) for n in r["version"].split(".")])
-          print(next(t["identifier"] for t in runtime["supportedDeviceTypes"][::-1] if re.fullmatch("iPhone 1[67]e", t["name"])), runtime["identifier"])')
-          echo "$type with $runtime"
-          for name in Anna Berta; do
-            id=$(xcrun simctl create "$name" "$type" "$runtime")
-            xcrun simctl boot "$id"
-            echo "$name=$id" >> "$GITHUB_ENV"
-          done
+          found = [(system, d["name"], d["udid"]) for system, devices in json.load(sys.stdin)["devices"].items() if "iOS" in system
+                   for d in devices if re.fullmatch("iPhone 1[67]e", d["name"])]
+          print(max(found)[2])')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
       # Signed for this Mac: without a signature there is no keychain, and Firebase keeps the sign-in there.
       - name: Build
         shell: bash
@@ -145,7 +161,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing \
             -project Amerikano.xcodeproj -scheme Amerikano \
-            -destination "id=$Anna" \
+            -destination "id=$SIMULATOR" \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY=- \
             -quiet 2>&1 | tee build.log || {
@@ -153,10 +169,15 @@ jobs:
               grep -nE "error:" build.log | sort -u | head -80
               exit 1
             }
+      - uses: actions/download-artifact@v4
+        with:
+          name: other-phone
+          path: build
       - name: They play with each other
         run: |
-          for name in Anna Berta; do xcrun simctl bootstatus "$name" -b | tail -1; done
-          npx --yes firebase-tools@15 emulators:exec --only auth,firestore --project demo-amerikano "python3 Tools/ios_together.py build/together"
+          xcrun simctl bootstatus "$SIMULATOR" -b | tail -1
+          npx --yes firebase-tools@15 emulators:exec --only auth,firestore --project demo-amerikano \
+            "python3 Tools/ios_together.py build/other-phone.jar build/together"
       - name: What the app was doing if it closed itself
         if: failure()
         run: sleep 20; python3 Tools/crash_reports.py
@@ -164,9 +185,8 @@ jobs:
         if: failure()
         timeout-minutes: 3
         run: |
-          for name in Anna Berta; do
-            xcrun simctl spawn "$name" log show --last 30m --style compact --predicate 'process == "Amerikano" AND (eventMessage CONTAINS "Together" OR eventMessage CONTAINS "Firebase" OR eventMessage CONTAINS "Firestore")' | cut -c1-600 | head -40
-          done
+          xcrun simctl spawn "$SIMULATOR" log show --last 40m --style compact --predicate 'process == "Amerikano" AND
+            (eventMessage CONTAINS "Together" OR eventMessage CONTAINS "Firebase" OR eventMessage CONTAINS "Firestore")' | cut -c1-600 | head -60
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

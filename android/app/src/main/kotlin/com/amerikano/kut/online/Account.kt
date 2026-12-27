@@ -128,6 +128,7 @@ object Account {
                 store?.edit { remove(NAME + account.uid); remove(GUEST) }
                 Blocked.clear()
                 GameStore.clear()
+                TableMemory.phone.forget()
                 user = null
             } catch (e: Exception) { error = Backend.explain(e) } finally { deleting = false }
         }

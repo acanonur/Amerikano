@@ -15,6 +15,10 @@ struct OnlineMenuView: View {
     @State private var config = LobbyPolicy.quickConfig
     @State private var busy = false
     @State private var error: String?
+    @State private var page = Page()
+
+    /// Is this page still there? (A view that has been closed cannot be asked.)
+    private final class Page { var isOpen = true }
 
     private let service = RoomService()
 
@@ -29,6 +33,8 @@ struct OnlineMenuView: View {
             }
             .message(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } }))
         }
+        .onAppear { page.isOpen = true }
+        .onDisappear { page.isOpen = false }
     }
 
     /// A guest signs in right here. As soon as that has worked, the tables appear in the same place.
@@ -55,7 +61,7 @@ struct OnlineMenuView: View {
             VStack(spacing: Theme.M.l) {
                 // The main way in: sit down at a table with people you do not know. Nothing to set up.
                 VStack(spacing: Theme.M.xs) {
-                    Button { run { try await quick() } } label: { Text(L("online.quick")) }
+                    Button { sitDown { try await service.quickMatch(user: $0) } } label: { Text(L("online.quick")) }
                         .buttonStyle(PrimaryButtonStyle())
                     Text(L("online.quickDetail")).font(Theme.label).foregroundStyle(Theme.inkSoft)
                         .multilineTextAlignment(.leading)
@@ -90,7 +96,7 @@ struct OnlineMenuView: View {
                             .strokeBorder(Theme.ink, lineWidth: 2))
                     // Never a faded, dead button: it appears once the code is long enough to try.
                     if code.count >= 5 {
-                        Button { run { try await join() } } label: { Text(L("online.joinRoom")) }
+                        Button { sitDown { try await service.joinRoom(code: code, user: $0) } } label: { Text(L("online.joinRoom")) }
                             .buttonStyle(PrimaryButtonStyle())
                     }
                 }
@@ -99,7 +105,10 @@ struct OnlineMenuView: View {
             if mode == .create {
                 ShellSection(title: L("newgame.length")) { GameLengthRow(config: $config) }
                 RuleOptionsSection(config: $config)
-                Button { run { try await create() } } label: { Text(L("online.openTable")) }
+                // Four seats to begin with. The host decides in the lobby how many computers sit with the friends.
+                Button {
+                    sitDown { try await service.createRoom(host: $0, config: config, maxPlayers: LobbyPolicy.quickTableSize, isPublic: false) }
+                } label: { Text(L("online.openTable")) }
                     .buttonStyle(PrimaryButtonStyle())
             }
 
@@ -113,30 +122,18 @@ struct OnlineMenuView: View {
         }
     }
 
-    private func run(_ work: @escaping () async throws -> Void) {
-        guard !busy else { return }
+    private func sitDown(_ find: @escaping (AppUser) async throws -> Room) {
+        guard !busy, let user = auth.user else { return }
         busy = true
         Task {
             defer { busy = false }
-            do { try await work() } catch { self.error = Backend.explain(error) }
+            do {
+                let room = try await find(user)
+                if page.isOpen { lobby = LobbyModel(room: room, user: user) }
+                // Whoever closed the page in the meantime does not know about this seat, and the others would wait for nobody.
+                else { await service.leaveRoom(code: room.code, uid: user.uid) }
+            } catch { self.error = Backend.explain(error) }
         }
-    }
-
-    private func quick() async throws {
-        guard let u = auth.user else { return }
-        let room = try await service.quickMatch(user: u)
-        lobby = LobbyModel(room: room, user: u)
-    }
-    private func join() async throws {
-        guard let u = auth.user else { return }
-        let room = try await service.joinRoom(code: code, user: u)
-        lobby = LobbyModel(room: room, user: u)
-    }
-    private func create() async throws {
-        guard let u = auth.user else { return }
-        // A table of friends: four seats to begin with. The host decides in the lobby how many computers sit with them.
-        let room = try await service.createRoom(host: u, config: config, maxPlayers: LobbyPolicy.quickTableSize, isPublic: false)
-        lobby = LobbyModel(room: room, user: u)
     }
 }
 
@@ -161,6 +158,8 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     private let live: Bool
     private var ticker: Task<Void, Never>?
     private var tickCount = 0
+    /// The screen is closed. What still arrives is not for this person any more.
+    private var left = false
     private var requeuing = false
     /// Random tables that were given up on (see `moveOn`): not worth trying again right away.
     private var givenUp = Set<String>()
@@ -191,14 +190,17 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     }
 
     private func listen() {
+        // She may switch to another app to send the code to somebody, and the phone may close this one meanwhile.
+        TableMemory.phone.sitDown(at: room.code, uid: user.uid)
         service.listenRoom(code: room.code) { [weak self] r in
             Task { @MainActor in self?.handle(r) }
         }
     }
 
     private func handle(_ r: Room?) {
-        guard started == nil else { return }
-        guard let r else { roomGone(); return }
+        guard started == nil, !left, r?.isFromBefore(user.uid) != true else { return }
+        // A table that is closed, or that started without me in it (my seat was lost): there is nothing to wait for.
+        guard let r, r.isOpen(with: user.uid) else { roomGone(); return }
         let somebodyJoined = r.humans.count > room.humans.count
         room = r
         if r.hostSeenAt != lastBeat {
@@ -206,8 +208,6 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
             lastBeatArrived = Date()
         }
         if r.status == "playing", !isHost {
-            // A table that started without me in it (my seat was lost): there is nothing to join.
-            guard r.seats.contains(where: { $0.uid == user.uid }) else { roomGone(); return }
             started = ClientSession(service: service, code: r.code, uid: user.uid)
             return
         }
@@ -225,7 +225,12 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
 
     /// The table vanished from under us. At a random table that just means: look for another one.
     private func roomGone() {
-        if room.quick { requeue() } else { closed = true }
+        if room.quick { requeue() } else { giveUp() }
+    }
+
+    private func giveUp() {
+        TableMemory.phone.forget()
+        closed = true
     }
 
     /// Not a good random table to wait at: leaves it and looks for another one.
@@ -241,16 +246,18 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
         guard !requeuing, started == nil else { return }
         requeuing = true
         service.stopListening()
+        TableMemory.phone.forget()
         Task {
             defer { requeuing = false }
             do {
                 let next = try await service.quickMatch(user: user, excluding: givenUp)
+                guard !left else { return await service.leaveRoom(code: next.code, uid: user.uid) }
                 room = next
                 lastBeat = next.hostSeenAt
                 lastBeatArrived = Date()
                 listen()
             } catch {
-                closed = true
+                giveUp()
             }
         }
     }
@@ -323,6 +330,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
         Task {
             do {
                 let table = try await svc.beginPlaying(code: code, hostUid: me.uid)
+                guard !left else { return }
                 let players = table.seats.enumerated().map { i, seat in
                     PlayerState(id: i, name: seat.name, uid: seat.uid, isBot: seat.isBot, botLevel: seat.botLevel)
                 }
@@ -343,10 +351,15 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
 
     func leave() {
         ticker?.cancel()
-        guard live, started == nil, !starting else { return }
-        let code = room.code, uid = user.uid, svc = service
+        guard live, started == nil, !left else { return }
+        left = true
+        TableMemory.phone.forget()
+        let code = room.code, uid = user.uid, svc = service, begun = starting
         svc.stopListening()
-        Task { await svc.leaveRoom(code: code, uid: uid) }
+        Task {
+            // In the very moment in which the game starts: it would have no referee, so the others are told.
+            if begun { await svc.setStatus(code: code, "abandoned") } else { await svc.leaveRoom(code: code, uid: uid) }
+        }
     }
 }
 
@@ -356,6 +369,7 @@ struct LobbyView: View {
     let onStart: (GameSession) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var reportTarget: Seat?
+    @State private var confirmClose = false
     /// What this screen has to say.
     @State private var notice: Notice?
 
@@ -370,12 +384,14 @@ struct LobbyView: View {
         Group {
             if model.isHost {
                 // The one big action stays pinned at the bottom: on a phone everything below the first screenful is hidden.
-                ShellScreen(title: screenTitle, onBack: { dismiss() }) { lobbyContent } footer: { hostFooter }
+                ShellScreen(title: screenTitle, onBack: goBack) { lobbyContent } footer: { hostFooter }
             } else {
-                ShellScreen(title: screenTitle, onBack: { dismiss() }) { lobbyContent }
+                ShellScreen(title: screenTitle, onBack: goBack) { lobbyContent }
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        // Pulled down by accident while scrolling, the page would give up her seat. There are two buttons for that.
+        .interactiveDismissDisabled()
         .onNewValue(of: model.started?.id) { _ in if let g = model.started { onStart(g) } }
         .onNewValue(of: model.closed) { c in if c { dismiss() } }
         .onAppear { KeepAwake.hold("lobby") }
@@ -395,6 +411,15 @@ struct LobbyView: View {
         }
         .message(noticeTitle, notice == .reported ? L("report.thanksBody") : nil,
                  isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } }))
+        .question(L("online.closeTitle"), L("online.closeBody"), isPresented: $confirmClose) {
+            Button(L("online.closeStay")) { confirmClose = false }.buttonStyle(SecondaryButtonStyle())
+            Button(L("online.close")) { dismiss() }.buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+        }
+    }
+
+    /// Alone at a table for friends: without her it is gone, and nobody can come with the code she has just sent. So she is asked first.
+    private func goBack() {
+        if model.isHost, !room.quick, people.count == 1 { confirmClose = true } else { dismiss() }
     }
 
     private var noticeTitle: String {
@@ -460,7 +485,7 @@ struct LobbyView: View {
         }
         // The host of a random table has "Start Now" pinned here and "Back" above: a third button would only be half hidden.
         if !(room.quick && model.isHost) {
-            Button { dismiss() } label: { Text(L("online.leave")) }
+            Button(action: goBack) { Text(L("online.leave")) }
                 .buttonStyle(DestructiveTextButtonStyle())
         }
     }
