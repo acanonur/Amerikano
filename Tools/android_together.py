@@ -368,10 +368,9 @@ def main(apk, folder, serials):
     if not agreed:
         raise SystemExit("the app and the server do not agree, see above")
     for p in (anna, berta):
-        log = open(os.path.join(p.folder, "log.txt"), encoding="utf8", errors="replace").read()
-        if "FATAL EXCEPTION" in log or f"ANR in {APP}" in log:
-            i = max(log.find("FATAL EXCEPTION"), log.find(f"ANR in {APP}"))
-            raise SystemExit(f"{p.name}'s app has crashed:\n{log[i:i + 4000]}")
+        at(p)
+        if android_smoke.crash():
+            raise SystemExit(f"{p.name}'s app has crashed:\n{android_smoke.crash()}")
     print("Two phones meet online, play, leave, lose the connection or the app and come back; nothing was refused.")
 
 

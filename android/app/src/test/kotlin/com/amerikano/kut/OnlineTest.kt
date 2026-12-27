@@ -343,6 +343,11 @@ class OnlineTest {
         assertTrue(again.isHost)
         again.start()
         waitFor(5, "the start") { again.started != null && second.started?.state != null }
+        // The home screen has looked for this table. It must not go on doing so and find a game that nobody referees.
+        delay(5_000)
+        assertEquals("playing", net.rooms.getValue(code).status)
+        assertNull("nobody is told that the host has left", second.started!!.tableProblem)
+        assertNotNull("the referee's game is kept", a.memory.kept?.state)
     }
 
     @Test fun `there is no way back to a table that was left or closed`() = online {

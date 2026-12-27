@@ -45,8 +45,12 @@ class TableMemory {
         kept = Kept(code, uid, Clock.now(), state, seat, order).also(file::save)
     }
 
-    /** One person has one seat: the one at another table is given up. */
+    /**
+     * One person has one seat: the one at another table is given up. The way back is no longer needed, and the home screen must stop
+     * looking: it would take the game that starts here for one without a referee.
+     */
     fun sitDown(code: String, uid: String, service: TableService) {
+        stopLooking()
         kept?.takeIf { it.code != code }?.let { giveUp(it, service) }
         keep(code, uid)
     }

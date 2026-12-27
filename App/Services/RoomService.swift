@@ -104,7 +104,7 @@ final class RoomService {
     /// gone quiet.
     func joinRoom(code: String, user: AppUser, requireAlive: Bool = false) async throws -> Room {
         guard Backend.isConfigured else { throw RoomError.notConfigured }
-        let ref = rooms().document(code.uppercased())
+        let ref = rooms().document(LobbyPolicy.tableCode(from: code))
         let result = try await db.runTransaction { tx, errorPointer -> Any? in
             let snap: DocumentSnapshot
             do { snap = try tx.getDocument(ref) } catch let e as NSError { errorPointer?.pointee = e; return nil }
@@ -330,7 +330,7 @@ final class RoomService {
     // MARK: Kodlama
 
     static func makeCode() -> String {
-        let chars = Array("ABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+        let chars = Array(LobbyPolicy.codeLetters)
         return String((0..<5).map { _ in chars.randomElement()! })
     }
 

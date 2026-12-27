@@ -20,5 +20,6 @@ tasks.test {
     // The recordings of the Swift engine: both engines must play them the same way.
     val golden = rootDir.resolve("../Packages/AmerikanoCore/Golden")
     inputs.dir(golden)
+    inputs.file(rootDir.resolve("../tests/online/documents.txt"))
     systemProperty("golden", golden.path)
 }

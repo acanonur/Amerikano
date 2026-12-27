@@ -138,8 +138,8 @@ jobs:
           path: build.log
           if-no-files-found: ignore
 
-  # UITests/PlaysThroughTests.swift presses the buttons and cards it can read: the lesson, the first turns and coming back on an
-  # iPhone and an iPad, and a whole hand on the iPhone. The pictures of every turn are in the artifacts "ios-plays-…".
+  # UITests/PlaysThroughTests.swift presses the buttons and cards it can read: the lesson, the first turns and coming back on the
+  # smallest iPhone and an iPad, and a whole hand on a larger iPhone. The pictures of every turn are in the artifacts "ios-plays-…".
   plays:
     name: Plays ${{ matrix.what }} (simulator)
     runs-on: macos-26
@@ -148,9 +148,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: "the first day on an iPhone", folder: iphone-first-day, device: 'iPhone 1[67]e', test: testLessonFirstTurnsAndComingBack }
-          - { what: "a whole hand on an iPhone", folder: iphone-hand, device: 'iPhone 1[67]e', test: testAWholeHandWithHints }
-          - { what: "the first day on an iPad", folder: ipad-first-day, device: 'iPad \(A16\)', test: testLessonFirstTurnsAndComingBack }
+          - { what: "the first day on the smallest iPhone", folder: iphone-first-day, device: 'iPhone SE \(3rd generation\)',
+              tests: testLessonFirstTurnsAndComingBack testTheKeyboardHidesNothing }
+          - { what: "a whole hand on an iPhone", folder: iphone-hand, device: 'iPhone 1[67]e', tests: testAWholeHandWithHints }
+          - { what: "the first day on an iPad", folder: ipad-first-day, device: 'iPad \(A16\)', tests: testLessonFirstTurnsAndComingBack }
     steps:
       - uses: actions/checkout@v4
 
@@ -165,6 +166,10 @@ jobs:
         env:
           DEVICE: ${{ matrix.device }}
         run: |
+          # Xcode no longer has this one ready, but the newest system still runs on it.
+          if [[ $DEVICE == "iPhone SE"* ]]; then
+            xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+          fi
           id=$(xcrun simctl list devices available -j | python3 -c '
           import json, re, sys
           found = [(system, d["name"], d["udid"]) for system, devices in json.load(sys.stdin)["devices"].items() if "iOS" in system
@@ -191,7 +196,7 @@ jobs:
       - name: Play
         shell: bash
         env:
-          TEST: ${{ matrix.test }}
+          TESTS: ${{ matrix.tests }}
           FOLDER: ${{ matrix.folder }}
         run: |
           mkdir -p "build/plays/$FOLDER"
@@ -201,9 +206,10 @@ jobs:
           options=$(xcodebuild -help 2>&1 || true)
           quick=()                                    # a full diagnosis of the Mac after a failure takes many minutes
           if [[ $options == *-collect-test-diagnostics* ]]; then quick=(-collect-test-diagnostics never); fi
+          only=(); for test in $TESTS; do only+=("-only-testing:AmerikanoUITests/PlaysThroughTests/$test"); done
           TEST_RUNNER_PICTURES="$PWD/build/plays/$FOLDER" xcodebuild test-without-building \
             -project Amerikano.xcodeproj -scheme Amerikano -destination "id=$SIMULATOR" -derivedDataPath build/DerivedData \
-            -parallel-testing-enabled NO "-only-testing:AmerikanoUITests/PlaysThroughTests/$TEST" "${quick[@]}" > "$log" 2>&1 &
+            -parallel-testing-enabled NO "${only[@]}" "${quick[@]}" > "$log" 2>&1 &
           run=$!
           # xcodebuild 26 does not always end after a failed test: one minute after the last line of the tests it is stopped.
           while kill -0 $run 2>/dev/null; do

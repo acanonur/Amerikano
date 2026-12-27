@@ -12,7 +12,7 @@ struct LoginView: View {
             GeometryReader { geo in
                 // The whole screen, also while the keyboard is open.
                 let height = geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
-                ScrollView {
+                RollingPage {
                     VStack(spacing: Theme.M.l) {
                         header(low: height < pt(740) * Theme.letters)
                         VStack(spacing: Theme.M.m) {
@@ -29,10 +29,11 @@ struct LoginView: View {
                                 .accessibilityHidden(true)
                             }
 
-                            NameField(name: $guestName)
-
-                            Button { auth.continueAsGuest(name: guestName) } label: { Text(L("login.guest")) }
-                                .buttonStyle(QuietButtonStyle())
+                            AboveKeyboard {
+                                NameField(name: $guestName)
+                                Button { auth.continueAsGuest(name: guestName) } label: { Text(L("login.guest")) }
+                                    .buttonStyle(QuietButtonStyle())
+                            }
 
                             Text(L("login.guestNote"))
                                 .font(Theme.body)

@@ -633,6 +633,8 @@ Arkadaş Masası  code + [ Arkadaş Davet Et ], how many computers (1–3), who 
 Misafir         “Online oynamak için bir kez giriş yapmanız gerekir.” + the sign-in buttons and the terms, right here
 ```
 * The phone of the person who opened the table is the referee. The others only ever receive what they may see.
+* A messenger copies only whole messages. So the field takes the whole invitation (“Bir El Daha’da masama katıl! Kod: PANA7”) and keeps the
+  code. Its button appears when the code is complete, above the keyboard; the key of the keyboard does the same.
 * A table for friends that is closed takes its code with it. So the host who is still alone there is asked first (“Masa kapatılsın mı?
   Gönderdiğiniz kod artık çalışmaz.”), and the page cannot be pulled down by accident. Everybody else can come back with the same code.
 * When somebody leaves or stays away, a computer plays their seat; nobody waits. The others are told who has left, once, while it
@@ -766,8 +768,8 @@ Two stacks, both always visible as one **↶ Geri Al** button:
 
 ### 5.7 Never move cards under her finger
 
-* A drawn or claimed card is appended to the **end** of her order with a “yeni” badge for 3 s. Nothing else
-  moves.
+* A drawn or claimed card is appended to the **end** of her order with a “yeni” badge for 3 s. Nothing else moves. The badges
+  lie above the cards: when two come at once, the second would cut the word on the first.
 * Cards in the tray keep their place in the hand with a “tepside” ribbon. They are never faded or removed.
 * No implicit re-sort, ever.
 
@@ -799,8 +801,9 @@ Rules that keep it together:
 
 * iPhone and iPad: the Debug build opens any screen by name (`App/Debug/ScreenshotMode.swift`); `layout-qa.yml` photographs the table
   and the online screens on an iPhone SE, a 390 pt iPhone (also with large letters), an iPhone Air and an iPad, in both languages.
-  `UITests/PlaysThroughTests.swift` plays the app on an iPhone and an iPad by reading the screen and pressing what it can read: the
-  lesson, the first turns, leaving, closing the app and continuing; on the iPhone also a whole hand that follows every hint.
+  `UITests/PlaysThroughTests.swift` plays the app on an iPhone SE and an iPad by reading the screen and pressing what it can read: the
+  lesson, the first turns, leaving, closing the app and continuing; on a larger iPhone a whole hand that follows every hint. It also
+  types her name and a code on the iPhone SE: the button that goes with it may not be behind the keyboard.
 * Android: `PicturesTest` draws every screen on a phone, a small phone, a phone with large letters and a tablet both ways, and fails
   when a text is cut off or a word is broken (one of the pictures holds every sentence of the coach banner, with long names in it); `PlaysThroughTest` plays whole games by touching the screen. `Tools/android_smoke.py` plays
   the finished app on real Android 7 and Android 16 systems: it follows the lesson, plays three turns, closes the app and continues.

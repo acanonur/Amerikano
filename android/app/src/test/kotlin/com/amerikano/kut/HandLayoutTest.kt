@@ -1,5 +1,6 @@
 package com.amerikano.kut
 
+import androidx.compose.ui.Alignment
 import com.amerikano.kut.game.HandLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,6 +48,23 @@ class HandLayoutTest {
             assertEquals(14, layout.places.size)
             assertTrue(layout.places.values.all { it.x >= 0 && it.x + card <= width + 0.5f && it.y + layout.cardH <= layout.height + 0.5f })
         }
+    }
+
+    /** She takes a thrown card and gets another one with it: two new cards side by side at the end of her hand. */
+    @Test fun `the word on a new card is never cut`() = everyLayout { width, card ->
+        for (n in 2..16) {
+            val layout = HandLayout.plain(List(n) { it }, n, width, card)
+            assertEquals("the last of $n cards lies free", Alignment.BottomCenter, layout.badgeOn(n - 1))
+            for (id in 0 until n - 1) {
+                val at = layout.places.getValue(id)
+                val over = (id + 1 until n).map { layout.places.getValue(it) }.filter { it.x < at.x + card && it.x + card > at.x && it.y < at.y + layout.cardH }
+                val place = layout.badgeOn(id)
+                if (over.any { it.y > at.y }) assertEquals("card $id of $n: the next row hides it", null, place)
+                else assertEquals("card $id of $n", if (over.isEmpty()) Alignment.BottomCenter else Alignment.BottomStart, place)
+            }
+        }
+        val arranged = HandLayout.grouped(bunches(3, 3, 2, 6), width, card)
+        assertTrue("the names of the groups stand there", (0 until 14).all { arranged.badgeOn(it) == null })
     }
 
     /** Every row takes room from the table: eight arranged cards and the one she will draw need two rows, not three. */

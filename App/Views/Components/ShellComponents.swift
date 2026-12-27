@@ -28,13 +28,44 @@ struct ShellHeader: View {
     }
 }
 
-private struct RollToTopKey: EnvironmentKey { static let defaultValue: (String) -> Void = { _ in } }
+private struct RollKey: EnvironmentKey { static let defaultValue: (String, UnitPoint?) -> Void = { _, _ in } }
 extension EnvironmentValues {
-    /// Rolls the page until the part with this id is at the top. For what is unfolded below the edge of the screen.
-    var rollToTop: (String) -> Void {
-        get { self[RollToTopKey.self] }
-        set { self[RollToTopKey.self] = newValue }
+    /// Rolls the page until the part with this id is at the top (for what is unfolded below the edge of the screen), or, without a
+    /// place, just so far that the whole part is in sight.
+    var roll: (String, UnitPoint?) -> Void {
+        get { self[RollKey.self] }
+        set { self[RollKey.self] = newValue }
     }
+}
+
+/// A page longer than the screen. Its parts can ask it to `roll`.
+struct RollingPage<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollViewReader { reader in
+            ScrollView { content }
+                .environment(\.roll, { id, place in withAnimation(Theme.anim(0.3)) { reader.scrollTo(id, anchor: place) } })
+        }
+    }
+}
+
+/// What she fills in and the button that goes with it: both stay in sight while the keyboard is open. (The phone itself only takes
+/// care of the line she types in.) `more`: changes when something is added.
+struct AboveKeyboard<Content: View>: View {
+    var more = false
+    @ViewBuilder var content: Content
+    @Environment(\.roll) private var roll
+    @State private var typing = false
+
+    var body: some View {
+        VStack(spacing: Theme.M.m) { content }
+            .id("aboveKeyboard")
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in typing = true; show() }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+            .onNewValue(of: more) { _ in if typing { show() } }
+    }
+
+    private func show() { DispatchQueue.main.async { roll("aboveKeyboard", nil) } }
 }
 
 extension View {
@@ -65,18 +96,15 @@ struct ShellScreen<Content: View, Footer: View>: View {
     var body: some View {
         ZStack {
             Theme.canvas.ignoresSafeArea()
-            ScrollViewReader { reader in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.M.l) {
-                        ShellHeader(title: title, onBack: onBack)
-                        content
-                    }
-                    .padding(.horizontal, Theme.M.gutter)
-                    .padding(.vertical, Theme.M.l)
-                    .frame(maxWidth: pt(620), alignment: .leading)
-                    .frame(maxWidth: .infinity)
+            RollingPage {
+                VStack(alignment: .leading, spacing: Theme.M.l) {
+                    ShellHeader(title: title, onBack: onBack)
+                    content
                 }
-                .environment(\.rollToTop, { id in withAnimation(Theme.anim(0.3)) { reader.scrollTo(id, anchor: .top) } })
+                .padding(.horizontal, Theme.M.gutter)
+                .padding(.vertical, Theme.M.l)
+                .frame(maxWidth: pt(620), alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if hasFooter {

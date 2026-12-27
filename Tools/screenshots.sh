@@ -13,7 +13,7 @@
 #                       iphone-se (375x667) iphone-large-text (390x844 with the letters turned up, as many older people have it)
 #   SHOT_LANGS    space separated languages       default: "tr en"
 #   SHOT_SCREENS  space separated screen names    default: the store set (see SHOTS below)
-#   SHOT_ONCE     1 = one picture per screen, without looking for system banners (for checks: half the time)
+#   SHOT_ONCE     1 = one round of pictures, without looking for messages of the system (for checks: half the time)
 set -euo pipefail
 
 APP="${1:?usage: screenshots.sh path/to/Amerikano.app output-dir}"
@@ -68,8 +68,7 @@ print(found[-1][1] if found else "")
 
 file_size() { stat -f%z "$1" 2>/dev/null || echo 0; }
 
-# top_fingerprint <png>: a checksum of the top part of a picture, where system banners slide in for a few seconds
-# (for example the first-boot "Ready for Apple Intelligence" notification).
+# top_fingerprint <png>: a checksum of the top part of a picture, where messages of the system slide in.
 top_fingerprint() {
   local png="$1" top="${1%.png}-top.png" w h
   w="$(sips -g pixelWidth "$png" | awk '/pixelWidth/{print $2}')"
@@ -81,15 +80,14 @@ top_fingerprint() {
   fi
 }
 
-# capture <udid> <screen> <lang> <png path> <jpg path>: launches the screen, waits, photographs it.
-# Two safeguards, because a shared CI simulator misbehaves in two ways:
-#  * a capture that is (almost) one flat colour means the app had not drawn its first frame yet: wait and try again;
-#  * the picture is taken twice, ten seconds apart, and the top of both must be identical. A system banner would make them
-#    differ (it stays for about six seconds, on a slow simulator longer), so the screen is launched and photographed again.
-capture() {
-  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay once="${SHOT_ONCE:-}" second="${4%.png}-b.png" pid
+# photograph <udid> <screen> <lang> <picture without its ending>: starts the app on that screen, waits and takes the picture (.jpg).
+# TOP is then the checksum of its top part. A picture that is (almost) one flat colour means that the app had not drawn anything
+# yet, because a shared Mac is slow: then it waits longer and tries again.
+photograph() {
+  local udid="$1" screen="$2" lang="$3" png="$4.png" jpg="$4.jpg" attempt delay pid
+  TOP="no picture $RANDOM"
   case "$screen" in
-    flight*) delay=9; once=1;;                        # half way: the card is on its way for 14 seconds
+    flight*) delay=9;;                                # half way: the card is on its way for 14 seconds
     game*|result|tutorial|lesson*) delay=7;;
     *) delay=4;;
   esac
@@ -99,16 +97,7 @@ capture() {
     sleep "$delay"
     delay=$((delay + 6))                              # for the next attempt
     xcrun simctl io "$udid" screenshot --type=png "$png" >/dev/null 2>&1 || continue
-    if [ -z "$once" ]; then
-      sleep 10
-      xcrun simctl io "$udid" screenshot --type=png "$second" >/dev/null 2>&1 || continue
-      if [ "$(top_fingerprint "$png")" != "$(top_fingerprint "$second")" ] && [ "$attempt" != 4 ]; then
-        echo "   (attempt $attempt: $screen changed at the top, probably a system banner; again)"
-        rm -f "$png" "$second"
-        continue
-      fi
-      mv "$second" "$png"
-    fi
+    TOP="$(top_fingerprint "$png")"
     sips -s format jpeg -s formatOptions best "$png" --out "$jpg" >/dev/null
     rm -f "$png"
     # A program of the simulator is an ordinary program of this Mac. If it has ended, the picture shows the home screen.
@@ -152,25 +141,36 @@ capture_device() {
   xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot login -shotLang tr >/dev/null || true
   sleep 12
 
-  local lang entry screen file wanted
+  local wanted="$STORE_SHOTS" lang entry screen shot open left
+  if [ -n "$SCREENS" ]; then
+    wanted=""
+    for entry in $ALL_SHOTS; do case " $SCREENS " in *" ${entry%%:*} "*) wanted="$wanted $entry";; esac; done
+  fi
+  # A message of the system ("Ready for Apple Intelligence", some minutes after the first start) covers the top of a screen, on a slow
+  # Mac for a long time. So there are two rounds, minutes apart, and a picture only counts when an earlier one had the same top.
   for lang in $LANGS; do
     mkdir -p "$OUT/$lang/$key"
-    for entry in $ALL_SHOTS; do
-      screen="${entry%%:*}"; file="${entry##*:}"
-      if [ -n "$SCREENS" ]; then
-        wanted=0; for s in $SCREENS; do [ "$s" = "$screen" ] && wanted=1; done
-        [ "$wanted" = 1 ] || continue
-      else
-        case " $STORE_SHOTS " in *" $entry "*) ;; *) continue;; esac
-      fi
-      capture "$udid" "$screen" "$lang" "$OUT/$lang/$key/$file.png" "$OUT/$lang/$key/$file.jpg"
+    open="$wanted"
+    for _ in 1 2 3 4; do
+      left=""
+      for entry in $open; do
+        screen="${entry%%:*}"; shot="$OUT/$lang/$key/${entry##*:}"
+        photograph "$udid" "$screen" "$lang" "$shot"
+        if [ -n "${SHOT_ONCE:-}" ] || [[ $screen == flight* ]]; then continue; fi       # a card that flies is never twice at the same place
+        if ! grep -qxF "$TOP" "$shot.tops" 2>/dev/null; then left="$left $entry"; fi
+        echo "$TOP" >> "$shot.tops"
+      done
+      open="$left"
+      if [ -z "$open" ]; then break; fi
     done
+    rm -f "$OUT/$lang/$key"/*.tops
+    for entry in $open; do echo "::error::${entry##*:} ($lang, $key) was never twice the same at the top"; UNCLEAR=1; done
   done
   xcrun simctl terminate "$udid" "$BUNDLE_ID" 2>/dev/null || true
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 }
 
-CLOSED=0
+CLOSED=0; UNCLEAR=0
 for device in $DEVICES; do capture_device "$device"; done
 
 echo "== Result"
@@ -185,3 +185,4 @@ if [ "$CLOSED" != 0 ]; then
   python3 "$(dirname "$0")/crash_reports.py" || true
   exit 1
 fi
+exit $UNCLEAR

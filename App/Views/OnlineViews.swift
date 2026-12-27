@@ -84,20 +84,24 @@ struct OnlineMenuView: View {
 
             if mode == .join {
                 ShellSection(title: L("online.code")) {
-                    TextField(L("online.code"), text: $code, prompt: Text(L("online.code")).foregroundColor(Theme.inkSoft))
-                        .font(Theme.display(30))
-                        .foregroundStyle(Theme.ink)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .padding(.horizontal, Theme.M.l)
-                        .frame(minHeight: Theme.M.buttonPrimary)
-                        .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.surface))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
-                            .strokeBorder(Theme.ink, lineWidth: 2))
-                    // Never a faded, dead button: it appears once the code is long enough to try.
-                    if code.count >= 5 {
-                        Button { sitDown { try await service.joinRoom(code: code, user: $0) } } label: { Text(L("online.joinRoom")) }
-                            .buttonStyle(PrimaryButtonStyle())
+                    AboveKeyboard(more: codeIsComplete) {
+                        TextField(L("online.code"), text: $code, prompt: Text(L("online.code")).foregroundColor(Theme.inkSoft))
+                            .font(Theme.display(30))
+                            .foregroundStyle(Theme.ink)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .submitLabel(.join)
+                            .onSubmit { joinWithCode() }
+                            .onNewValue(of: code) { code = LobbyPolicy.tableCode(from: $0) }
+                            .padding(.horizontal, Theme.M.l)
+                            .frame(minHeight: Theme.M.buttonPrimary)
+                            .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(Theme.surface))
+                            .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
+                                .strokeBorder(Theme.ink, lineWidth: 2))
+                        // Never a faded, dead button: it appears once the code is long enough to try.
+                        if codeIsComplete {
+                            Button(action: joinWithCode) { Text(L("online.joinRoom")) }.buttonStyle(PrimaryButtonStyle())
+                        }
                     }
                 }
             }
@@ -120,6 +124,12 @@ struct OnlineMenuView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    private var codeIsComplete: Bool { code.count >= 5 }
+
+    private func joinWithCode() {
+        if codeIsComplete { sitDown { try await service.joinRoom(code: code, user: $0) } }
     }
 
     private func sitDown(_ find: @escaping (AppUser) async throws -> Room) {

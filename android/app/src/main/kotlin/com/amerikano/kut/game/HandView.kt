@@ -66,6 +66,7 @@ import com.amerikano.kut.ui.FitText
 import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.LocalReduceMotion
 import com.amerikano.kut.ui.M
+import com.amerikano.kut.ui.NewBadge
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 import com.amerikano.kut.ui.quietHeight
@@ -172,9 +173,14 @@ fun HandView(
                     val moving = dragged == card.id
                     HandCard(
                         card, cardW, position, at, moving, if (state.staggering) i * 30 else -1, i, selected = selected == card.id, onTray = card.id in onTray,
-                        isNew = card.id in state.fresh, hinted = card.id in hinted, hidden = card.id in flying, onTap = onTap,
+                        hinted = card.id in hinted, hidden = card.id in flying, onTap = onTap,
                     )
                 }
+            }
+            // Above the cards: when two have come at once, the second would cut the word on the first.
+            for (id in order) if (id in state.fresh && id !in flying && id != dragged && id != selected) {
+                val at = shown.places[id] ?: continue
+                Box(Modifier.offset(at.x.dp, at.y.dp).zIndex(1_000f).size(cardW, shown.cardH.dp)) { NewBadge(cardW, Modifier.align(shown.badgeOn(id) ?: return@Box)) }
             }
             for (c in shown.captions) Box(
                 Modifier.offset(c.at.x.dp, c.at.y.dp).zIndex(2_000f).size(c.width.dp, (HandLayout.CAPTION - 4).dp).background(Theme.feltEdge, RoundedCornerShape(50)).padding(horizontal = 6.dp),
@@ -200,7 +206,7 @@ private fun InsertionMark(at: Offset, height: Float) = Canvas(Modifier.offset((a
 @Composable
 private fun HandCard(
     card: Card, width: Dp, position: Animatable<Offset, AnimationVector2D>, target: Offset, dragged: Boolean, delay: Int, index: Int,
-    selected: Boolean, onTray: Boolean, isNew: Boolean, hinted: Boolean, hidden: Boolean, onTap: (Int) -> Unit,
+    selected: Boolean, onTray: Boolean, hinted: Boolean, hidden: Boolean, onTap: (Int) -> Unit,
 ) {
     val still = LocalReduceMotion.current
     val density = LocalDensity.current.density
@@ -224,7 +230,7 @@ private fun HandCard(
                 onClick { onTap(card.id); true }
             },
     ) {
-        CardView(card, width, selected = selected, inTray = onTray, isNew = isNew)
+        CardView(card, width, selected = selected, inTray = onTray)
         if (hinted) Box(Modifier.matchParentSize().border(6.dp, Theme.accent, RoundedCornerShape(width * 0.10f)).clearAndSetSemantics { })
     }
 }

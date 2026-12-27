@@ -206,6 +206,21 @@ class PlaysTheApp: XCTestCase {
         throw missing(key, line)
     }
 
+    /// Types into the only line there is. The button that goes with it stands below this line and may not be behind the keyboard.
+    func fill(_ text: String, for key: String, _ shot: String) throws {
+        func line(_ items: [Item]) -> Item? { items.last { $0.type == .textField } }
+        guard let before = line(look()) else { throw Stuck(description: "there is no line to type in") }
+        tap(before)
+        pause(1)
+        app.typeText(text)
+        pause(1)
+        picture(shot)
+        let items = look(), keyboard = app.keyboards.firstMatch, edge = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+        guard let after = line(items), let button = find(key, in: items) else { throw missing(key, #line) }
+        print("KEYBOARD: from \(edge) on, the line \(after.frame), the button \(button.frame)")
+        try check(after.frame.maxY <= button.frame.minY && button.frame.maxY <= edge, "the button for “\(text)” is not in sight above the keyboard")
+    }
+
     func wait(_ key: String, within seconds: Double = 30, line: UInt = #line) throws {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end { if says(key, look()) { return }; pause(0.4) }

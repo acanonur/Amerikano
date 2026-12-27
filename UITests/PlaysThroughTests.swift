@@ -3,21 +3,36 @@ import XCTest
 /// One person alone: the first day with the lesson, and a whole hand that follows every hint.
 @MainActor
 final class PlaysThroughTests: PlaysTheApp {
-    override var album: String { name.contains("WholeHand") ? "hand" : "first-day" }
+    override var album: String { name.contains("WholeHand") ? "hand" : name.contains("Keyboard") ? "keyboard" : "first-day" }
+
+    /// Her name on the first page, below the sign-in buttons, and the code of a table: the button that goes with it stays in sight
+    /// above the keyboard, also on the smallest phone.
+    func testTheKeyboardHidesNothing() throws {
+        open(fresh: true, with: ["-screenshot", "login", "-shotLang", "tr"])
+        try wait("login.guest", within: 90)
+        try fill("Nermin", for: "login.guest", "name")
+        open(fresh: true, with: ["-screenshot", "online-menu", "-shotLang", "tr"])
+        try press("online.joinRoom", within: 90)
+        pause(1)
+        try fill("pana7", for: "online.joinRoom", "code")
+        try check(app.textFields.firstMatch.value as? String == "PANA7", "the code is not in capitals")
+    }
 
     /// The first day: a guest, the whole lesson, three turns with a finger on the cards, out to the home screen and back,
     /// the app closed and opened again.
     func testLessonFirstTurnsAndComingBack() throws {
         open(fresh: true)
-        try press("login.guest", within: 90)
+        try wait("login.guest", within: 90)
+        try fill("Nermin", for: "login.guest", "first-page")
+        try press("login.guest")
         picture("home")
         try press("home.rename")
         pause(1.5)
-        app.typeText(" Nermin")                                 // the field is ready to type in
+        app.typeText(" H")                                      // the field is ready to type in
         picture("rename")
         try press("common.ok")
         pause(1)
-        try check(look().contains { $0.words.contains("Nermin") }, "the new name is not on the home screen")
+        try check(look().contains { $0.words.contains("Nermin H") }, "the new name is not on the home screen")
         try press("home.newGame")
         picture("new-game")
         try press("newgame.start")

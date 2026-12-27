@@ -66,7 +66,7 @@ private val Card.sign: String
 @Composable
 fun CardView(
     card: Card, width: Dp, modifier: Modifier = Modifier, faceDown: Boolean = false, selected: Boolean = false, inTray: Boolean = false,
-    isNew: Boolean = false, fourColor: Boolean = AppSettings.fourColorDeck, spoken: Boolean = true,
+    fourColor: Boolean = AppSettings.fourColorDeck, spoken: Boolean = true,
 ) {
     val hidden = faceDown || card.isHidden
     val measurer = rememberTextMeasurer(8)
@@ -78,9 +78,7 @@ fun CardView(
             .then(if (spoken) Modifier.semantics { contentDescription = name; if (onTray != null) stateDescription = onTray } else Modifier.clearAndSetSemantics { })
             .softShadow(width * 0.10f, if (selected) 0.36f else 0.18f, if (selected) 14.dp else 8.dp, 3.dp)
             .drawWithCache { cardFace(card, hidden, ink, selected, onTray != null, measurer) },
-    ) {
-        if (isNew && !hidden) Badge(L("hand.newBadge"), width, Modifier.align(Alignment.BottomCenter).offset(y = -width * 0.10f))
-    }
+    )
 }
 
 /** The only sign with two digits is drawn narrower, as on printed cards: otherwise the next card in the hand covers its 0. */
@@ -168,10 +166,10 @@ private fun crown(at: Offset, s: Size) = Path().apply {
 }
 
 @Composable
-private fun Badge(text: String, width: Dp, modifier: Modifier) {
+fun NewBadge(width: Dp, modifier: Modifier) {
     val shape = RoundedCornerShape(50)
-    Txt(text, Theme.text(with(LocalDensity.current) { max(17.dp, width * 0.18f).toSp() }, FontWeight.ExtraBold), Theme.onAccent,
-        modifier.clearAndSetSemantics { }.background(Theme.accent, shape).border(1.5.dp, Theme.cardEdge, shape).padding(horizontal = 8.dp, vertical = 1.dp), maxLines = 1)
+    Txt(L("hand.newBadge"), Theme.text(with(LocalDensity.current) { max(17.dp, width * 0.18f).toSp() }, FontWeight.ExtraBold), Theme.onAccent,
+        modifier.padding(horizontal = 3.dp).offset(y = -width * 0.10f).clearAndSetSemantics { }.background(Theme.accent, shape).border(1.5.dp, Theme.cardEdge, shape).padding(horizontal = 8.dp, vertical = 1.dp), maxLines = 1)
 }
 
 /** An empty place with a dashed line: here a card can come, or one is missing. */

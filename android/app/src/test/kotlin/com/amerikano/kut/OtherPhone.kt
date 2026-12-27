@@ -211,12 +211,18 @@ private class OtherPhone(private val me: String, private val folder: File) {
         /** Until this person has had one more turn. */
         suspend fun aTurn() {
             val before = turns
-            see("a turn of $me", 600) { turns > before && state.current != session.mySeat }
+            see("a turn of $me", 600) { goesOn() && turns > before && state.current != session.mySeat }
         }
 
         suspend fun waitForMyTurn() {
             plays = false
-            see("the turn of $me", 600) { state.current == session.mySeat && state.phase == Phase.draw && session.claimOffer == null }
+            see("the turn of $me", 600) { goesOn() && state.current == session.mySeat && state.phase == Phase.draw && session.claimOffer == null }
+        }
+
+        /** Without this a table that was closed by mistake would not be noticed: the clock of the referee plays for everybody. */
+        private fun goesOn(): Boolean {
+            check(session.tableProblem != TableProblem.HOST_LEFT) { "$me is told that the host has left, but nobody has" }
+            return true
         }
 
         fun leave() {

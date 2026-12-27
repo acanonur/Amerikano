@@ -128,8 +128,10 @@ rooms/*/views/* state.moves[].seat number
 rooms/*/views/* state.moves[].seq number
 rooms/*/views/* state.nextMeldID number
 rooms/*/views/* state.phase text
+rooms/*/views/* state.players[].away yes/no
 rooms/*/views/* state.players[].botLevel text
 rooms/*/views/* state.players[].claimsUsed number
+rooms/*/views/* state.players[].frozenJokers[] number
 rooms/*/views/* state.players[].handScores[] number
 rooms/*/views/* state.players[].hand[].id number
 rooms/*/views/* state.players[].hand[].rank number

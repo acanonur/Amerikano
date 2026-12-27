@@ -66,7 +66,6 @@ import com.amerikano.kut.ui.panel
 import com.amerikano.kut.ui.tappable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 private enum class Way { CREATE, JOIN }
 
@@ -128,7 +127,7 @@ fun OnlineScreen(onBack: () -> Unit, onLobby: (Lobby) -> Unit) {
 /** Table codes: capital letters and digits. */
 private val onlyCode = InputTransformation {
     val text = asCharSequence().toString()
-    val clean = text.filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT).take(8)
+    val clean = LobbyPolicy.tableCode(text)
     if (clean != text) { replace(0, length, clean); placeCursorAtEnd() }
 }
 

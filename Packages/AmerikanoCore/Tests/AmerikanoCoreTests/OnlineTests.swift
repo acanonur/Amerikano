@@ -61,6 +61,17 @@ final class OnlineTests: XCTestCase {
                        late.addingTimeInterval(LobbyPolicy.quickWaitAfterJoin))
     }
 
+    func testTheCodeIsFoundInWhatWasTypedOrPasted() {
+        for typed in ["PANA7", "pana7", " PANA7\n", "PANA 7", "pa-na/7", "Kod: PANA7", "Bir El Daha’da masama katıl! Kod: PANA7",
+                      "[27.12.2026 14:05] Anna: Join my table in Bir El Daha! Code: PANA7 \n", "Kod: PANA7 https://example.com/PANA hadi gel"] {
+            XCTAssertEqual(LobbyPolicy.tableCode(from: typed), "PANA7", typed)
+        }
+        XCTAssertEqual(LobbyPolicy.tableCode(from: "Pan"), "PAN", "not finished yet")
+        XCTAssertEqual(LobbyPolicy.tableCode(from: "PANA77"), "PANA77", "a letter too many stays in sight")
+        XCTAssertEqual(LobbyPolicy.tableCode(from: "PANA7777X"), "PANA7777", "but the field has an end")
+        XCTAssertEqual(LobbyPolicy.tableCode(from: " / "), "")
+    }
+
     func testBotNamesAreUniqueAndNeverTakenByPeople() {
         let names = LobbyPolicy.botNames(count: 3, avoiding: ["Ayşe", "Mehmet"], pool: LobbyPolicy.botNamePool)
         XCTAssertEqual(names.count, 3)

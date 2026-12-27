@@ -51,7 +51,7 @@ class RoomService : TableService {
     }
 
     override suspend fun joinRoom(code: String, user: AppUser, requireAlive: Boolean): Room {
-        val ref = rooms.document(code.trim().uppercase())
+        val ref = rooms.document(LobbyPolicy.tableCode(code))
         return transaction { tx ->
             val room = decode(tx.get(ref)) ?: throw RoomError.notFound
             if (room.seats.any { it.uid == user.uid }) return@transaction room
@@ -230,7 +230,7 @@ class RoomService : TableService {
         private fun expiry(seconds: Double = KEPT) = stamp(Clock.now() + seconds)
         private fun DocumentSnapshot.time(key: String): Double? = getTimestamp(key)?.let { it.seconds + it.nanoseconds / 1e9 - Clock.from1970 }
 
-        fun makeCode(): String = List(5) { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }.joinToString("")
+        fun makeCode(): String = List(5) { LobbyPolicy.codeLetters.random() }.joinToString("")
 
         private fun seatFields(seats: List<Seat>): Map<String, Any> = mapOf(
             "seats" to GameJson.encodeToString(seatList, seats), "memberUids" to seats.mapNotNull { it.uid }, "humanCount" to seats.count { !it.isBot },

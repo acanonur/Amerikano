@@ -47,6 +47,17 @@ public enum LobbyPolicy {
         min(maxPlayers, max(minPlayers, humans + max(0, bots)))
     }
 
+    /// The code of a table is five of these. No I, O, 0 and 1: they are easily mixed up.
+    public static let codeLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+    /// The code of a table out of what was typed or pasted. Messengers copy a whole message, so it may be a word of the invitation
+    /// ("Bir El Daha’da masama katıl! Kod: PANA7").
+    public static func tableCode(from typed: String) -> String {
+        let words = typed.split(whereSeparator: \.isWhitespace)
+        if let code = words.last(where: { $0.count == 5 && $0.allSatisfy(codeLetters.contains) }) { return String(code) }
+        return String(typed.filter { $0.isLetter || $0.isNumber }.uppercased().prefix(8))
+    }
+
     public static let botNamePool = ["Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif", "Burak", "Selin", "Can"]
 
     /// `count` computer names that nobody at the table already has. When the pool runs out the names are numbered.

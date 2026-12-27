@@ -334,6 +334,14 @@ def lesson():
     time.sleep(3)                                            # the cards are dealt
 
 
+def crash():
+    """What the phone wrote when the app closed itself or stood still, or None. Other programs do not count: on Android 7 the tool
+    that reads the screen falls over when the screen changes at that moment."""
+    log = adb("logcat", "-d", check=False).decode("utf8", "replace")
+    trouble = re.search(rf"AndroidRuntime: Process: {APP}\b|ANR in {APP}\b|>>> {APP} <<<", log)
+    return trouble and log[max(0, trouble.start() - 300):trouble.start() + 4000]
+
+
 def main(apk):
     adb("install", "-r", apk)
     adb("logcat", "-c", check=False)
@@ -363,11 +371,8 @@ def main(apk):
     print(f"the hand is over after {done['turns']} more turns of hers in {time.time() - began:.0f} seconds: {done['openings']} openings and "
           f"new groups, {done['added']} cards added to groups, {done['questions']} questions")
     scores_and_next_hand()
-    log = adb("logcat", "-d").decode("utf8", "replace")
-    trouble = [line for line in log.splitlines() if "FATAL EXCEPTION" in line or f"ANR in {APP}" in line]
-    if trouble:
-        i = log.index(trouble[0])
-        raise SystemExit(log[i:i + 4000])
+    if crash():
+        raise SystemExit(crash())
     print("The app starts, plays, saves, comes back and finishes a hand.")
 
 

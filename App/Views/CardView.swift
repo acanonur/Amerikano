@@ -1,7 +1,7 @@
 import SwiftUI
 import AmerikanoCore
 
-/// Kart yüzü. Büyük sol-üst köşe göstergesi, dört renkli deste, tepsi işareti, "yeni" rozeti,
+/// Kart yüzü. Büyük sol-üst köşe göstergesi, dört renkli deste, tepsi işareti,
 /// yasal hedef çerçevesi. Kartlar hiçbir zaman soluklaştırılmaz (DESIGN.md §3.5, §6.5).
 struct CardView: View {
     let card: Card
@@ -9,7 +9,6 @@ struct CardView: View {
     var faceDown = false
     var selected = false
     var inTray = false
-    var isNew = false
     /// A finger is carrying it.
     var raised = false
     var fourColor: Bool? = nil
@@ -19,7 +18,6 @@ struct CardView: View {
          faceDown: Bool = false,
          selected: Bool = false,
          inTray: Bool = false,
-         isNew: Bool = false,
          raised: Bool = false,
          fourColor: Bool? = nil) {
         self.card = card
@@ -27,7 +25,6 @@ struct CardView: View {
         self.faceDown = faceDown
         self.selected = selected
         self.inTray = inTray
-        self.isNew = isNew
         self.raised = raised
         self.fourColor = fourColor
     }
@@ -75,17 +72,6 @@ struct CardView: View {
             }
         }
         .frame(width: width, height: height)
-        .overlay(alignment: .bottom) {
-            if isNew && !hidden {
-                Text(L("hand.newBadge"))
-                    .font(.system(size: max(pt(17), width * 0.18), weight: .heavy, design: .rounded))
-                    .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, pt(8)).padding(.vertical, 2)
-                    .background(Capsule().fill(Theme.accent))
-                    .overlay(Capsule().strokeBorder(Theme.cardEdge, lineWidth: 1.5))
-                    .offset(y: -width * 0.10)
-            }
-        }
         .offset(y: selected ? -HandLayout.liftRoom : 0)
         .animation(Theme.anim(0.15), value: selected)
         .accessibilityElement(children: .ignore)

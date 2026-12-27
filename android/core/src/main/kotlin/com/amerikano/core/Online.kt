@@ -31,6 +31,17 @@ object LobbyPolicy {
 
     fun tableSize(humans: Int, bots: Int): Int = (humans + maxOf(0, bots)).coerceIn(minPlayers, maxPlayers)
 
+    /** The code of a table is five of these. No I, O, 0 and 1: they are easily mixed up. */
+    const val codeLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+    /**
+     * The code of a table out of what was typed or pasted. Messengers copy a whole message, so it may be a word of the invitation
+     * ("Bir El Daha’da masama katıl! Kod: PANA7").
+     */
+    fun tableCode(typed: String): String =
+        typed.split(Regex("\\s+")).lastOrNull { word -> word.length == 5 && word.all { it in codeLetters } }
+            ?: typed.filter { it.isLetterOrDigit() }.uppercase(Locale.ROOT).take(8)
+
     val botNamePool = listOf("Ayşe", "Mehmet", "Zeynep", "Kemal", "Elif", "Burak", "Selin", "Can")
 
     /** Computer names nobody at the table already has. When the pool runs out the names are numbered. */

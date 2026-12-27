@@ -327,7 +327,8 @@ Android: through the **internal test** in Play Console (section 9.2) or from And
 **With two phones, best one iPhone and one Android (this is the test that matters most):**
 
 * [ ] Random table: A taps *Find a Random Table*, B does the same within 10 s. B lands at A's table, both see two people. Play a hand.
-* [ ] Friends' table: A creates it, B joins with the code. Play a hand. Then the other way round, so that each phone was the host once.
+* [ ] Friends' table: A creates it and sends the invitation with WhatsApp; B copies the whole message, presses **Kodla Katıl / Join with a
+  Code** and pastes it: only the code stays in the field. Play a hand. Then the other way round, so that each phone was the host once.
 * [ ] B taps **Bildir / Report** next to A. A's name becomes "Oyuncu 2 / Player 2" on B's phone, the report is in Firestore → `reports`, and in
       B's settings A can be unblocked.
 * [ ] B leaves the running game from the menu: on A a computer takes the seat and the game goes on.
@@ -397,6 +398,9 @@ button yourself, for example to open both stores on the same day.
 * **Rejected?** Read the message, fix or answer, and submit again. Section 11 has the usual causes.
 * **Approved?** App Store: **Release This Version**. Google Play: *Publishing overview* → *Publish changes*. The store pages can take a few hours
   to appear.
+* Both store pages are there? Then put their two links behind the code in the invitation, so that a friend who does not have the game yet
+  can get it with one tap: `online.shareText` in `App/Localization/L10n.swift`, then `python3 Tools/make_android_strings.py`. It goes out with
+  the next update. The code is still found when the whole message is pasted.
 * Updates: change the code, raise the numbers (5.4, 6.2), build, upload, write what is new, submit again. A change of the rules has to go into
   **both** apps: they share tables. Release such an update in both stores at about the same time.
 

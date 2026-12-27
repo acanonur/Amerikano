@@ -66,7 +66,7 @@ Ayrıntılı adımlar `docs/RELEASE.md` §4 içinde. Özet:
 Masayı açan kişinin telefonu hakemdir (kuralları işletir, bilgisayar oyuncuları oynatır). Her oyuncuya `rooms/{kod}/views/{uid}` altında kendi elini içeren, rakip ellerini gizleyen görünüm yazılır; hamleler `actions` altına gider. Masalar ve görünümler `expireAt` alanı taşır; Firestore TTL ilkesi bunları kendiliğinden siler.
 
 - **Rastgele masa** (`Room.quick`): "Rastgele Masa Bul" açık bir masaya oturtur ya da 4 kişilik yeni masa açar. Masa 20 sn sonra (biri katılırsa en az 10 sn daha) ya da insanlarla dolunca kendiliğinden başlar; boş yerlere tek bir işlemle bilgisayar oturur.
-- **Arkadaşlarla masa:** masa kodu paylaşılır; masayı kuran kaç bilgisayarın oturacağını seçer (toplam 3–5 oyuncu).
+- **Arkadaşlarla masa:** masa kodu paylaşılır (gelen davet mesajının tamamı da yapıştırılabilir); masayı kuran kaç bilgisayarın oturacağını seçer (toplam 3–5 oyuncu).
 - **Giden / uzakta olan oyuncu:** ayrılanın yerine bilgisayar oturur (`Action.leaveTable`); süresi dolan oyuncu için hakem çekişi ve bir atışı oynar, arka arkaya ikinci kez dolarsa koltuk "uzakta" olur ve bilgisayar oynar, oyuncu dokununca geri döner (`Action.imBack`).
 - **Hakem:** her 10 sn'de `hostSeenAt` yazar; diğer telefonlar 45 sn haber gelmezse uyarır. Hakem oyundan çıkarsa oyun herkes için biter (sunucu tarafı hakem ayrı bir iştir). Oyun başlamadan ayrılırsa masa sıradaki kişiye devredilir. Hakemin telefonu uyursa (arama, arka plan) geçen süre kimsenin turundan düşmez.
 - **Tanımadığınız kişiler:** masada yalnızca ilk adlar görünür, yazışma yoktur, kaba adlar gizlenir (`NameRules`), "Bildir" hem size bildirir hem o kişiyi engeller. Bildirimlere 24 saat içinde bakın (`docs/RELEASE.md` §12).
@@ -77,6 +77,7 @@ Masayı açan kişinin telefonu hakemdir (kuralları işletir, bilgisayar oyuncu
 | --- | --- |
 | `ci.yml` | Her push: metinler, motor testleri, Firestore kural testleri, simülatör derlemesi, iPhone ve iPad üzerinde oynanan oyun (`UITests`), imzasız Release arşivi, `Tools/preflight.sh` |
 | `android.yml` | Motor testleri (kayıtlı oyunlar), sahte telefonlarla online oyunlar, her ekranın beş ekran boyutunda resmi, lint, mağaza paketi, gerçek Android 7 ve 16 üzerinde oynanan oyun, Google Play resimleri |
+| `online.yml` | Google'ın yerel Firebase öykünücüsünde, bizim `firestore.rules` ile: iki gerçek Android uygulaması aynı masada oynar, ayrıca bir iPhone uygulaması ile Android uygulamasının online kodu |
 | `layout-qa.yml` | iPhone SE, 16e (büyük harflerle de), Air ve iPad'de masa ve online ekranların fotoğrafları |
 | `screenshots.yml` | App Store resimleri (isteğe bağlı) |
 | `release.yml`, `release-android.yml` | İmzalı mağaza yapıları (elle başlatılır, anahtarlar GitHub Secrets içinde) |

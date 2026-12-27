@@ -24,6 +24,16 @@ struct HandLayout {
 
     static var liftRoom: CGFloat { pt(24) }
     static var captionBand: CGFloat { pt(30) }
+
+    /// Where "yeni" stands on a card: at the bottom in the middle, or at the left when the next card lies on top of it. Nil when the
+    /// next row or the name of a group hides the bottom.
+    func badge(on id: Int) -> Alignment? {
+        guard let f = frames[id] else { return nil }
+        let near = frames.values.filter { $0.intersects(f) }
+        if near.contains(where: { $0.minY > f.minY }) || captions.contains(where: { $0.frame.intersects(f) }) { return nil }
+        return near.contains { $0.minX > f.minX } ? .bottomLeading : .bottom
+    }
+
     /// The next card lies at most this far away (in card widths): the wider the better to tap, but it stays one hand of cards.
     static let widest: CGFloat = 0.86
     static let free = -1
@@ -370,6 +380,7 @@ struct HandView: View {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { i, c in
                     cardView(c, index: i, layout: display)
                 }
+                ForEach(newCards(ids), id: \.self) { newBadge(on: $0, layout: display) }
                 ForEach(Array(display.captions.enumerated()), id: \.offset) { _, cap in
                     Text(cap.text)
                         .font(Theme.label)
@@ -420,6 +431,23 @@ struct HandView: View {
         .zIndex(3000)
     }
 
+    private func newCards(_ ids: [Int]) -> [Int] {
+        ids.filter { arrange.newIDs.contains($0) && !flyingIDs.contains($0) && $0 != dragID && $0 != selectedID }
+    }
+
+    /// It lies above all cards: when two have come at once, the second would cut the word on the first.
+    @ViewBuilder
+    private func newBadge(on id: Int, layout: HandLayout) -> some View {
+        if let f = layout.frames[id], let place = layout.badge(on: id) {
+            NewBadge(cardW: cardW)
+                .frame(width: f.width, height: f.height, alignment: place)
+                .position(x: f.midX, y: f.midY)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .zIndex(1000)
+        }
+    }
+
     @ViewBuilder
     private func cardView(_ c: Card, index i: Int, layout: HandLayout) -> some View {
         let f = layout.frames[c.id] ?? .zero
@@ -431,7 +459,6 @@ struct HandView: View {
         CardView(c, width: cardW,
                  selected: selectedID == c.id,
                  inTray: trayIDs.contains(c.id),
-                 isNew: arrange.newIDs.contains(c.id),
                  raised: dragging)
             .overlay {
                 if hintIDs.contains(c.id), selectedID != c.id {              // the picked card has moved up and has its own frame
@@ -507,6 +534,23 @@ struct HandView: View {
             if best == nil || d < best!.1 { best = (k, d) }
         }
         return best?.0
+    }
+}
+
+/// "yeni" on a card that has just come.
+private struct NewBadge: View {
+    let cardW: CGFloat
+
+    var body: some View {
+        Text(L("hand.newBadge"))
+            .font(.system(size: max(pt(17), cardW * 0.18), weight: .heavy, design: .rounded))
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, pt(8)).padding(.vertical, 2)
+            .background(Capsule().fill(Theme.accent))
+            .overlay(Capsule().strokeBorder(Theme.cardEdge, lineWidth: 1.5))
+            .fixedSize()
+            .padding(.horizontal, pt(3))
+            .offset(y: -cardW * 0.10)
     }
 }
 

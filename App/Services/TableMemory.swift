@@ -37,8 +37,10 @@ final class TableMemory: ObservableObject {
         file.save(now)
     }
 
-    /// One person has one seat: the one at another table is given up.
+    /// One person has one seat: the one at another table is given up. The way back is no longer needed, and the home screen, which
+    /// stays alive behind the lobby, must stop looking: it would take the game that starts here for one without a referee.
     func sitDown(at code: String, uid: String) {
+        stopLooking()
         if let old = kept, old.code != code { giveUp(old) }
         keep(code: code, uid: uid)
     }

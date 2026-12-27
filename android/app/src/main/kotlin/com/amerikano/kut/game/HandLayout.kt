@@ -1,5 +1,6 @@
 package com.amerikano.kut.game
 
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import com.amerikano.kut.ui.CARD_ASPECT
 import kotlin.math.abs
@@ -25,6 +26,17 @@ class HandLayout private constructor(val cardW: Float) {
         private set
     var rowStep = 0f
         private set
+
+    /**
+     * Where "yeni" stands on a card: at the bottom in the middle, or at the left when the next card lies on top of it. Null when the
+     * next row or the name of a group hides the bottom.
+     */
+    fun badgeOn(id: Int): Alignment? {
+        val at = places[id] ?: return null
+        fun covers(p: Offset, width: Float) = p.x < at.x + cardW && p.x + width > at.x && p.y < at.y + cardH && p.y >= at.y
+        if (places.values.any { it.y > at.y && covers(it, cardW) } || captions.any { covers(it.at, it.width) }) return null
+        return if (places.values.any { it.x > at.x && covers(it, cardW) }) Alignment.BottomStart else Alignment.BottomCenter
+    }
 
     /** The card at this point: the one that lies on top. A finger that lands just beside a card means that card. */
     fun cardAt(p: Offset, order: List<Int>, selected: Int?): Int? {

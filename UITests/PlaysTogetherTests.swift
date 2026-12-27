@@ -86,14 +86,7 @@ final class PlaysTogetherTests: PlaysTheApp {
             let code = try hear("\(host) has opened a table", within: 240)
             try press("online.joinRoom")
             pause(1)
-            guard let field = look().last(where: { $0.type == .textField }) else { throw Stuck(description: "there is no place for the code") }
-            tap(field)
-            pause(1)
-            app.typeText(code.lowercased())
-            pause(1)
-            picture("code")
-            let keyboard = app.keyboards.firstMatch, join = find("online.joinRoom", in: look())
-            try check(join != nil && (!keyboard.exists || join!.frame.maxY <= keyboard.frame.minY), "the button is behind the keyboard")
+            try fill(code.lowercased(), for: "online.joinRoom", "code")
             try press("online.joinRoom")
         }
         try people(2)
