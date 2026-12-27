@@ -1,41 +1,236 @@
+# Temporary: does everything also work with Xcode 27 and on iOS 27?
 name: Mac commands (temporary)
-
-# What does Xcode show after "open Amerikano.xcodeproj" and after "open build/Amerikano.xcarchive"?
-on:
+'on':
   push:
-    branches: ["claude/**"]
-    paths: [".github/workflows/mac-commands.yml"]
-
+    branches:
+    - claude/**
+    paths:
+    - .github/workflows/mac-commands.yml
 permissions:
   contents: read
-
 jobs:
-  windows:
-    name: The windows of Xcode
-    runs-on: macos-26
-    timeout-minutes: 20
+  owner:
+    name: The commands with Xcode 27
+    runs-on: xcode-27
+    timeout-minutes: 45
     defaults:
       run:
-        shell: zsh {0}
+        shell: zsh -e {0}
     steps:
-      - name: Get past the first window, then open the project and an archive
-        run: |
-          mkdir -p ~/shots; shot() { screencapture -x ~/shots/$1.png; }
-          list() { osascript -e 'tell application "System Events" to tell process "Xcode"' -e 'set out to ""' -e 'repeat with w in windows' -e 'set out to out & "WINDOW " & (name of w as text) & linefeed' -e 'repeat with e in (entire contents of w)' -e 'try' -e 'set r to role of e as text' -e 'if r is in {"AXButton", "AXCheckBox", "AXStaticText", "AXPopUpButton", "AXRadioButton"} then' -e 'set v to ""' -e 'try' -e 'set v to value of e as text' -e 'end try' -e 'set n to ""' -e 'try' -e 'set n to name of e as text' -e 'end try' -e 'set out to out & r & " | " & n & " | " & v & linefeed' -e 'end if' -e 'end try' -e 'end repeat' -e 'end repeat' -e 'return out' -e 'end tell' 2>&1 | head -90; }
-          brew install xcodegen > /dev/null 2>&1; git clone -q https://github.com/acanonur/Amerikano.git ~/BirElDaha; cd ~/BirElDaha; xcodegen generate
-          # An archive as xcodebuild writes it, with an empty app.
-          A=build/Amerikano.xcarchive; P=$A/Products/Applications/Amerikano.app; mkdir -p $P $A/dSYMs
-          for f in $P/Info.plist; do /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.amerikano.kut" -c "Add :CFBundleShortVersionString string 1.0" -c "Add :CFBundleVersion string 1" -c "Add :CFBundleExecutable string Amerikano" -c "Add :CFBundleName string Amerikano" -c "Add :CFBundlePackageType string APPL" $f; done
-          /usr/libexec/PlistBuddy -c "Add :ArchiveVersion integer 2" -c "Add :Name string Amerikano" -c "Add :SchemeName string Amerikano" -c "Add :CreationDate date $(date '+%a %b %d %T %Z %Y')" -c "Add :ApplicationProperties dict" -c "Add :ApplicationProperties:ApplicationPath string Applications/Amerikano.app" -c "Add :ApplicationProperties:CFBundleIdentifier string com.amerikano.kut" -c "Add :ApplicationProperties:CFBundleShortVersionString string 1.0" -c "Add :ApplicationProperties:CFBundleVersion string 1" -c "Add :ApplicationProperties:Architectures array" -c "Add :ApplicationProperties:Architectures:0 string arm64" $A/Info.plist; plutil -p $A/Info.plist
-          open -a Xcode; sleep 25; shot 1-first; echo "=== first window"; list
-          osascript -e 'tell application "Xcode" to activate' -e 'tell application "System Events" to tell process "Xcode"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if (role of e as text) is "AXCheckBox" and (value of e as integer) is 1 and (enabled of e) then click e' -e 'end try' -e 'end repeat' -e 'end tell'; sleep 2; shot 2-nothing-ticked; echo "=== without components"; list
-          osascript -e 'tell application "System Events" to tell process "Xcode"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if (role of e as text) is "AXButton" then' -e 'set n to name of e as text' -e 'if n contains "Install" or n contains "Continue" or n contains "Get Started" or n contains "Done" then click e' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'; sleep 20; shot 3-after; echo "=== afterwards"; list
-          open $A; sleep 25; shot 4-archive; echo "=== archive"; list
-          open Amerikano.xcodeproj; sleep 60; shot 5-project; echo "=== project"; list | head -40
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: xcode-windows
-          path: ~/shots
-          retention-days: 3
+    - name: What is on this Mac
+      run: |
+        sw_vers; ls -d /Applications/Xcode*.app; xcodebuild -version; swift --version; xcodebuild -showsdks | grep -i 'ios '; xcrun simctl list runtimes; xcrun simctl list devices available | head -40; mkdir -p ~/shots
+    - name: Part 1
+      run: |
+        set -x
+        brew install xcodegen
+        git clone https://github.com/acanonur/Amerikano.git ~/BirElDaha
+        cd ~/BirElDaha
+        xcodegen generate && open Amerikano.xcodeproj
+    - name: Two Firebase files (made up), the newer one counts
+      run: |
+        for id in old new; do
+          f=~/Downloads/GoogleService-Info.plist; [[ $id == new ]] && f="$HOME/Downloads/GoogleService-Info (1).plist"
+          /usr/libexec/PlistBuddy -c "Add :CLIENT_ID string 123456789012-$id.apps.googleusercontent.com" -c "Add :REVERSED_CLIENT_ID string com.googleusercontent.apps.123456789012-$id" -c "Add :BUNDLE_ID string com.amerikano.kut" -c "Add :PROJECT_ID string bir-el-daha" -c "Add :GOOGLE_APP_ID string 1:123456789012:ios:0123456789abcdef" -c "Add :GCM_SENDER_ID string 123456789012" -c "Add :API_KEY string AIzaMadeUpForTheTestOnly00000000000000" "$f"; sleep 2
+        done
+        ls -la ~/Downloads/
+    - name: Part 2, everything but signing
+      run: |
+        set -x
+        cd ~/BirElDaha
+        echo "DEVELOPMENT_TEAM = ABCDE12345" > Config/Local.xcconfig
+        cp "$(ls -t ~/Downloads/GoogleService-Info*.plist | head -1)" App/GoogleService-Info.plist
+        echo "GOOGLE_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
+        echo "GOOGLE_REVERSED_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
+        export NAME='Ayşe & Oğlu / O'\''Neill' EMAIL='test@example.com' REGION='Europe (eur3)'
+        perl -pi -e 's/\{\{DEVELOPER_NAME\}\}/$ENV{NAME}/g; s/\{\{CONTACT_EMAIL\}\}/$ENV{EMAIL}/g; s/\{\{FIRESTORE_REGION\}\}/$ENV{REGION}/g' docs/*.html docs/store/LISTING.md docs/store/PLAY_LISTING.md
+        xcodegen generate
+        set +x
+        cat Config/Local.xcconfig; git status --short; grep -h "Oğlu" docs/privacy.html docs/store/LISTING.md | head -2; python3 Tools/check_store_listing.py --release | tail -1
+        xcodebuild archive -project Amerikano.xcodeproj -scheme Amerikano -configuration Release -destination 'generic/platform=iOS' -archivePath build/Amerikano.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=1 > ~/archive.log 2>&1 || { grep -E 'error:' ~/archive.log | sort -u | head -40; exit 1; }
+        tail -3 ~/archive.log
+        Tools/preflight.sh build/Amerikano.xcarchive/Products/Applications/Amerikano.app --release
+        open build/Amerikano.xcarchive
+        sleep 45; screencapture -x ~/shots/organizer.png || true
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: shots-27
+        path: ~/shots
+        retention-days: 3
+  engine-tests:
+    name: Engine tests with Xcode 27
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+    - name: Toolchain versions
+      shell: bash
+      run: |
+        sw_vers
+        xcodebuild -version
+        swift --version
+    - name: Run AmerikanoCore tests
+      shell: bash
+      working-directory: Packages/AmerikanoCore
+      run: |
+        set -o pipefail
+        swift test -c release -Xswiftc -enable-testing 2>&1 | tail -n 150
+  plays:
+    name: Plays ${{ matrix.what }} on iOS 27
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - what: the first day on the smallest iPhone
+          folder: iphone-first-day
+          device: iPhone SE \(3rd generation\)
+          tests: testLessonFirstTurnsAndComingBack testTheKeyboardHidesNothing
+        - what: a whole hand on an iPhone
+          folder: iphone-hand
+          device: iPhone 1[67]e
+          tests: testAWholeHandWithHints
+        - what: the first day on an iPad
+          folder: ipad-first-day
+          device: iPad \(A16\)
+          tests: testLessonFirstTurnsAndComingBack
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install XcodeGen
+      run: brew install xcodegen
+    - name: Generate Xcode project
+      run: xcodegen generate
+    - name: Choose the simulator and start it
+      shell: bash
+      env:
+        DEVICE: ${{ matrix.device }}
+      run: |
+        # Xcode no longer has this one ready, but the newest system still runs on it.
+        if [[ $DEVICE == "iPhone SE"* ]]; then
+          xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
+        fi
+        id=$(xcrun simctl list devices available -j | python3 -c '
+        import json, re, sys
+        found = [(system, d["name"], d["udid"]) for system, devices in json.load(sys.stdin)["devices"].items() if "iOS" in system
+                 for d in devices if re.fullmatch(sys.argv[1], d["name"])]
+        print(max(found)[2])' "$DEVICE")
+        echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+        xcrun simctl boot "$id"
+    - name: Build
+      shell: bash
+      run: |
+        set -o pipefail
+        xcodebuild build-for-testing \
+          -project Amerikano.xcodeproj -scheme Amerikano \
+          -destination "id=$SIMULATOR" \
+          -derivedDataPath build/DerivedData \
+          CODE_SIGNING_ALLOWED=NO \
+          -quiet 2>&1 | tee build.log || {
+            echo "================ ERRORS ================"
+            grep -nE "error:" build.log | sort -u | head -80
+            exit 1
+          }
+    - name: Play
+      shell: bash
+      env:
+        TESTS: ${{ matrix.tests }}
+        FOLDER: ${{ matrix.folder }}
+      run: |
+        mkdir -p "build/plays/$FOLDER"
+        log="build/plays/$FOLDER.log"
+        sed -n '/<TestAction/,/>/p' Amerikano.xcodeproj/xcshareddata/xcschemes/Amerikano.xcscheme
+        xcrun simctl bootstatus "$SIMULATOR" -b | tail -1
+        options=$(xcodebuild -help 2>&1 || true)
+        quick=()                                    # a full diagnosis of the Mac after a failure takes many minutes
+        if [[ $options == *-collect-test-diagnostics* ]]; then quick=(-collect-test-diagnostics never); fi
+        only=(); for test in $TESTS; do only+=("-only-testing:AmerikanoUITests/PlaysThroughTests/$test"); done
+        TEST_RUNNER_PICTURES="$PWD/build/plays/$FOLDER" xcodebuild test-without-building \
+          -project Amerikano.xcodeproj -scheme Amerikano -destination "id=$SIMULATOR" -derivedDataPath build/DerivedData \
+          -parallel-testing-enabled NO "${only[@]}" "${quick[@]}" > "$log" 2>&1 &
+        run=$!
+        # xcodebuild 26 does not always end after a failed test: one minute after the last line of the tests it is stopped.
+        while kill -0 $run 2>/dev/null; do
+          sleep 5
+          if grep -qE "^Test Suite '(Selected|All) tests' (passed|failed)" "$log"; then
+            for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do kill -0 $run 2>/dev/null || break; sleep 5; done
+            if kill $run 2>/dev/null; then echo "xcodebuild had to be stopped"; fi
+            break
+          fi
+        done
+        result=0
+        wait $run || result=$?
+        grep -E "^(PLAYED|READ)|Test Case .*(passed|failed)|error:|\*\* TEST" "$log" | cut -c1-3000 || true
+        if [ $result = 143 ] && grep -qE "^Test Suite '(Selected|All) tests' passed" "$log"; then result=0; fi
+        exit $result
+    - name: What the app was doing if it closed itself
+      if: failure()
+      run: sleep 20; python3 Tools/crash_reports.py
+    - name: What SwiftUI complained about while it was played
+      if: always()
+      continue-on-error: true
+      timeout-minutes: 3
+      run: |
+        xcrun simctl spawn "$SIMULATOR" log show --last 20m --style compact --predicate 'process == "Amerikano" AND
+          (eventMessage CONTAINS "cycle detected" OR eventMessage CONTAINS "Modifying state during view update" OR
+           eventMessage CONTAINS "Publishing changes from within view updates" OR eventMessage CONTAINS "multiple times per frame")' \
+          | cut -c1-300 | sort -k 3 | uniq -c -f 2 | sort -rn | head -30
+    - name: The sounds it has made
+      timeout-minutes: 3
+      run: |
+        heard=$(xcrun simctl spawn "$SIMULATOR" log show --last 20m --style compact --predicate 'subsystem == "sounds"' \
+          | grep -o 'heard [a-z_]*' | sort | uniq -c)
+        echo "$heard"
+        for sound in card_slide card_place your_turn; do
+          grep -q "$sound" <<< "$heard" || { echo "::error::$sound was never played"; exit 1; }
+        done
+    - name: Upload the pictures
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: plays27-${{ matrix.folder }}
+        path: build/plays
+        if-no-files-found: ignore
+  capture:
+    name: Screens on ${{ matrix.device }}, iOS 27
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+        - iphone-16e
+        - ipad-13
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install XcodeGen
+      run: brew install xcodegen
+    - name: Generate Xcode project
+      run: xcodegen generate
+    - name: Build (Debug, iOS Simulator)
+      shell: bash
+      run: |
+        set -o pipefail
+        xcodebuild build \
+          -project Amerikano.xcodeproj -scheme Amerikano \
+          -destination 'generic/platform=iOS Simulator' \
+          -configuration Debug \
+          -derivedDataPath build/DerivedData \
+          CODE_SIGNING_ALLOWED=NO \
+          -quiet 2>&1 | tee build.log || { grep -nE "error:" build.log | sort -u | head -80; exit 1; }
+    - name: Capture the game table and the online lobbies
+      shell: bash
+      env:
+        SHOT_DEVICES: ${{ matrix.device }}
+        SHOT_LANGS: tr en
+        SHOT_ONCE: '1'
+        SHOT_SCREENS: login tutorial lesson-2 lesson-3 lesson-4-done lesson-5 lesson-6 lesson-6-done lesson-7 first-turn first-play first-wins question opening arrange new-group leave flight-draw flight-open flight-throw hint marked help goal scores groups lay-off late table table-3 table-5 result result-5 won scores-5 hand-5 game-over over-5 time-tray time-panel time-up home-continue home-table newgame settings lobby-quick lobby-quick-host lobby-friends-host online-menu online-guest
+      run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
+    - name: Upload pictures
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: layout27-${{ matrix.device }}
+        path: qa
+        if-no-files-found: warn
