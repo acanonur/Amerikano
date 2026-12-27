@@ -108,9 +108,9 @@ else
 fi
 # The paste-ready store texts too (character limits are always checked, placeholders only with --release).
 if python3 "$ROOT/Tools/check_store_listing.py" $( [ "$RELEASE" = 1 ] && echo --release ) >/tmp/listing_check.txt 2>&1; then
-  ok "docs/store/LISTING.md fits the App Store limits"
+  ok "the texts in docs/store/LISTING.md and PLAY_LISTING.md fit the limits of both stores"
 else
-  bad "docs/store/LISTING.md: $(grep -E '^\s+- ' /tmp/listing_check.txt | head -3 | tr '\n' ' ')"
+  bad "store texts: $(grep -E '^\s+- ' /tmp/listing_check.txt | head -3 | tr '\n' ' ')"
 fi
 
 echo

@@ -12,13 +12,14 @@ repository; if you add ads, purchases, chat or analytics later, revisit every se
 
 | Field | Value |
 | --- | --- |
-| Name | `Bir El Daha: Amerikano Küt` (if taken, see `docs/RELEASE.md` → “Name is taken”) |
+| Name | `Bir El Daha: Amerikano Küt` (if taken, see `docs/RELEASE.md` §1) |
 | Primary language | Turkish |
 | Bundle ID | the one you registered (default `com.amerikano.kut`) |
 | SKU | any private id, e.g. `birelDaha-ios-001` |
 | Primary category | Games → Card (second subcategory: Board). **Not** Casino |
 | Content rights | “Does your app contain, show or access third-party content?” → **No** |
 | Made for Kids | **No** (do not select the Kids category) |
+| License agreement | Leave Apple’s standard one. The app’s own terms (`terms.html`) are accepted on its sign-in screen |
 
 ## 2. Pricing and availability
 
@@ -33,15 +34,15 @@ repository; if you add ads, purchases, chat or analytics later, revisit every se
 | Question | Answer | Why |
 | --- | --- | --- |
 | Parental controls / Age assurance | No | |
-| Unrestricted web access | No | The app only opens its own privacy and support pages in Safari. |
+| Unrestricted web access | No | The app only opens its own terms, privacy and support pages in Safari. |
 | Messaging and chat | **No** | There is no chat. |
-| User-generated content | **No** | Players only see each other’s display names, also at random tables with strangers; there is no posting. *(If you want to be conservative, “Yes” does not raise the rating: it is listed in the 4+ tier. The app already has report + contact features for that case, which matters more now that random tables seat strangers together.)* |
+| User-generated content | **Yes** | Strangers at a random table see each other’s display names. That is very little, but saying so is the safe answer: Google gets the same one, the app has everything Apple’s rule 1.2 asks for (terms, filter, report, block, contact), and [Apple lists it in the 4+ tier](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/), so the rating should stay at 4+. |
 | Advertising | No | |
 | Shared location | No | |
 | Profanity or crude humor, horror/fear, alcohol/tobacco/drugs, sexual content or nudity, medical/wellness, all violence questions, guns/weapons | None / No | |
 | Gambling (real money) | **No** | No betting, no money, no chips. |
 | Simulated gambling | **No** | A card game with scores, no wagering. |
-| Contests | None | No rankings, prizes or tournaments. |
+| Contests | None | Points inside one game only; no leaderboards, prizes or tournaments. |
 | Loot boxes | No | |
 
 Expected result: **4+**. (Some regions apply their own rules for card games; if Apple later asks, the answer is above: no betting
@@ -58,7 +59,7 @@ of any kind.)
 | Contact Info → **Name** | Yes | App Functionality | Yes | No |
 | Contact Info → **Email Address** | Yes | App Functionality | Yes | No |
 | Identifiers → **User ID** | Yes | App Functionality | Yes | No |
-| User Content → **Gameplay Content** | Yes | App Functionality | Yes | No |
+| User Content → **Gameplay Content** (moves at an online table, reports about a player) | Yes | App Functionality | Yes | No |
 
 *Data Not Collected* (answer “No” to everything else): location, contacts, photos/videos, audio, health, financial,
 browsing/search history, purchases, usage data, diagnostics, sensitive info, device ID/advertising ID.
@@ -66,7 +67,7 @@ browsing/search history, purchases, usage data, diagnostics, sensitive info, dev
 The same declaration is built into the app in `App/PrivacyInfo.xcprivacy`. The Firebase and Google Sign-In SDKs ship their own
 privacy manifests; Xcode merges them when you archive (Xcode → Product → Archive → Generate Privacy Report shows the result).
 
-**Privacy Policy URL:** `https://acanonur.github.io/Amerikano/privacy.html` (see `docs/RELEASE.md`, “Web pages”).
+**Privacy Policy URL:** `https://acanonur.github.io/Amerikano/privacy.html` (see `docs/RELEASE.md` §3).
 
 Version 1.0 ships with online play, so use the table above. Only if you ever ship a build **without** online play (no Firebase),
 answer **Data Not Collected** for everything and delete the four
@@ -110,6 +111,6 @@ Choose **Manually release this version** for the first release so you can check 
 * [ ] Build selected (the one you uploaded and tested through TestFlight)
 * [ ] Screenshots for iPhone (6.9″ or 6.3″) and iPad (13″), in Turkish and English if you added English
 * [ ] All text fields from `docs/store/LISTING.md` filled in, with no `{{PLACEHOLDERS}}` left
-* [ ] Privacy Policy URL and Support URL open in a browser
+* [ ] Privacy Policy, Support and terms pages open in a browser
 * [ ] App Privacy published, age rating done, export compliance done, EU trader status done
 * [ ] Review notes pasted, contact details filled in

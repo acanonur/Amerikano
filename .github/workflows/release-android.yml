@@ -1,0 +1,87 @@
+name: App bundle for Google Play
+
+# Builds and signs the file for Google Play on GitHub's computers, for people without Android Studio (docs/RELEASE.md section 6.3).
+# It does not upload anything: download the file from the run's page and drop it into Play Console yourself.
+# It has NOT been run with real keys: if a step fails, its log says why.
+#
+# Start it from the Actions tab ("Run workflow"). That works once this file is on the default branch (main).
+#
+# Repository secrets (Settings > Secrets and variables > Actions > New repository secret):
+#   ANDROID_KEYSTORE_B64       your upload key file as base64 (macOS: `base64 -i upload.jks | pbcopy`)
+#   ANDROID_KEYSTORE_PASSWORD  its password
+#   ANDROID_KEY_ALIAS          the name of the key in it, e.g. upload
+#   ANDROID_KEY_PASSWORD       the password of the key (often the same)
+#   GOOGLE_SERVICES_JSON_B64   google-services.json as base64. Required: version 1.0 ships with online play.
+# Optional repository variable: ALLOW_OFFLINE_RELEASE = 1 to build an offline-only app on purpose.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, e.g. 1.0 (empty = the version in android/app/build.gradle.kts)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    name: Build and sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+      ALLOW_OFFLINE_RELEASE: ${{ vars.ALLOW_OFFLINE_RELEASE }}
+      INPUT_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the secrets exist
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_B64" ]      || missing="$missing ANDROID_KEYSTORE_B64"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ]         || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ]      || missing="$missing ANDROID_KEY_PASSWORD"
+          [ -n "$SERVICES_B64" ] || [ "$ALLOW_OFFLINE_RELEASE" = "1" ] || missing="$missing GOOGLE_SERVICES_JSON_B64"
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing (see the top of .github/workflows/release-android.yml)"; exit 1; fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Write the keys
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/keystore.properties
+          if [ -n "$SERVICES_B64" ]; then printf '%s' "$SERVICES_B64" | base64 --decode > android/app/google-services.json; fi
+
+      - name: Build
+        working-directory: android
+        # Google Play accepts every number only once; the number of this run always grows.
+        run: |
+          ./gradlew :app:lintRelease :app:bundleRelease --no-configuration-cache --console=plain \
+            -PversionCode="$GITHUB_RUN_NUMBER" ${INPUT_VERSION:+-PversionName="$INPUT_VERSION"}
+
+      - name: Final check (strict)
+        run: python3 Tools/preflight_android.py android/app/build/outputs/bundle/release/app-release.aab --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bir-el-daha-${{ github.run_number }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 7
+
+      - name: Remove the keys
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/keystore.properties android/app/google-services.json
