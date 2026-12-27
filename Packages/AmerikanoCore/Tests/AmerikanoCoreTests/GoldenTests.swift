@@ -185,6 +185,9 @@ final class GoldenTests: XCTestCase {
         lines.append("timeout \(tracker.missedTurns(0)) \(s.players[0].isAway) \(Golden.digest(Golden.text(s)))")
         s.replaceWithBot(seat: 0)
         lines.append("left \(s.players[0].isBot) \(s.players[0].uid ?? "-") \(s.log.last ?? "")")
+        for name in ["Ayşe", "Göktuğ", "Nigâr", "Nazife", "Amina", "Musiker", "Pınar Işık", "Dick Got", "GÖT", "S1KTİR git", "Orospuçocuğu", "ｆｕｃｋ you", "a.q", "A Q", "Pic\u{200D}", "çok $hit"] {
+            lines.append("name \(name) \(NameRules.isPolite(name))")
+        }
         try check(lines, "lobby.txt")
     }
 }

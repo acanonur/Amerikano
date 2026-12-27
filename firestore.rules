@@ -58,7 +58,7 @@ service cloud.firestore {
       }
     }
 
-    // Player reports ("Bu oyuncuyu bildir"): anybody signed in can send one, nobody can read them from the app.
+    // Player reports ("Bildir ve engelle"): anybody signed in can send one, nobody can read them from the app.
     // The app owner reads them in the Firebase console.
     match /reports/{id} {
       allow create: if signedIn() && request.resource.data.reporterUid == request.auth.uid;

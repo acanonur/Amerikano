@@ -34,7 +34,7 @@ class ClientSession(
     init {
         service.listenView(code, uid) { s ->
             s.players.firstOrNull { it.uid == uid }?.let { mySeat = it.id }
-            state = s
+            state = adopt(s)
             refreshOffer(s)
         }
         service.listenRoom(code) { roomChanged(it) }
@@ -89,9 +89,8 @@ class ClientSession(
     override fun undo() { banner = CoachMessage("coach.noUndoOnline") }
 
     override fun report(seat: Int) {
-        val p = state?.players?.getOrNull(seat) ?: return
-        val reported = p.uid ?: return
-        if (reported != uid) service.inBackground { report(code, uid, reported, p.name) }
+        val (reported, name) = block(seat) ?: return
+        service.inBackground { report(code, uid, reported, name) }
     }
 
     override fun close() {

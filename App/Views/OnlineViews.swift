@@ -161,7 +161,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     private var ticker: Task<Void, Never>?
     private var tickCount = 0
     private var requeuing = false
-    /// Random tables that were given up on (the host went quiet): not worth trying again right away.
+    /// Random tables that were given up on (see `moveOn`): not worth trying again right away.
     private var givenUp = Set<String>()
     private var retryStartAfter = Date.distantPast
     private var startFailures = 0
@@ -209,6 +209,8 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
             started = ClientSession(service: service, code: r.code, uid: user.uid)
             return
         }
+        // Somebody she has blocked sat down at this random table: she waits at another one.
+        if r.quick, r.status == "lobby", r.humans.contains(where: { $0.uid != user.uid && Blocked.has($0.uid) }) { return moveOn() }
         // Host of a random table: somebody sat down, so give them a moment before the computers fill the rest.
         if somebodyJoined, isHost, r.quick, let current = r.startsAt {
             let next = LobbyPolicy.startDate(afterJoinAt: Date(), current: current)
@@ -222,6 +224,15 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     /// The table vanished from under us. At a random table that just means: look for another one.
     private func roomGone() {
         if room.quick { requeue() } else { closed = true }
+    }
+
+    /// Not a good random table to wait at: leaves it and looks for another one.
+    private func moveOn() {
+        guard !requeuing, started == nil, !starting else { return }
+        let code = room.code, uid = user.uid, svc = service
+        givenUp.insert(code)
+        Task { await svc.leaveRoom(code: code, uid: uid) }
+        requeue()
     }
 
     private func requeue() {
@@ -267,10 +278,7 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
             }
         } else if room.quick, room.status == "lobby", Date().timeIntervalSince(lastBeatArrived) > ClientSession.hostSilenceLimit {
             // The person who opened this random table has gone quiet (app closed, no network): sit down somewhere else.
-            let code = room.code, uid = user.uid, svc = service
-            givenUp.insert(code)
-            Task { await svc.leaveRoom(code: code, uid: uid, isHost: false) }
-            requeue()
+            moveOn()
         }
     }
 
@@ -285,18 +293,26 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
         Task { await svc.setMaxPlayers(code: code, seats) }
     }
 
-    /// "Bu oyuncuyu bildir": only another human can be reported.
+    /// The name as this phone shows it (see `Blocked`).
+    func name(_ seat: Seat) -> String {
+        guard seat.uid != user.uid, Blocked.hides(seat.name, of: seat.uid) else { return seat.name }
+        return Blocked.standIn(seat: room.seats.firstIndex(of: seat) ?? 0)
+    }
+
+    /// "Bildir ve engelle": only another human can be reported. At a random table she moves to another one at once.
     func report(_ seat: Seat) {
         guard let reported = seat.uid, reported != user.uid else { return }
-        let code = room.code, me = user.uid, name = seat.name
-        let svc = service
-        Task { await svc.report(code: code, reporterUid: me, reportedUid: reported, reportedName: name) }
+        let code = room.code, me = user.uid, svc = service
+        Blocked.add(reported, name: name(seat))
+        Task { await svc.report(code: code, reporterUid: me, reportedUid: reported, reportedName: seat.name) }
+        objectWillChange.send()          // the name disappears
+        if room.quick { moveOn() }
     }
 
     /// Starts the game: the empty seats are filled with computers in one step (see `RoomService.beginPlaying`).
     /// `manual` = the host pressed the button; the automatic start of a random table retries quietly.
     func start(manual: Bool = true) {
-        guard isHost, started == nil, !starting else { return }
+        guard isHost, started == nil, !starting, !requeuing else { return }
         starting = true
         let svc = service, code = room.code, me = user
         Task {
@@ -323,10 +339,9 @@ final class LobbyModel: ObservableObject, Identifiable, Hashable {
     func leave() {
         ticker?.cancel()
         guard live, started == nil, !starting else { return }
-        let code = room.code, uid = user.uid, host = isHost
-        let svc = service
+        let code = room.code, uid = user.uid, svc = service
         svc.stopListening()
-        Task { await svc.leaveRoom(code: code, uid: uid, isHost: host) }
+        Task { await svc.leaveRoom(code: code, uid: uid) }
     }
 }
 
@@ -372,7 +387,7 @@ struct LobbyView: View {
             }
             Button(L("common.cancel"), role: .cancel) {}
         } message: { seat in
-            Text(L("report.body", seat.name))
+            Text(L("report.body", model.name(seat)))
         }
         .alert(noticeTitle, isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
             Button(L("common.ok"), role: .cancel) {}
@@ -513,7 +528,7 @@ struct LobbyView: View {
     private func personRow(_ seat: Seat) -> some View {
         HStack(spacing: Theme.M.s) {
             HStack(spacing: Theme.M.s) {
-                Text(seat.name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                Text(model.name(seat)).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
                 if seat.uid == model.user.uid {
                     Text(L("common.you")).font(Theme.label).foregroundStyle(Theme.inkSoft)
                 }
@@ -524,21 +539,22 @@ struct LobbyView: View {
             }
             .accessibilityElement(children: .combine)
 
-            // Other people's names are visible to strangers, so every other human can be reported
+            // Other people's names are visible to strangers, so every other human can be reported and blocked
             // (App Store guideline 1.2). The report goes to the app owner, see RoomService.report.
             if let uid = seat.uid, uid != model.user.uid {
-                Menu {
-                    Button(L("report.action"), role: .destructive) {
-                        reportTarget = seat
-                        showReportDialog = true
-                    }
+                Button {
+                    reportTarget = seat
+                    showReportDialog = true
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: pt(22), weight: .bold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: Theme.M.minTap, height: Theme.M.minTap)
+                    Text(L("report.action")).font(Theme.label).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, Theme.M.m)
+                        .frame(minHeight: pt(44))
+                        .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.canvasDeep))
+                        .frame(minHeight: Theme.M.minTap)
+                        .contentShape(Rectangle())
                 }
-                .accessibilityLabel(L("report.menuLabel", seat.name))
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("report.menuLabel", model.name(seat)))
             }
         }
         .padding(.horizontal, Theme.M.m)

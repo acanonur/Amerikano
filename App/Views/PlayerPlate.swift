@@ -11,7 +11,8 @@ struct PlayerPlate: View {
     /// Two lines instead of three (short phones).
     let compact: Bool
 
-    static func height(compact: Bool) -> CGFloat { compact ? pt(60) : pt(88) }
+    /// Two or three lines of text, whatever size the letters have on this phone.
+    static func height(compact: Bool) -> CGFloat { compact ? pt(8 + 52 * Theme.letters) : pt(12 + 78 * Theme.letters) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 0 : pt(2)) {
@@ -36,7 +37,7 @@ struct PlayerPlate: View {
                     Spacer(minLength: 0)
                 }
             }
-            lastLine.frame(height: pt(24), alignment: .leading)
+            lastLine.frame(height: pt(24 * Theme.letters), alignment: .leading)
         }
         .foregroundStyle(Theme.onFelt)
         .padding(.vertical, pt(4)).padding(.horizontal, pt(8))
@@ -117,11 +118,11 @@ struct CardChip: View {
 
     var body: some View {
         Text(card.isJoker ? "★" : card.label)
-            .font(.system(size: pt(17), weight: .bold, design: .rounded))
+            .font(Theme.small.weight(.bold))
             .foregroundStyle(Theme.suitColor(card.suit?.rawValue, fourColor: settings.fourColorDeck))
             .lineLimit(1).fixedSize()
             .padding(.horizontal, pt(5))
-            .frame(height: pt(22))
+            .frame(height: pt(22 * Theme.letters))
             .background(RoundedRectangle(cornerRadius: pt(5), style: .continuous).fill(.white))
             .accessibilityLabel(L10n.cardName(card))
     }

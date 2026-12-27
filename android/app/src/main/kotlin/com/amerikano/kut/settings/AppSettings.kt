@@ -11,7 +11,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.amerikano.core.Action
 import com.amerikano.core.BotLevel
+import com.amerikano.core.GameJson
 import com.amerikano.kut.text.L10n
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 enum class CardScale(val titleKey: String, val hand: Dp, val meld: Dp, val tray: Dp) {
     normal("settings.cardNormal", 96.dp, 64.dp, 84.dp),
@@ -41,6 +44,7 @@ enum class AppLanguage { system, tr, en }
 object AppSettings {
     private var store: SharedPreferences? = null
     private val saved = ArrayList<Saved<*>>()          // must come before the settings below
+    private val names = MapSerializer(String.serializer(), String.serializer())
 
     var cardScale by Saved(CardScale.normal, { p, k -> p.enum<CardScale>(k) }, { e, k, v -> e.putString(k, v.name) }, "cardScale")
     var fourColorDeck by flag("fourColorDeck", true)
@@ -56,6 +60,11 @@ object AppSettings {
     var gameLength by number("gameLength", 4)
     /** "Do you want it?" for every thrown card, not only for the useful ones. */
     var askEveryCard by flag("askEveryCard", false)
+    /** People she has reported (see `Blocked`): account → the name at that time. */
+    var blocked by Saved<Map<String, String>>(
+        emptyMap(), { p, k -> p.getString(k, null)?.let { runCatching { GameJson.decodeFromString(names, it) }.getOrNull() } },
+        { e, k, v -> e.putString(k, GameJson.encodeToString(names, v)) }, "blocked",
+    )
 
     fun load(context: Context) {
         store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)

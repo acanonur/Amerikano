@@ -68,11 +68,13 @@ import com.amerikano.kut.ui.LocalReduceMotion
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
+import com.amerikano.kut.ui.quietHeight
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private const val RAIL = 8f
+/** The line above the cards, for letters of normal size. */
 private const val HEADER = 28f
 
 private fun captionOf(g: HandGroup, hand: List<Card>): String? {
@@ -91,14 +93,14 @@ private fun layoutOf(hand: List<Card>, state: HandState, room: Int, width: Float
     }, width - 2 * RAIL, cardW)
 }
 
-/** Height of the hand once it holds `room` cards, whether they are arranged in groups or not. */
-fun handHeight(hand: List<Card>, state: HandState, room: Int, width: Float, cardW: Float): Float {
+/** Height of the hand once it holds `room` cards, whether they are arranged in groups or not. `font`: the letter size of this phone. */
+fun handHeight(hand: List<Card>, state: HandState, room: Int, width: Float, cardW: Float, font: Float): Float {
     val later = List(maxOf(0, room - hand.size)) { Card(-10 - it, com.amerikano.core.Suit.SPADES, 2) }
-    return layoutOf(hand + later, state, room, width, cardW).height + HEADER + 2 * RAIL
+    return layoutOf(hand + later, state, room, width, cardW).height + HEADER * font + 2 * RAIL
 }
 
 /** Height of a free hand of `n` cards, for the worst case the table has to be ready for. */
-fun handHeight(n: Int, width: Float, cardW: Float): Float = HandLayout.plain(List(n) { it }, n, width - 2 * RAIL, cardW).height + HEADER + 2 * RAIL
+fun handHeight(n: Int, width: Float, cardW: Float, font: Float): Float = HandLayout.plain(List(n) { it }, n, width - 2 * RAIL, cardW).height + HEADER * font + 2 * RAIL
 
 /**
  * Her cards. A tap picks a card, a movement of the finger moves it to another place; a drag can never lose, play or throw a
@@ -127,7 +129,7 @@ fun HandView(
     val now by rememberUpdatedState(Now(layout, order, hand, selected, onTap))
 
     Column(modifier.width(width).background(Theme.feltDeep, RoundedCornerShape(M.radiusPanel)).padding(RAIL.dp)) {
-        Txt(L("hand.title", hand.size), Theme.label, Theme.onFelt, Modifier.height(HEADER.dp).semantics { heading() }, maxLines = 1)
+        Txt(L("hand.title", hand.size), Theme.label, Theme.onFelt, Modifier.height((HEADER * LocalDensity.current.fontScale).dp).semantics { heading() }, maxLines = 1)
         Box(
             Modifier.size(inner.dp, layout.height.dp).semantics { isTraversalGroup = true }.pointerInput(state) {
                 coroutineScope {
@@ -164,7 +166,7 @@ fun HandView(
             cards.forEachIndexed { i, card ->
                 key(card.id) {
                     val at = shown.places[card.id] ?: Offset.Zero
-                    val position = positions.getOrPut(card.id) { Animatable(at, Offset.VectorConverter) }
+                    val position = remember { positions.getOrPut(card.id) { Animatable(at, Offset.VectorConverter) } }
                     val moving = dragged == card.id
                     HandCard(
                         card, cardW, position, at, moving, if (state.staggering) i * 30 else -1, i, selected = selected == card.id, onTray = card.id in onTray,
@@ -244,14 +246,14 @@ fun HandToolbar(
     } else Row(modifier, horizontalArrangement = Arrangement.spacedBy(M.s)) { first(); second(); rest() }
 }
 
-fun toolbarHeight(twoRows: Boolean): Dp = if (twoRows) M.buttonQuiet * 2 + M.s else M.buttonQuiet
+fun toolbarHeight(twoRows: Boolean, button: Float): Float = if (twoRows) button * 2 + M.s.value else button
 
 /** `menu`: opens a choice, shown by a small arrow. */
 @Composable
 private fun RowScope.Tool(text: String, wide: Boolean, menu: Boolean = false, onClick: () -> Unit) =
-    AppButton(ButtonKind.QUIET, Modifier.weight(1f).height(M.buttonQuiet), onClick = onClick) { ink ->
+    AppButton(ButtonKind.QUIET, Modifier.weight(1f).height(quietHeight()), side = 6.dp, onClick = onClick) { ink ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            FitText(text, if (wide) Theme.button else Theme.label, ink, Modifier.weight(1f, fill = false), maxLines = 2, least = 0.8f)
+            FitText(text, if (wide) Theme.button else Theme.label, ink, Modifier.weight(1f, fill = false), maxLines = 2, least = 0.7f)
             if (menu) Glyph(Glyph.DOWN, 16.dp, ink)
         }
     }

@@ -120,6 +120,7 @@ object Account {
                 RoomService().deleteUserData(account.uid)
                 account.delete().await()
                 store?.edit { remove(NAME + account.uid); remove(GUEST) }
+                Blocked.clear()
                 GameStore.clear()
                 user = null
             } catch (e: Exception) { error = Backend.explain(e) } finally { deleting = false }

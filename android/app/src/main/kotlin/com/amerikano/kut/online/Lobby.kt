@@ -42,7 +42,7 @@ class Lobby(
 
     private var ticks = 0
     private var searching = false
-    /** Random tables whose host went quiet: not worth trying again right away. */
+    /** Random tables that were given up on (see `moveOn`): not worth trying again right away. */
     private val givenUp = HashSet<String>()
     private var retryAfter = Double.NEGATIVE_INFINITY
     private var failures = 0
@@ -73,6 +73,8 @@ class Lobby(
             started = ClientSession(service, new.code, user.uid, gameScope())
             return
         }
+        // Somebody she has blocked sat down at this random table: she waits at another one.
+        if (new.quick && new.status == "lobby" && new.people.any { it.uid != user.uid && Blocked.has(it.uid) }) return moveOn()
         // Host of a random table: somebody sat down, so give them a moment before the computers fill the rest.
         val planned = new.startsAt
         if (somebodyJoined && isHost && new.quick && planned != null) {
@@ -83,6 +85,15 @@ class Lobby(
 
     /** The table vanished. At a random table that just means: look for another one. */
     private fun tableGone() { if (room.quick) lookAgain() else closed = true }
+
+    /** Not a good random table to wait at: leaves it and looks for another one. */
+    private fun moveOn() {
+        if (searching || started != null || starting) return
+        val code = room.code
+        givenUp.add(code)
+        service.inBackground { leaveRoom(code, user.uid) }
+        lookAgain()
+    }
 
     private fun lookAgain() {
         if (searching || started != null) return
@@ -115,10 +126,7 @@ class Lobby(
             } else if (!starting && Clock.now() >= retryAfter && LobbyPolicy.shouldStart(Clock.now(), at, room.people.size, room.maxPlayers)) start(byHand = false)
         } else if (room.quick && room.status == "lobby" && Clock.now() - lastBeatArrived > ClientSession.HOST_SILENCE) {
             // The person who opened this random table has gone quiet (app closed, no network): sit down somewhere else.
-            val code = room.code
-            givenUp.add(code)
-            service.inBackground { leaveRoom(code, user.uid) }
-            lookAgain()
+            moveOn()
         }
     }
 
@@ -131,15 +139,21 @@ class Lobby(
         service.inBackground { setMaxPlayers(code, seats) }
     }
 
+    /** The name as this phone shows it (see `Blocked`). */
+    fun name(seat: Seat): String = if (seat.uid != user.uid && Blocked.hides(seat.name, seat.uid)) Blocked.standIn(room.seats.indexOf(seat).coerceAtLeast(0)) else seat.name
+
+    /** "Report and block". At a random table she moves to another one at once. */
     fun report(seat: Seat) {
-        val reported = seat.uid ?: return
+        val reported = seat.uid?.takeIf { it != user.uid } ?: return
         val code = room.code
-        if (reported != user.uid) service.inBackground { report(code, user.uid, reported, seat.name) }
+        Blocked.add(reported, name(seat))
+        service.inBackground { report(code, user.uid, reported, seat.name) }
+        if (room.quick) moveOn()
     }
 
     /** `byHand`: the host pressed the button. The automatic start of a random table retries quietly, but not for ever. */
     fun start(byHand: Boolean = true) {
-        if (!isHost || started != null || starting) return
+        if (!isHost || started != null || starting || searching) return
         starting = true
         scope.launch {
             try {

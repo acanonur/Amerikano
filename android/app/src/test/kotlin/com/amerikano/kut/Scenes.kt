@@ -3,6 +3,8 @@
 package com.amerikano.kut
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import com.amerikano.core.GameState
@@ -22,6 +25,7 @@ import com.amerikano.kut.game.TutorialScreen
 import com.amerikano.kut.online.Account
 import com.amerikano.kut.online.AppUser
 import com.amerikano.kut.online.Backend
+import com.amerikano.kut.online.Blocked
 import com.amerikano.kut.online.Lobby
 import com.amerikano.kut.online.Room
 import com.amerikano.kut.online.Seat
@@ -40,7 +44,6 @@ import com.amerikano.kut.text.L
 import com.amerikano.kut.text.L10n
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
 import kotlin.coroutines.CoroutineContext
 
 private fun says(text: String) = SemanticsMatcher("says '$text'") { node ->
@@ -53,18 +56,32 @@ private fun ComposeUiTest.buttons(text: String) = onAllNodes(hasClickAction() an
 /** Is there something to press whose words (or spoken words) contain `text`? */
 fun ComposeUiTest.offers(text: String): Boolean = buttons(text).fetchSemanticsNodes().isNotEmpty()
 
+/** Lets time go by in small steps, so that whatever waits for something else gets its turn. */
+fun ComposeUiTest.pass(ms: Long) {
+    var left = ms
+    while (left > 0) { waitForIdle(); mainClock.advanceTimeBy(minOf(left, 100)); left -= 100 }
+    waitForIdle()
+}
+
 /** Presses it, wherever it is (also further down on a long page). */
 fun ComposeUiTest.press(text: String) {
     check(offers(text)) { "no button '$text'" }
     buttons(text)[0].performSemanticsAction(SemanticsActions.OnClick)
-    mainClock.advanceTimeBy(1_500)
+    pass(1_500)
+}
+
+/** Rolls a long page until it can be seen. */
+fun ComposeUiTest.rollTo(text: String) {
+    check(offers(text)) { "no button '$text'" }
+    buttons(text)[0].performScrollTo()
+    pass(300)
 }
 
 /** Puts a finger on it. `corner`: near the upper left corner, the part of a card that the next card does not cover. */
 fun ComposeUiTest.touch(text: String, corner: Boolean = false) {
     check(offers(text)) { "no button '$text'" }
     buttons(text)[0].performTouchInput { click(if (corner) Offset(width * 0.15f, height * 0.2f) else center) }
-    mainClock.advanceTimeBy(200)
+    pass(200)
 }
 
 /** A place in the app, and what has to be pressed to get there. */
@@ -81,6 +98,12 @@ class Scenes {
         val session by lazy { HostSession(state(), 0, scope = frozen) }
         return Scene(name, { GameScreen(session, {}, {}) }, act)
     }
+
+    /** Here the game is alive: it asks her about the thrown card and waits for the answer. */
+    private fun asking(name: String) = Scene(name, {
+        val scope = rememberCoroutineScope()
+        GameScreen(remember { HostSession(demo.question(), 0, scope = scope) }, {}, {})
+    }) { check(offers(L("claim.take"))) { "she is not asked" } }
 
     private fun guest() { Account.continueAsGuest(her) }
     private fun member() { Account.user = AppUser("me", her, isGuest = false) }
@@ -100,10 +123,12 @@ class Scenes {
         Scene("04-new-game", { NewGameScreen({}, {}) }),
         Scene("05-new-game-more", { NewGameScreen({}, {}) }) { press(L("newgame.advanced")) },
         Scene("06-rules", { RulesScreen {} }),
-        Scene("07-settings", { SettingsScreen {} }),
+        Scene("07-settings", { remember { Blocked.clear() }; SettingsScreen {} }),
         Scene("08-menu", { guest(); Nav.home(); App() }) { press(L("home.rename")) },
         Scene("09-tutorial", { TutorialScreen {} }),
         Scene("10-tutorial-goal", { TutorialScreen {} }) { press("7"); press(L("common.next")) },
+        Scene("11-settings-blocked", { remember { Blocked.clear(); Blocked.add("somebody", "Kemal") }; SettingsScreen {} }) { rollTo(L("settings.unblock")) },
+        Scene("12-settings-end", { remember { Blocked.clear() }; SettingsScreen {} }) { rollTo(L("settings.terms")) },
     )
     val online = listOf(
         Scene("40-online", { member(); Backend.isConfigured = true; OnlineScreen({}, {}) }),
@@ -120,7 +145,7 @@ class Scenes {
         table("20-first-turn") { demo.firstTurn() },
         table("21-first-play") { demo.firstPlay() },
         table("22-first-play-card", { press("10") }) { demo.firstPlay() },
-        table("23-question") { demo.question() },
+        asking("23-question"),
         table("24-opening-ready") { demo.opening() },
         table("25-tray", { press(L("game.showOpening")) }) { demo.opening() },
         table("26-tray-empty", { press(L("game.arrangeMyself")) }) { demo.opening() },

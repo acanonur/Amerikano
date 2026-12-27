@@ -7,7 +7,10 @@ import com.amerikano.core.Bot
 import com.amerikano.core.GameState
 import com.amerikano.core.LobbyPolicy
 import com.amerikano.core.Phase
+import com.amerikano.core.PlayerState
 import com.amerikano.core.RuleConfig
+import com.amerikano.core.applying
+import com.amerikano.kut.online.Blocked
 import com.amerikano.kut.online.Lobby
 import com.amerikano.kut.online.Room
 import com.amerikano.kut.session.ClientSession
@@ -26,6 +29,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -44,7 +48,8 @@ class OnlineTest {
     private fun online(test: suspend TestScope.() -> Unit) = runTest {
         Clock.now = { 800_000_000 + currentTime / 1000.0 }
         net = FakeNet(scope())
-        try { test() } finally { open.forEach { it.coroutineContext[Job]?.cancel() } }
+        Blocked.clear()                                  // all pretended phones share one list; nobody can block themselves
+        try { test() } finally { open.forEach { it.coroutineContext[Job]?.cancel() }; Blocked.clear() }
     }
 
     private fun TestScope.scope() = CoroutineScope(StandardTestDispatcher(testScheduler) + Job()).also { open += it }
@@ -54,16 +59,19 @@ class OnlineTest {
         assertTrue("$what did not happen within $seconds s", done())
     }
 
+    /** Changes with every move. */
+    private fun GameState.position() = listOf(handIndex, phase.ordinal, current, moves?.lastOrNull()?.seq)
+
     /** Somebody who holds the phone and plays sensibly, seeing only what their own phone shows. */
     private fun TestScope.person(session: GameSession, thinking: Long = 1_500, claims: Boolean = true) = scope().launch {
-        var seen = -1
+        var seen: List<Int?>? = null
         while (isActive) {
             delay(thinking)
             session.claimOffer?.let { session.answerClaim(claims && it.id % 2 == 0) }
             val s = session.state ?: continue
-            if (s.phase == Phase.gameOver || s.eventSeq == seen) continue
-            if (s.phase == Phase.handOver) { session.submit(Action.NextHand); seen = s.eventSeq; continue }
-            if (s.current == session.mySeat && s.players[session.mySeat].hand.isNotEmpty()) { session.submit(Bot.nextAction(s, session.mySeat)); seen = s.eventSeq }
+            if (s.phase == Phase.gameOver || s.position() == seen) continue
+            if (s.phase == Phase.handOver) { session.submit(Action.NextHand); seen = s.position(); continue }
+            if (s.current == session.mySeat && s.players[session.mySeat].hand.isNotEmpty()) { session.submit(Bot.nextAction(s, session.mySeat)); seen = s.position() }
         }
     }
 
@@ -94,6 +102,7 @@ class OnlineTest {
         person(host); person(guest)
         waitFor(4 * 3_600, "the end of the game") { host.state!!.phase == Phase.gameOver && guest.state!!.phase == Phase.gameOver }
         assertEquals(host.state!!.players.map { it.totalScore }, guest.state!!.players.map { it.totalScore })
+        assertTrue("two people who play are not played for", host.state!!.players.none { it.isAway })
         waitFor(5, "the table is closed") { net.rooms.values.single().status == "finished" }
         assertNull("the end of a game is no problem", guest.tableProblem)
     }
@@ -110,7 +119,7 @@ class OnlineTest {
             looked += 1
             for (p in s.players) if (p.uid != uid) assertTrue("cards of ${p.name} were sent to $uid", p.hand.all { it.id < 0 })
             assertTrue("the deck was sent to $uid", s.deck.all { it.id < 0 })
-            assertTrue("the seed was sent to $uid", s.seed == 0uL)
+            assertNull("the seed was sent to $uid", s.seed)
         }
         assertTrue("enough positions looked at: $looked", looked > 100)
     }
@@ -173,22 +182,45 @@ class OnlineTest {
         assertTrue(host.state!!.current == guest.mySeat)
     }
 
+    /** Ayla (host) has drawn and holds a seven that Beren needs; a computer that has no use for it sits between them. */
+    private suspend fun TestScope.sevenToThrow(): Pair<GameSession, GameSession> {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val room = a.createRoom(a.user, RuleConfig(), 3, isPublic = false, quick = false)
+        b.joinRoom(room.code, b.user)
+        a.beginPlaying(room.code, "Ayla")
+        val players = listOf(
+            PlayerState(0, "Ayla", uid = "Ayla", isBot = false, turnsTaken = 1), PlayerState(1, "Zeynep", isBot = true, turnsTaken = 1), PlayerState(2, "Beren", uid = "Beren", isBot = false, turnsTaken = 1),
+        )
+        val state = deal(
+            players, contract = 0, deck = "2h", thrown = "13d",
+            hands = mapOf(0 to "7s 1s 3h 5h 9d 11h 12d 2c 4c 6d 8c 10c 13h", 1 to "1h 1h 2d 2d 11c 11c 12h 12h 13c 13c 9c 9c 4h", 2 to "7h 7c 1d 3s 5d 9h 11s 12c 2s 4d 8h 10d 13s"),
+        ).applying(Action.DrawDeck, 0)
+        val host = HostSession(state, 0, a, room.code, "Ayla", scope = scope())
+        val guest = ClientSession(b, room.code, "Beren", scope())
+        waitFor(3, "the first position") { guest.state != null }
+        host.submit(Action.Discard(state.players[0].hand.first { it.rank == 7 }.id))
+        waitFor(3, "the question") { guest.claimOffer != null }
+        return host to guest
+    }
+
     @Test fun `a thrown card is offered to the person who can use it`() = online {
-        val (host, guest) = friendsTable(seats = 3)
-        person(host, claims = false)
-        val helper = person(guest, thinking = 700)
-        var offers = 0
-        repeat(6_000) {
-            val offer = guest.claimOffer
-            if (offer != null) {
-                offers += 1
-                assertEquals("there is a clock, because others are waiting", LobbyPolicy.claimWindow, offer.seconds)
-                waitFor(LobbyPolicy.claimWindow.toInt() + 2, "the question goes away") { guest.claimOffer?.id != offer.id }
-            }
-            if (offers >= 5) { helper.cancel(); return@online }
-            delay(250)
-        }
-        throw AssertionError("only $offers offers")
+        val (host, guest) = sevenToThrow()
+        val offer = guest.claimOffer!!
+        assertEquals(7, offer.card.rank)
+        assertEquals("there is a clock, because others are waiting", LobbyPolicy.claimWindow, offer.seconds)
+        assertNull("the one who threw it is not asked", host.claimOffer)
+        guest.answerClaim(true)
+        assertNull(guest.claimOffer)
+        waitFor(5, "the card arrives, and one from the deck with it") { guest.state!!.players[2].hand.size == 15 }
+        assertEquals(3, guest.state!!.players[2].hand.count { it.rank == 7 })
+        assertEquals("the computer in between has not lost its turn", 1, host.state!!.current)
+    }
+
+    @Test fun `an offer that nobody answers goes away and the game goes on`() = online {
+        val (host, guest) = sevenToThrow()
+        waitFor(LobbyPolicy.claimWindow.toInt() + 2, "the question goes away") { guest.claimOffer == null }
+        waitFor(20, "the computer has played") { host.state!!.current == 2 }
+        assertEquals(13, guest.state!!.players[2].hand.size)
     }
 
     @Test fun `a random table whose host vanished is left for another one`() = online {
@@ -230,6 +262,71 @@ class OnlineTest {
         val (host, guest) = friendsTable(seats = 3)
         host.report(guest.mySeat); guest.report(host.mySeat); guest.report(guest.mySeat)
         delay(1_000)
-        assertEquals(listOf("Ayla" to "Beren", "Beren" to "Ayla"), net.reports.toList())
+        assertEquals(listOf("Ayla: Beren (Beren)", "Beren: Ayla (Ayla)"), net.reports.toList())
+    }
+
+    // MARK: Blocked people and rude names
+
+    @Test fun `a random table with a blocked person is left out`() = online {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.quickMatch(a.user))
+        Blocked.add("Ayla", "Ayla")
+        val second = lobby(b, b.quickMatch(b.user))
+        assertNotEquals("a table of their own", first.room.code, second.room.code)
+        assertTrue(second.isHost)
+    }
+
+    @Test fun `when a blocked person sits down at her random table she moves to another one`() = online {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.quickMatch(a.user))
+        delay(2_000)
+        val old = first.room.code
+        Blocked.add("Beren", "Beren")
+        val second = lobby(b, b.quickMatch(b.user))
+        assertEquals("Beren knows nothing about it", old, second.room.code)
+        waitFor(5, "another table") { first.room.code != old }
+        assertEquals(listOf("Ayla"), first.room.people.map { it.name })
+        waitFor(5, "Beren keeps the old table") { second.isHost && second.room.people.size == 1 }
+        waitFor(LobbyPolicy.quickWait.toInt() + 15, "both games") { first.started != null && second.started != null }
+    }
+
+    @Test fun `reporting somebody at a random table leads to another table`() = online {
+        val a = net.phone("Ayla"); val b = net.phone("Beren")
+        val first = lobby(a, a.quickMatch(a.user))
+        val second = lobby(b, b.quickMatch(b.user))
+        delay(1_000)
+        val old = second.room.code
+        second.report(second.room.seats.single { it.uid == "Ayla" })
+        waitFor(5, "another table") { second.room.code != old }
+        assertEquals(listOf("Beren: Ayla (Ayla)"), net.reports.toList())
+        assertEquals(mapOf("Ayla" to "Ayla"), Blocked.people)
+        assertTrue("Ayla waits on", first.room.code == old && first.room.people.size == 1)
+    }
+
+    @Test fun `a rude name is hidden on the other phones and reported as it is`() = online {
+        val (host, guest) = friendsTable(seats = 3, people = listOf("Ayla", "S1ktir"))
+        val seat = guest.mySeat
+        val shown = Blocked.standIn(seat)
+        assertEquals(shown, host.state!!.players[seat].name)
+        assertEquals("everybody sees their own name", "S1ktir", guest.state!!.players[seat].name)
+        host.report(seat)
+        delay(500)
+        assertEquals(listOf("Ayla: S1ktir (S1ktir)"), net.reports.toList())
+        assertEquals("the list in the settings does not show it either", mapOf("S1ktir" to shown), Blocked.people)
+        guest.close()
+        waitFor(10, "a computer sits down") { host.state!!.players[seat].isBot }
+        assertEquals("the computer that takes over does not bring the name back", shown, host.state!!.players[seat].name)
+    }
+
+    @Test fun `a blocked name disappears at once and only on this phone`() = online {
+        val (host, guest) = friendsTable(seats = 3)
+        guest.report(host.mySeat)
+        assertEquals(Blocked.standIn(host.mySeat), guest.state!!.players[host.mySeat].name)
+        person(host); person(guest)
+        delay(60_000)
+        assertTrue("the game goes on", host.state!!.moves!!.size > 8)
+        assertEquals("it stays hidden", Blocked.standIn(host.mySeat), guest.state!!.players[host.mySeat].name)
+        assertEquals("Ayla", host.state!!.players[host.mySeat].name)
+        assertTrue("the name is still sent to everybody", net.sent.all { "\"Ayla\"" in it.second })
     }
 }

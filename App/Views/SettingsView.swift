@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var showTutorial = false
     @State private var showRules = false
     @State private var showDeleteAccount = false
+    @State private var blocked = Blocked.people
 
     private let sampleCards: [Card] = [
         Card(id: 1001, suit: .spades, rank: 1),
@@ -80,6 +81,24 @@ struct SettingsView: View {
                           selection: $settings.hapticsOn)
             }
 
+            // People she has reported. Only there when there is somebody to unblock.
+            if !blocked.isEmpty {
+                ShellSection(title: L("settings.blocked")) {
+                    Text(L("settings.blockedDetail")).font(Theme.body).foregroundStyle(Theme.inkSoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(blocked.sorted { ($0.value, $0.key) < ($1.value, $1.key) }, id: \.key) { uid, name in
+                        HStack(spacing: Theme.M.m) {
+                            Text(name).font(Theme.bodyStrong).foregroundStyle(Theme.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button(L("settings.unblock")) { Blocked.remove(uid); blocked = Blocked.people }
+                                .buttonStyle(QuietButtonStyle())
+                                .frame(width: pt(176))
+                                .accessibilityLabel(L("settings.unblock") + ", " + name)
+                        }
+                    }
+                }
+            }
+
             // Only people with an online account have anything to delete (guests keep a name on this phone only).
             if let u = auth.user, !u.isGuest {
                 ShellSection(title: L("settings.account")) {
@@ -94,6 +113,8 @@ struct SettingsView: View {
                 Button { showTutorial = true } label: { Text(L("settings.tutorialAgain")) }
                     .buttonStyle(SecondaryButtonStyle())
                 Button { showRules = true } label: { Text(L("settings.rules")) }
+                    .buttonStyle(SecondaryButtonStyle())
+                Button { openURL(AppLinks.terms) } label: { Text(L("settings.terms")) }
                     .buttonStyle(SecondaryButtonStyle())
                 Button { openURL(AppLinks.privacyPolicy) } label: { Text(L("settings.privacy")) }
                     .buttonStyle(SecondaryButtonStyle())

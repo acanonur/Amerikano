@@ -133,6 +133,8 @@ class GoldenTest {
         }
         s = s.withBotAt(0)
         out.add("left ${s.players[0].isBot} ${s.players[0].uid ?: "-"} ${s.log.last()}")
+        for (name in listOf("Ayşe", "Göktuğ", "Nigâr", "Nazife", "Amina", "Musiker", "Pınar Işık", "Dick Got", "GÖT", "S1KTİR git", "Orospuçocuğu",
+            "ｆｕｃｋ you", "a.q", "A Q", "Pic\u200D", "çok \$hit")) out.add("name $name ${NameRules.isPolite(name)}")
         assertEquals(lines("lobby.txt").joinToString("\n"), out.joinToString("\n"))
     }
 

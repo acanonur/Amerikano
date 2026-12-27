@@ -1,5 +1,8 @@
 package com.amerikano.core
 
+import java.text.Normalizer
+import java.util.Locale
+
 /** How a table is put together and when it starts. Times are in seconds. Must match `LobbyPolicy` in Swift. */
 object LobbyPolicy {
     const val minPlayers = 3
@@ -89,4 +92,26 @@ fun GameState.afterTimeout(seat: Int, tracker: AwayTracker): GameState? {
         try { s = s.applying(action, seat); played = true } catch (_: GameError) { }
     }
     return if (played) s else null
+}
+
+/**
+ * Names are the only thing strangers can show each other at a table. Rude ones are not shown (the apps put "Player 2"
+ * there). Must match `NameRules` in Swift.
+ */
+object NameRules {
+    /** Bad wherever they stand in a word, and bad only as a word of their own (many real names contain these). */
+    private val anywhere = listOf("orospu", "orosbu", "siktir", "sikerim", "sikey", "sikis", "sikik", "yarrak", "amcik", "gotveren",
+        "pezevenk", "fuck", "nigger", "nigga", "faggot", "asshole")
+    private val alone = setOf("sik", "got", "pic", "pust", "amk", "aq", "ibne", "gavat", "kavat", "kaltak", "kahpe", "surtuk",
+        "fahise", "yarak", "cunt", "bitch", "whore", "slut", "shit", "pussy", "porn", "porno", "penis",
+        "vagina", "vajina", "rape", "rapist", "hitler", "nazi")
+    private val lookalikes = mapOf('ı' to 'i', '0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '@' to 'a', '$' to 's', '!' to 'i')
+
+    fun isPolite(name: String): Boolean {
+        // "S1KTİR" is read as "siktir": plain letters, no accents, no capitals, digits as the letters they stand for.
+        val plain = Normalizer.normalize(name, Normalizer.Form.NFKD)
+            .filter { it.category != CharCategory.NON_SPACING_MARK && it.category != CharCategory.FORMAT }.lowercase(Locale.ROOT)
+        val words = plain.map { lookalikes[it] ?: it }.joinToString("").split(Regex("[^a-z]+"))
+        return words.none { word -> word in alone || anywhere.any { it in word } }
+    }
 }

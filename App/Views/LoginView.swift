@@ -64,13 +64,18 @@ struct LoginView: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
 
-                        Button { openURL(AppLinks.privacyPolicy) } label: {
-                            Text(L("settings.privacy")).underline()
+                        VStack(spacing: 0) {
+                            Text(L("login.terms"))
+                                .font(Theme.label)
+                                .foregroundStyle(Theme.inkSoft)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: Theme.M.xl) { legalLinks }
+                                VStack(spacing: 0) { legalLinks }
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .font(Theme.body)
-                        .foregroundStyle(Theme.primary)
-                        .frame(minHeight: Theme.M.minTap)
+                        .padding(.top, Theme.M.s)
 
                         if auth.busy {
                             HStack(spacing: Theme.M.s) {
@@ -90,5 +95,18 @@ struct LoginView: View {
                isPresented: Binding(get: { auth.errorMessage != nil }, set: { if !$0 { auth.errorMessage = nil } })) {
             Button(L("common.ok"), role: .cancel) {}
         } message: { Text(auth.errorMessage ?? "") }
+    }
+
+    @ViewBuilder
+    private var legalLinks: some View {
+        link(L("settings.terms"), AppLinks.terms)
+        link(L("settings.privacy"), AppLinks.privacyPolicy)
+    }
+
+    private func link(_ title: String, _ url: URL) -> some View {
+        Button { openURL(url) } label: { Text(title).underline().lineLimit(1).frame(minHeight: Theme.M.minTap).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .font(Theme.label)
+            .foregroundStyle(Theme.primary)
     }
 }

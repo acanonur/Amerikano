@@ -56,16 +56,16 @@ abstract class PicturesTest(private val device: String, private val qualifiers: 
         runAndroidComposeUiTest<ComponentActivity> {
             var scene by mutableStateOf(scenes.first())
             var name = ""
-            onCutText = { complaints += "$name: the text '$it' is cut off" }
+            onCutText = { complaints += "$name: the text $it" }
             mainClock.autoAdvance = false
             setContent { AppScale { key(scene) { scene.show() } } }
             for (next in scenes) {
                 name = next.name
                 scene = next
-                mainClock.advanceTimeBy(2_500)
+                pass(2_500)
                 try {
                     next.act(this)
-                    mainClock.advanceTimeBy(1_500)
+                    pass(1_500)
                     complaints += buttons(name)
                 } catch (e: IllegalStateException) { complaints += "$name: ${e.message}" }
                 val picture = onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap()

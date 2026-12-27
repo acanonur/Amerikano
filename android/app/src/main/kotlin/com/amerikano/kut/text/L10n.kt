@@ -39,16 +39,20 @@ object L10n {
     private val enNumbers = listOf("", "", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
     /** "üçlü küt", "dörtlü seri", "çift" / "set of 3", "run of 4", "pair". */
-    fun groupName(kind: GroupKind, size: Int): String {
-        if (kind == GroupKind.pair) return L("group.pair")
-        if (!turkish) return L(if (kind == GroupKind.set) "group.set" else "group.run", size)
+    fun groupName(kind: GroupKind, size: Int, count: Int = 1): String {
+        val many = count > 1
+        if (kind == GroupKind.pair) return if (many) L("group.pairs") else L("group.pair")
+        if (!turkish) {
+            if (kind == GroupKind.set) return if (many) L("group.sets", size) else L("group.set", size)
+            return if (many) L("group.runs", size) else L("group.run", size)
+        }
         return (trAdjectives[size] ?: "$size’li") + if (kind == GroupKind.set) " küt" else " seri"
     }
 
     /** "1 üçlü küt + 1 üçlü seri", always made from the requirements. */
     fun contractPhrase(contract: Contract): String {
         if (contract.requirements.isEmpty()) return if (contract.goOutFromHand) L("contract.goOut") else contract.name
-        return contract.requirements.joinToString(" + ") { "${it.count} " + groupName(it.kind, if (it.kind == GroupKind.pair) 2 else it.size) }
+        return contract.requirements.joinToString(" + ") { "${it.count} " + groupName(it.kind, if (it.kind == GroupKind.pair) 2 else it.size, it.count) }
     }
 
     /** The name of a card in words: "Maça yedi", "Joker", "Kapalı kart". */

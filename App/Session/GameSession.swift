@@ -99,7 +99,7 @@ class GameSession: ObservableObject, Identifiable {
     func requestMoreTime() {}
     /// Online: the local player can report the people at the table (App Store guideline 1.2).
     var canReport: Bool { false }
-    /// Online: reports the person in this seat. The report goes to the app's owner (see `RoomService.report`).
+    /// Online: reports the person in this seat to the app's owner (see `RoomService.report`) and blocks them.
     func report(seat: Int) {}
     /// The local player's card order changed (autosave hook).
     func updateHandOrder(_ ids: [Int]) { handOrder = ids }
@@ -121,6 +121,42 @@ class GameSession: ObservableObject, Identifiable {
         Task { try? await Task.sleep(nanoseconds: 2_500_000_000); if toast == t { toast = nil } }
     }
 
+    // MARK: Names (online)
+
+    /// What everybody at the table is really called, by seat. Reports and the other phones get these names.
+    private var realNames: [String] = []
+    /// Seats that are only called "Player 2" on this phone (see `Blocked`). It stays that way at this table: a computer
+    /// that takes over keeps the name of the person who left.
+    private var nameless = Set<Int>()
+
+    /// Takes a position in which the names are real and gives back the one this phone shows.
+    func adopt(_ s: GameState) -> GameState {
+        realNames = s.players.map { $0.name }
+        return hidingNames(s)
+    }
+
+    private func hidingNames(_ s: GameState) -> GameState {
+        var s = s
+        for p in s.players where p.id != mySeat && Blocked.hides(realNames[safe: p.id] ?? p.name, of: p.uid) { nameless.insert(p.id) }
+        for i in nameless where s.players.indices.contains(i) { s.players[i].name = Blocked.standIn(seat: i) }
+        return s
+    }
+
+    /// For the other phones: each of them decides for itself which names it shows.
+    func withRealNames(_ s: GameState) -> GameState {
+        var s = s
+        for i in nameless where s.players.indices.contains(i) { s.players[i].name = realNames[safe: i] ?? s.players[i].name }
+        return s
+    }
+
+    /// Blocks the person in this seat: their name disappears at once. Returns what a report has to say.
+    func block(seat: Int) -> (uid: String, name: String)? {
+        guard seat != mySeat, let s = state, let p = s.players[safe: seat], let uid = p.uid else { return nil }
+        Blocked.add(uid, name: p.name)
+        state = hidingNames(s)
+        return (uid, realNames[safe: seat] ?? p.name)
+    }
+
     // MARK: Turn warning
 
     private func stateDidChange() {
@@ -133,6 +169,8 @@ class GameSession: ObservableObject, Identifiable {
             return
         }
         let fireIn = deadline.timeIntervalSinceNow - Self.warningSeconds
+        // She asked for more time and got it: the old warning is no longer true.
+        if fireIn > 0, banner?.key == "online.timeLeft" { banner = nil }
         warningTask = Task { [weak self] in
             if fireIn > 0 {
                 do { try await Task.sleep(nanoseconds: UInt64(fireIn * 1_000_000_000)) } catch { return }
@@ -174,9 +212,8 @@ final class HostSession: GameSession {
     override var canReport: Bool { service != nil && hostUid != nil }
 
     override func report(seat: Int) {
-        guard let service, let code, let me = hostUid, let p = state?.players[safe: seat], let reported = p.uid, reported != me else { return }
-        let name = p.name
-        Task { await service.report(code: code, reporterUid: me, reportedUid: reported, reportedName: name) }
+        guard let service, let code, let me = hostUid, let person = block(seat: seat) else { return }
+        Task { await service.report(code: code, reporterUid: me, reportedUid: person.uid, reportedName: person.name) }
     }
 
     init(state: GameState, mySeat: Int, service: RoomService? = nil, code: String? = nil, hostUid: String? = nil,
@@ -186,8 +223,8 @@ final class HostSession: GameSession {
         self.hostUid = hostUid
         self.quick = quick
         super.init()
-        self.state = state
         self.mySeat = mySeat
+        self.state = service == nil ? state : adopt(state)
         self.handOrder = handOrder
         if let service, let code {
             service.listenActions(code: code) { [weak self] uid, action in
@@ -408,7 +445,7 @@ final class HostSession: GameSession {
 
     private func publish() {
         guard let service, let code, let state else { return }
-        service.publish(code: code, state: state)
+        service.publish(code: code, state: withRealNames(state))
         if state.phase == .gameOver { Task { await service.setStatus(code: code, "finished") } }
     }
 
@@ -588,8 +625,8 @@ final class ClientSession: GameSession {
         service.listenView(code: code, uid: uid) { [weak self] st in
             Task { @MainActor in
                 guard let self else { return }
-                self.state = st
                 if let seat = st.players.first(where: { $0.uid == uid })?.id { self.mySeat = seat }
+                self.state = self.adopt(st)
                 self.refreshOffer(st)
             }
         }
@@ -658,9 +695,9 @@ final class ClientSession: GameSession {
     override var canReport: Bool { true }
 
     override func report(seat: Int) {
-        guard let p = state?.players[safe: seat], let reported = p.uid, reported != uid else { return }
-        let name = p.name, svc = service, room = code, me = uid
-        Task { await svc.report(code: room, reporterUid: me, reportedUid: reported, reportedName: name) }
+        guard let person = block(seat: seat) else { return }
+        let svc = service, room = code, me = uid
+        Task { await svc.report(code: room, reporterUid: me, reportedUid: person.uid, reportedName: person.name) }
     }
 
     override func submit(_ action: Action) { service.send(code: code, uid: uid, action: action) }

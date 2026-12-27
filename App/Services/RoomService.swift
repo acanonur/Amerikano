@@ -133,8 +133,11 @@ final class RoomService {
             try? await doc.reference.delete()
         }
         let open = snap.documents.compactMap { Self.decode($0) }
-            .filter { $0.hostUid != user.uid && !$0.seats.contains { $0.uid == user.uid } && !excluding.contains($0.code)
-                && $0.humans.count < $0.maxPlayers && Self.isAlive($0, now: now) }
+            .filter { room in
+                // Never at a table where somebody sits whom she has blocked.
+                room.hostUid != user.uid && !room.seats.contains { $0.uid == user.uid || Blocked.has($0.uid) }
+                    && !excluding.contains(room.code) && room.humans.count < room.maxPlayers && Self.isAlive(room, now: now)
+            }
             .sorted { ($0.humans.count, $1.code) > ($1.humans.count, $0.code) }
         for room in open {
             if let joined = try? await joinRoom(code: room.code, user: user, requireAlive: true) { return joined }
@@ -146,7 +149,7 @@ final class RoomService {
     /// Leaves a table that has not started. When the host leaves and somebody else is still there, that person
     /// becomes the host (a lobby has no game state, so the table simply carries on); the room is deleted when
     /// nobody is left. Done in one transaction so a person joining at the same moment is never left behind.
-    func leaveRoom(code: String, uid: String, isHost: Bool) async {
+    func leaveRoom(code: String, uid: String) async {
         let ref = rooms().document(code)
         _ = try? await db.runTransaction { tx, errorPointer -> Any? in
             let snap: DocumentSnapshot
@@ -299,12 +302,12 @@ final class RoomService {
         }
         if let joined = try? await rooms().whereField("memberUids", arrayContains: uid).getDocuments() {
             for doc in joined.documents where (doc.data()["hostUid"] as? String) != uid {
-                await leaveRoom(code: doc.documentID, uid: uid, isHost: false)
+                await leaveRoom(code: doc.documentID, uid: uid)
             }
         }
     }
 
-    /// "Bu oyuncuyu bildir": stores a report that only the app's owner can read (see firestore.rules).
+    /// "Bildir ve engelle": stores a report that only the app's owner can read (see firestore.rules).
     func report(code: String, reporterUid: String, reportedUid: String, reportedName: String) async {
         guard Backend.isConfigured else { return }
         _ = try? await db.collection("reports").addDocument(data: [

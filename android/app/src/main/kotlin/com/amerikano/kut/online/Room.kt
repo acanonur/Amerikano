@@ -33,6 +33,10 @@ data class Room(
 
     /** True when the host was heard from recently: the heartbeat comes every 10 s, the rest is room for slow networks and clocks. */
     fun isAlive(now: Double): Boolean = (hostSeenAt ?: createdAt)?.let { now - it < 90 } ?: false
+
+    /** A random table this person can sit down at: never one where somebody sits whom they have blocked. */
+    fun isOpenFor(user: AppUser, excluding: Set<String>, now: Double): Boolean = status == "lobby" && isPublic && quick && hostUid != user.uid &&
+        seats.none { it.uid == user.uid || Blocked.has(it.uid) } && code !in excluding && people.size < maxPlayers && isAlive(now)
 }
 
 /** Why a table cannot be joined. The message is a key of `L10n`. */

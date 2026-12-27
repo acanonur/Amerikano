@@ -32,8 +32,10 @@ import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
+import com.amerikano.kut.ui.chipHeight
 
-fun plateHeight(compact: Boolean): Dp = if (compact) 60.dp else 88.dp
+/** Two or three lines of text, whatever size the letters have on this phone. */
+fun plateHeight(compact: Boolean, font: Float): Float = if (compact) 8 + 52 * font else 12 + 78 * font
 
 /**
  * One of the other players: who they are, how many cards they hold, whether they have opened, and what they did last
@@ -48,7 +50,7 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
     val shape = RoundedCornerShape(M.radiusChip)
     val seat = Modifier.spot(Spot.Seat(player.id))
     Column(
-        modifier.height(plateHeight(compact)).then(if (compact) seat else Modifier).clearAndSetSemantics { contentDescription = spoken }
+        modifier.height(plateHeight(compact, LocalDensity.current.fontScale).dp).then(if (compact) seat else Modifier).clearAndSetSemantics { contentDescription = spoken }
             .background(Theme.feltDeep, shape).then(if (active) Modifier.border(4.dp, Theme.accent, shape) else Modifier).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp, Alignment.CenterVertically),
     ) {
@@ -64,7 +66,7 @@ fun PlayerPlate(player: PlayerState, active: Boolean, last: Move?, compact: Bool
                 FitText(L("opp.opened"), Theme.small, Theme.onFelt, align = TextAlign.Start)
             }
         }
-        Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.height(chipHeight()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val card = last?.card
             val line = when {
                 player.isAway -> L("opp.away")

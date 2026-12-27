@@ -219,10 +219,11 @@ final class AuthService: ObservableObject {
         }
     }
 
-    /// Everything this phone keeps about the account (the name override, the guest profile and the saved game).
+    /// Everything this phone keeps about the account (the name override, the guest profile, the blocked people and the saved game).
     private func eraseLocalData(uid: String) {
         UserDefaults.standard.removeObject(forKey: nameKey + uid)
         UserDefaults.standard.removeObject(forKey: guestKey)
+        Blocked.clear()
         GameStore.shared.clear()
     }
 

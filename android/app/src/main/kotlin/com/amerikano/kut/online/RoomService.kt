@@ -72,8 +72,7 @@ class RoomService : TableService {
             val seen = decode(doc)?.let { it.hostSeenAt ?: it.createdAt } ?: continue
             if (now - seen > 300) runCatching { doc.reference.delete().await() }
         }
-        val open = found.documents.mapNotNull { decode(it) }
-            .filter { r -> r.hostUid != user.uid && r.seats.none { it.uid == user.uid } && r.code !in excluding && r.people.size < r.maxPlayers && r.isAlive(now) }
+        val open = found.documents.mapNotNull { decode(it) }.filter { it.isOpenFor(user, excluding, now) }
             .sortedWith(compareBy({ -it.people.size }, { it.code }))
         for (room in open) runCatching { joinRoom(room.code, user, requireAlive = true) }.onSuccess { return it }
         return createRoom(user, LobbyPolicy.quickConfig, LobbyPolicy.quickTableSize, isPublic = true, quick = true)

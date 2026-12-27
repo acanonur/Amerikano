@@ -171,3 +171,25 @@ extension Bot {
         }
     }
 }
+
+/// Names are the only thing strangers can show each other at a table. Rude ones are not shown (the apps put
+/// "Player 2" there), so nobody meets them, whatever app or version the other person uses. Reporting and blocking
+/// take care of what a word list cannot know.
+public enum NameRules {
+    /// Bad wherever they stand in a word, and bad only as a word of their own (many real names contain these).
+    private static let anywhere = ["orospu", "orosbu", "siktir", "sikerim", "sikey", "sikis", "sikik", "yarrak", "amcik", "gotveren",
+                                   "pezevenk", "fuck", "nigger", "nigga", "faggot", "asshole"]
+    private static let alone: Set<String> = ["sik", "got", "pic", "pust", "amk", "aq", "ibne", "gavat", "kavat", "kaltak", "kahpe", "surtuk",
+                                             "fahise", "yarak", "cunt", "bitch", "whore", "slut", "shit", "pussy", "porn", "porno", "penis",
+                                             "vagina", "vajina", "rape", "rapist", "hitler", "nazi"]
+    private static let lookalikes: [Unicode.Scalar: Unicode.Scalar] = ["ı": "i", "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s", "!": "i"]
+
+    public static func isPolite(_ name: String) -> Bool {
+        // "S1KTİR" is read as "siktir": plain letters, no accents, no capitals, digits as the letters they stand for.
+        let marks: Set<Unicode.GeneralCategory> = [.nonspacingMark, .format]
+        let letters = name.decomposedStringWithCompatibilityMapping.unicodeScalars.filter { !marks.contains($0.properties.generalCategory) }
+        let plain = String(String.UnicodeScalarView(letters)).lowercased().unicodeScalars.map { lookalikes[$0] ?? $0 }
+        let words = String(String.UnicodeScalarView(plain)).split { !($0.isASCII && $0.isLetter) }.map { String($0) }
+        return !words.contains { word in alone.contains(word) || anywhere.contains { word.contains($0) } }
+    }
+}

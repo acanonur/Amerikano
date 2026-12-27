@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -18,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
 import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -31,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +39,6 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -163,7 +161,7 @@ private fun crown(at: Offset, s: Size) = Path().apply {
 @Composable
 private fun Badge(text: String, width: Dp, modifier: Modifier) {
     val shape = RoundedCornerShape(50)
-    Txt(text, Theme.text(with(androidx.compose.ui.platform.LocalDensity.current) { max(17.dp, width * 0.18f).toSp() }, FontWeight.ExtraBold), Theme.onAccent,
+    Txt(text, Theme.text(with(LocalDensity.current) { max(17.dp, width * 0.18f).toSp() }, FontWeight.ExtraBold), Theme.onAccent,
         modifier.clearAndSetSemantics { }.background(Theme.accent, shape).border(1.5.dp, Theme.cardEdge, shape).padding(horizontal = 8.dp, vertical = 1.dp), maxLines = 1)
 }
 
@@ -185,20 +183,25 @@ fun CardSlot(width: Dp, caption: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/** One line of small text, as high as the font needs it, at the letter size of this phone. */
+@Composable
+fun chipHeight(): Dp = 24.dp * LocalDensity.current.fontScale
+
 /** A card as a small white label in its suit colour, for use next to text. */
 @Composable
 fun CardChip(card: Card, modifier: Modifier = Modifier) {
     val color = Theme.suitColor(card.suit, AppSettings.fourColorDeck)
     val name = L10n.cardName(card)
     Row(
-        modifier.clearAndSetSemantics { contentDescription = name }.height(22.dp).background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
+        modifier.clearAndSetSemantics { contentDescription = name }.height(chipHeight()).background(Color.White, RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         val suit = card.suit
-        if (suit == null) Glyph(Glyph.STAR, 15.dp, color)
+        val grown = LocalDensity.current.fontScale
+        if (suit == null) Glyph(Glyph.STAR, 15.dp * grown, color)
         else {
-            Txt(card.sign, Theme.text(androidx.compose.ui.unit.TextUnit(17f, androidx.compose.ui.unit.TextUnitType.Sp), FontWeight.Bold), color, maxLines = 1)
-            SuitIcon(suit, 13.dp, color)
+            Txt(card.sign, Theme.small.copy(fontWeight = FontWeight.Bold), color, maxLines = 1)
+            SuitIcon(suit, 13.dp * grown, color)
         }
     }
 }
@@ -207,7 +210,8 @@ fun CardChip(card: Card, modifier: Modifier = Modifier) {
 @Composable
 fun CardFan(cardWidth: Dp, modifier: Modifier = Modifier) {
     val cards = listOf(Card(80_001, Suit.SPADES, 1), Card(80_002, Suit.HEARTS, 13), Card(80_003, null, 0), Card(80_004, Suit.DIAMONDS, 12), Card(80_005, Suit.CLUBS, 11))
-    Box(modifier.fillMaxWidth().height(cardHeight(cardWidth) * 1.16f), contentAlignment = Alignment.Center) {
+    // The lower corners of the turned outer cards reach a third of a card below the one in the middle.
+    Box(modifier.fillMaxWidth().height(cardHeight(cardWidth) + cardWidth * 0.36f), contentAlignment = Alignment.TopCenter) {
         cards.forEachIndexed { i, card ->
             val k = i - 2
             CardView(card, cardWidth, Modifier.offset(x = cardWidth * 0.42f * k, y = cardWidth * 0.07f * abs(k)).graphicsLayer {

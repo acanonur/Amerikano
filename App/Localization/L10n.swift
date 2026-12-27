@@ -47,13 +47,18 @@ enum L10n {
     private static let trNumberWords = [2: "iki", 3: "üç", 4: "dört", 5: "beş", 6: "altı", 7: "yedi",
                                         8: "sekiz", 9: "dokuz", 10: "on"]
 
-    /// "üçlü küt" / "dörtlü seri" / "çift"  (EN: "set of 3" / "run of 4" / "pair").
-    static func groupName(kind: GroupKind, size: Int) -> String {
+    /// "üçlü küt" / "dörtlü seri" / "çift"  (EN: "set of 3" / "run of 4" / "pair", more than one: "sets of 3" / …).
+    /// Turkish nouns keep their form after a number.
+    static func groupName(kind: GroupKind, size: Int, count: Int = 1) -> String {
+        let many = count > 1
         switch kind {
-        case .pair: return L("group.pair")
+        case .pair: return many ? L("group.pairs") : L("group.pair")
         case .set, .run:
             let noun = kind == .set ? "küt" : "seri"
-            if language == .en { return L(kind == .set ? "group.set" : "group.run", size) }
+            if language == .en {
+                if kind == .set { return many ? L("group.sets", size) : L("group.set", size) }
+                return many ? L("group.runs", size) : L("group.run", size)
+            }
             let adj = trNumberAdjectives[size] ?? "\(size)’li"
             return adj + " " + noun
         }
@@ -64,7 +69,7 @@ enum L10n {
     static func contractPhrase(_ contract: Contract) -> String {
         let parts = contract.requirements.map { r -> String in
             let size = r.kind == .pair ? 2 : r.size
-            return "\(r.count) " + groupName(kind: r.kind, size: size)
+            return "\(r.count) " + groupName(kind: r.kind, size: size, count: r.count)
         }
         if parts.isEmpty { return contract.goOutFromHand ? L("contract.goOut") : contract.name }
         return parts.joined(separator: " + ")
@@ -142,6 +147,9 @@ enum L10n {
         "group.set": "%d’li küt",
         "group.run": "%d’li seri",
         "group.pair": "çift",
+        "group.sets": "%d’li küt",
+        "group.runs": "%d’li seri",
+        "group.pairs": "çift",
         "group.joker": "joker",
         "group.loose": "tek kartlar",
         "group.missingOne": "bir kart eksik",
@@ -171,6 +179,7 @@ enum L10n {
         "login.namePlaceholder": "Adınız",
         "login.guest": "Misafir olarak oyna",
         "login.guestNote": "Misafirken bilgisayara karşı oynayabilirsiniz.",
+        "login.terms": "Devam ederek Kullanım Koşulları’nı ve Gizlilik Politikası’nı kabul edersiniz.",
         "login.errorTitle": "Giriş yapılamadı",
         "home.continue": "Devam Et",
         "home.continueDetail": "%1$d. el · %2$@",
@@ -265,14 +274,14 @@ enum L10n {
         "rules.scoreBody": "As 11, vale/kız/papaz 10, joker 25 puandır. Açamayan oyuncu 100 puan ceza alır. Jokerle biten elde puanlar iki katına çıkar.",
         "rules.handsTitle": "El listesi",
         "online.title": "Online Oyun",
-        "online.needLogin": "Online oynamak için Apple ya da Google ile giriş yapın.",
+        "online.needLogin": "Online oynamak için giriş yapmanız gerekir.",
         "online.quick": "Rastgele Masa Bul",
         "online.quickDetail": "Tanımadığınız oyuncularla oynayın. Gelmeyen oyuncuların yerine bilgisayar oturur.",
         "online.createDetail": "Kodu arkadaşlarınıza gönderin. Kalan yerleri bilgisayarlar doldurur.",
         "online.createRoom": "Arkadaşlarla Masa Kur",
         "online.joinRoom": "Kodla Katıl",
         "online.code": "Masa kodu",
-        "online.share": "Arkadaşını davet et",
+        "online.share": "Arkadaş Davet Et",
         "online.shareText": "Bir El Daha’da masama katıl! Kod: %@",
         "online.lobby": "Arkadaş Masası",
         "online.quickLobby": "Rastgele Masa",
@@ -302,7 +311,7 @@ enum L10n {
         "game.exitBody": "Oyun kaydedilir, sonra devam edebilirsiniz.",
         "game.exitBodyGuest": "Çıkarsanız yerinize bilgisayar oynar. Bu oyuna geri dönemezsiniz.",
         "game.exitBodyHost": "Masa sahibi sizsiniz: çıkarsanız oyun diğer oyuncular için de biter.",
-        "game.reportPlayer": "Bir oyuncuyu bildir",
+        "game.reportPlayer": "Oyuncuyu bildir ve engelle",
         "game.reportWho": "Uygunsuz bir ad ya da davranış gördüğünüz oyuncuyu seçin.",
         "game.reportNobody": "Masada bildirebileceğiniz başka bir oyuncu yok.",
         "game.exitStay": "Oyuna dön",
@@ -391,7 +400,7 @@ enum L10n {
         "tray.newGroup": "Yeni grup",
         "tray.help": "Yardım et",
         "tray.ok": "%@ — tamam",
-        "tray.needMore": "bir kart daha lazım",
+        "tray.needMore": "eksik kart var",
         "tray.tapCards": "elinizden kart seçin",
         "tray.invalid": "bu kartlar birlikte olmaz",
         "tray.invalidRun": "aynı işaretten sıralı olmalı",
@@ -430,7 +439,7 @@ enum L10n {
         "result.draw": "El berabere bitti",
         "result.doubleJoker": "Jokerle bitti — puanlar iki katı",
         "result.doubleGoOut": "Arabitiş — puanlar iki katı",
-        "result.doubleNobody": "Kimse açamadı — puanlar iki katı",
+        "result.doubleNobody": "Başka açan olmadı — puanlar iki katı",
         "result.deckEmpty": "Deste bitti; en az puanlı el kazandı",
         "result.notOpened": "açamadı +%d",
         "result.plus": "+%d",
@@ -460,6 +469,10 @@ enum L10n {
         "common.guest": "Misafir",
         "settings.account": "Hesap",
         "settings.signedInAs": "%@ olarak giriş yaptınız.",
+        "settings.blocked": "Engellenen oyuncular",
+        "settings.blockedDetail": "Adlarını görmezsiniz ve rastgele masalarda onlarla oturmazsınız.",
+        "settings.unblock": "Engeli kaldır",
+        "settings.terms": "Kullanım Koşulları",
         "settings.privacy": "Gizlilik Politikası",
         "settings.support": "Destek ve iletişim",
         "account.delete": "Hesabı sil",
@@ -471,13 +484,13 @@ enum L10n {
         "account.verifyGoogleButton": "Google ile doğrula ve sil",
         "account.deleting": "Hesabınız siliniyor…",
         "account.failedTitle": "Hesap silinemedi",
-        "report.menuLabel": "%@ için seçenekler",
-        "report.action": "Bu oyuncuyu bildir",
-        "report.title": "Bu oyuncu bildirilsin mi?",
-        "report.body": "%@ adlı oyuncunun uygunsuz bir adı ya da davranışı olduğunu bize bildirirsiniz.",
-        "report.confirm": "Bildir",
+        "report.menuLabel": "%@ adlı oyuncuyu bildir ve engelle",
+        "report.action": "Bildir",
+        "report.title": "Bu oyuncu bildirilsin ve engellensin mi?",
+        "report.body": "%@ adlı oyuncu bize bildirilir. Adını artık görmezsiniz ve rastgele masalarda onunla oturmazsınız.",
+        "report.confirm": "Bildir ve engelle",
         "report.thanksTitle": "Teşekkürler",
-        "report.thanksBody": "Bildiriminiz bize ulaştı. İnceleyeceğiz.",
+        "report.thanksBody": "Bildiriminizi aldık, inceleyeceğiz. Engeli Ayarlar’dan kaldırabilirsiniz.",
     ]
 
     static let en: [String: String] = [
@@ -499,6 +512,9 @@ enum L10n {
         "group.set": "set of %d",
         "group.run": "run of %d",
         "group.pair": "pair",
+        "group.sets": "sets of %d",
+        "group.runs": "runs of %d",
+        "group.pairs": "pairs",
         "group.joker": "joker",
         "group.loose": "odd cards",
         "group.missingOne": "one card missing",
@@ -528,6 +544,7 @@ enum L10n {
         "login.namePlaceholder": "Your name",
         "login.guest": "Play as guest",
         "login.guestNote": "As a guest you can play against the computer.",
+        "login.terms": "By continuing you accept the Terms of Use and the Privacy Policy.",
         "login.errorTitle": "Could not sign in",
         "home.continue": "Continue",
         "home.continueDetail": "Hand %1$d · %2$@",
@@ -622,7 +639,7 @@ enum L10n {
         "rules.scoreBody": "Ace 11, jack/queen/king 10, joker 25. A player who never opened takes a 100-point penalty. Finishing on a joker doubles everyone’s points.",
         "rules.handsTitle": "The hands",
         "online.title": "Play Online",
-        "online.needLogin": "Sign in with Apple or Google to play online.",
+        "online.needLogin": "You need to sign in to play online.",
         "online.quick": "Find a Random Table",
         "online.quickDetail": "Play with people you do not know. Computers sit down in the seats nobody takes.",
         "online.createDetail": "Send the code to your friends. Computers fill the remaining seats.",
@@ -659,7 +676,7 @@ enum L10n {
         "game.exitBody": "The game is saved; you can continue later.",
         "game.exitBodyGuest": "If you leave, a computer plays in your place. You cannot come back to this game.",
         "game.exitBodyHost": "You are the host of this table: if you leave, the game ends for everyone.",
-        "game.reportPlayer": "Report a player",
+        "game.reportPlayer": "Report and block a player",
         "game.reportWho": "Choose the player whose name or behaviour is inappropriate.",
         "game.reportNobody": "There is nobody else at the table to report.",
         "game.exitStay": "Stay in the game",
@@ -671,10 +688,10 @@ enum L10n {
         "game.step.draw": "Draw",
         "game.step.meld": "Meld",
         "game.step.discard": "Discard",
-        "game.drawDeck": "Draw from the pile",
+        "game.drawDeck": "Draw a card",
         "game.drawDeckCount": "%d cards left",
         "game.deck": "Deck",
-        "game.drawDiscard": "Take %@ from the table",
+        "game.drawDiscard": "Take %@",
         "game.pile": "Thrown card",
         "game.pileEmpty": "No thrown card",
         "game.thrownBy": "thrown by %@",
@@ -748,7 +765,7 @@ enum L10n {
         "tray.newGroup": "New group",
         "tray.help": "Help me",
         "tray.ok": "%@ — good",
-        "tray.needMore": "one more card needed",
+        "tray.needMore": "more cards needed",
         "tray.tapCards": "tap cards in your hand",
         "tray.invalid": "these cards do not go together",
         "tray.invalidRun": "a run must be the same suit, in order",
@@ -787,7 +804,7 @@ enum L10n {
         "result.draw": "The hand ended in a draw",
         "result.doubleJoker": "Finished on a joker — points are doubled",
         "result.doubleGoOut": "Went out from the hand — points are doubled",
-        "result.doubleNobody": "Nobody opened — points are doubled",
+        "result.doubleNobody": "Nobody else had opened — points are doubled",
         "result.deckEmpty": "The pile ran out; the smallest hand wins",
         "result.notOpened": "not opened +%d",
         "result.plus": "+%d",
@@ -817,6 +834,10 @@ enum L10n {
         "common.guest": "Guest",
         "settings.account": "Account",
         "settings.signedInAs": "You are signed in as %@.",
+        "settings.blocked": "Blocked players",
+        "settings.blockedDetail": "You do not see their names, and you do not sit with them at random tables.",
+        "settings.unblock": "Unblock",
+        "settings.terms": "Terms of Use",
         "settings.privacy": "Privacy Policy",
         "settings.support": "Support and contact",
         "account.delete": "Delete account",
@@ -828,12 +849,12 @@ enum L10n {
         "account.verifyGoogleButton": "Confirm with Google and delete",
         "account.deleting": "Deleting your account…",
         "account.failedTitle": "Could not delete the account",
-        "report.menuLabel": "Options for %@",
-        "report.action": "Report this player",
-        "report.title": "Report this player?",
-        "report.body": "You are telling us that %@ has an inappropriate name or behaviour.",
-        "report.confirm": "Report",
+        "report.menuLabel": "Report and block %@",
+        "report.action": "Report",
+        "report.title": "Report and block this player?",
+        "report.body": "%@ is reported to us. You will not see this name any more, and you will not sit with this player at random tables.",
+        "report.confirm": "Report and block",
         "report.thanksTitle": "Thank you",
-        "report.thanksBody": "We received your report and will look into it.",
+        "report.thanksBody": "We received your report and will look into it. You can unblock the player in Settings.",
     ]
 }

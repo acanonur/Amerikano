@@ -29,8 +29,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # iphone-6.3 = 402x874 (iPhone 16/17 Pro), iphone-16e = 390x844 (like iPhone 12 to 15), iphone-air = 420x912, ipad-13 = 1032x1376
-        device: [iphone-6.3, iphone-16e, iphone-air, ipad-13]
+        # iphone-se = 375x667, iphone-16e = 390x844 (like iPhone 12 to 15), iphone-large-text = the same with larger letters,
+        # iphone-air = 420x912, ipad-13 = 1032x1376. (402x874 is photographed for the store, see screenshots.yml.)
+        device: [iphone-se, iphone-16e, iphone-large-text, iphone-air, ipad-13]
     steps:
       - uses: actions/checkout@v4
 

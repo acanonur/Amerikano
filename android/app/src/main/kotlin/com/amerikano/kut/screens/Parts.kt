@@ -42,7 +42,9 @@ import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 
+/** The public web pages (docs/). The iPhone app has the same list in AppLinks.swift. */
 object Links {
+    const val TERMS = "https://acanonur.github.io/Amerikano/terms.html"
     const val PRIVACY = "https://acanonur.github.io/Amerikano/privacy.html"
     const val SUPPORT = "https://acanonur.github.io/Amerikano/support.html"
 }

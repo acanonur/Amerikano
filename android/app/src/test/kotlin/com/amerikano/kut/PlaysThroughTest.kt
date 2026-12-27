@@ -8,7 +8,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import com.amerikano.core.Advisor
 import com.amerikano.core.BotLevel
-import com.amerikano.core.Card
 import com.amerikano.core.GameState
 import com.amerikano.core.GroupKind
 import com.amerikano.core.Phase
@@ -54,23 +53,11 @@ class PlaysThroughTest {
         return session
     }
 
-    /** "7s 10h": her hand and the next cards of the deck; everybody else gets what is left. */
-    private fun deal(contract: Int, hand: String, deck: String): GameState {
-        val pool = Card.makeDeck(2, 2).toMutableList()
-        fun cards(spec: String) = spec.split(" ").map { word ->
-            val suit = when (word.last()) { 's' -> Suit.SPADES; 'h' -> Suit.HEARTS; 'd' -> Suit.DIAMONDS; else -> Suit.CLUBS }
-            pool.removeAt(pool.indexOfFirst { it.suit == suit && it.rank == word.dropLast(1).toInt() })
-        }
-        val hers = cards(hand); val next = cards(deck)
-        val others = List(3) { List(13) { pool.removeAt((it * 7) % pool.size) } }
-        return GameState.scripted(players, RuleConfig(), listOf(hers) + others, pool + next.reversed(), listOf(pool.removeAt(3)), contract)
-    }
-
     private class Played(var turns: Int = 0, var openings: Int = 0, var groups: Int = 0, var answers: Int = 0, var results: Int = 0)
 
     /** One look at the screen, and one touch if there is something to do. */
     private fun ComposeUiTest.step(session: HostSession, played: Played) {
-        mainClock.advanceTimeBy(300)
+        pass(300)
         val s = session.state!!
         when {
             offers(L("result.next")) -> { touch(L("result.next")); played.results += 1 }
@@ -96,38 +83,38 @@ class PlaysThroughTest {
         val played = Played()
         var looks = 0
         while (session.state!!.phase != Phase.gameOver) { check(looks++ < 3_000) { "stuck: ${session.state!!.phase} ${session.state!!.current}" }; step(session, played) }
-        mainClock.advanceTimeBy(4_000)
+        pass(4_000)
         assertEquals("the result between the hands", 1, played.results)
         assertTrue("she had turns: ${played.turns}", played.turns > 5)
         touch(L("result.extraHand"))
-        mainClock.advanceTimeBy(2_000)
+        pass(2_000)
         assertEquals("one more hand", 2, session.state!!.handIndex)
         assertTrue(session.state!!.phase == Phase.draw || session.state!!.phase == Phase.play)
     }
 
     @Test fun `a hand is opened with chosen cards and played out in one go`() = runAndroidComposeUiTest<ComponentActivity> {
         // The last hand of the list: every card has to be in a group, one is left to throw.
-        val session = show(deal(contract = 15, hand = "7s 7h 7c 9s 9h 9c 3d 4d 5d 6d 11s 11h 11c", deck = "2c"))
+        val session = show(deal(players, contract = 15, hands = mapOf(0 to "7s 7h 7c 9s 9h 9c 3d 4d 5d 6d 11s 11h 11c"), deck = "2c"))
         assertTrue(session.state!!.contract.goOutFromHand)
-        mainClock.advanceTimeBy(1_000)
-        touch(L("game.drawDeck")); mainClock.advanceTimeBy(1_000)
-        touch(L("game.arrangeMyself")); mainClock.advanceTimeBy(500)
+        pass(1_000)
+        touch(L("game.drawDeck")); pass(1_000)
+        touch(L("game.arrangeMyself")); pass(500)
         val hand = session.state!!.players[0].hand
-        fun put(rank: Int, suit: Suit) { touch(L10n.cardName(hand.first { it.rank == rank && it.suit == suit }), corner = true); mainClock.advanceTimeBy(400) }
+        fun put(rank: Int, suit: Suit) { touch(L10n.cardName(hand.first { it.rank == rank && it.suit == suit }), corner = true); pass(400) }
         for (rank in listOf(7, 9, 11)) for (suit in listOf(Suit.CLUBS, Suit.SPADES, Suit.HEARTS)) put(rank, suit)
-        touch(L("tray.finishHand")); mainClock.advanceTimeBy(500)
+        touch(L("tray.finishHand")); pass(500)
         assertEquals("not ready yet, so nothing happens", Phase.play, session.state!!.phase)
         for (rank in listOf(5, 3, 6, 4)) put(rank, Suit.DIAMONDS)
-        touch(L("tray.finishHand")); mainClock.advanceTimeBy(3_000)
+        touch(L("tray.finishHand")); pass(3_000)
         assertEquals("she has finished the hand", 0, session.state!!.lastResult!!.winnerSeat)
         assertTrue(offers(L("result.finish")) || offers(L("result.next")))
     }
 
     @Test fun `a card is added to a group on the table by touching both`() = runAndroidComposeUiTest<ComponentActivity> {
-        val session = show(deal(contract = 0, hand = "7s 7h 7c 3d 4d 5d 9s 1h 12c 2s 10h 13s 8c", deck = "6d"))
-        mainClock.advanceTimeBy(1_000)
-        touch(L("game.drawDeck")); mainClock.advanceTimeBy(1_000)
-        touch(L("game.showOpening")); touch(L("tray.put")); mainClock.advanceTimeBy(1_500)
+        val session = show(deal(players, contract = 0, hands = mapOf(0 to "7s 7h 7c 3d 4d 5d 9s 1h 12c 2s 10h 13s 8c"), deck = "6d"))
+        pass(1_000)
+        touch(L("game.drawDeck")); pass(1_000)
+        touch(L("game.showOpening")); touch(L("tray.put")); pass(1_500)
         assertTrue(session.state!!.players[0].opened)
         // Laying off starts one turn later, so she throws a card first and waits for her next turn.
         val before = session.state!!.players[0].hand.first { it.rank == 13 }
@@ -135,15 +122,15 @@ class PlaysThroughTest {
         var looks = 0
         while (session.state!!.run { current != 0 || phase != Phase.draw }) {
             check(looks++ < 400) { "her turn does not come" }
-            mainClock.advanceTimeBy(300)
+            pass(300)
             if (session.claimOffer != null && offers(L("claim.pass"))) touch(L("claim.pass"))
         }
-        touch(L("game.drawDeck")); mainClock.advanceTimeBy(1_000)
+        touch(L("game.drawDeck")); pass(1_000)
         val six = session.state!!.players[0].hand.first { it.rank == 6 && it.suit == Suit.DIAMONDS }
         touch(L10n.cardName(six), corner = true)
-        mainClock.advanceTimeBy(500)
+        pass(500)
         val run = session.state!!.melds.first { it.owner == 0 && it.kind == GroupKind.run }
-        touch(run.cards.take(2).joinToString(", ") { L10n.cardName(it) }); mainClock.advanceTimeBy(1_000)
+        touch(run.cards.take(2).joinToString(", ") { L10n.cardName(it) }); pass(1_000)
         assertTrue("the six is on the table", session.state!!.melds.first { it.id == run.id }.cards.any { it.id == six.id })
     }
 
@@ -151,8 +138,8 @@ class PlaysThroughTest {
         mainClock.autoAdvance = false
         var end: TutorialEnd? = null
         setContent { AppScale { TutorialScreen { end = it } } }
-        fun next() { mainClock.advanceTimeBy(1_000); touch(L("common.next")); mainClock.advanceTimeBy(1_000) }
-        mainClock.advanceTimeBy(1_000)
+        fun next() { pass(1_000); touch(L("common.next")); pass(1_000) }
+        pass(1_000)
         touch("7", corner = true); next()
         next()
         touch(L("game.drawDeck")); next()
@@ -161,7 +148,7 @@ class PlaysThroughTest {
         touch(L("tray.put")); next()
         touch(L10n.cardName(com.amerikano.core.Tutorial.lessonState("", emptyList()).players[0].hand.first { it.rank == 13 }), corner = true)
         touch(L("game.discardCard", ""))
-        mainClock.advanceTimeBy(1_000)
+        pass(1_000)
         touch(L("tutorial.playReal"))
         assertEquals(TutorialEnd.START_REAL, end)
         assertTrue(AppSettings.hasSeenTutorial)

@@ -187,7 +187,7 @@ struct CardFan: View {
                          Card(id: 80_004, suit: .diamonds, rank: 12), Card(id: 80_005, suit: .clubs, rank: 11)]
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             ForEach(Array(cards.enumerated()), id: \.offset) { i, c in
                 let k = CGFloat(i) - 2
                 CardView(c, width: cardW)
@@ -195,7 +195,8 @@ struct CardFan: View {
                     .offset(x: k * cardW * 0.42, y: abs(k) * cardW * 0.07)
             }
         }
-        .frame(height: CardView.height(forWidth: cardW) * 1.16)
+        // The lower corners of the turned outer cards reach a third of a card below the one in the middle.
+        .frame(height: CardView.height(forWidth: cardW) + cardW * 0.36, alignment: .top)
         .accessibilityHidden(true)
     }
 }

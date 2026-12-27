@@ -68,12 +68,15 @@ import com.amerikano.kut.ui.Theme
 import com.amerikano.kut.ui.Txt
 import com.amerikano.kut.ui.anim
 import com.amerikano.kut.ui.catchTouches
+import com.amerikano.kut.ui.fingerHeight
+import com.amerikano.kut.ui.quietHeight
 import com.amerikano.kut.ui.scrim
 import com.amerikano.kut.ui.tappable
 import kotlin.math.roundToInt
 
 private const val MAX_WIDTH = 720f
-private const val TOP_BAR = 84f
+/** "This hand: …" and the code of the table, for letters of normal size. */
+private const val GOAL = 28f
 private const val CODE = 22f
 private const val BANNER = 104f
 /** The two piles while somebody draws, and the row that takes their place while she plays. */
@@ -81,8 +84,17 @@ private const val PILES = 190f
 private const val ACTIONS = 76f
 private val gap = M.s.value
 
-private fun isNarrow(width: Float) = width < 420f
 private fun handWidth(width: Float) = (minOf(width, MAX_WIDTH) - 2 * M.gutter.value).coerceAtLeast(240f)
+
+/** Heights that depend on the phone. `font`: its letter size. `button`: high enough for a finger, however small the table is drawn. */
+private class Heights(val font: Float, val button: Float) {
+    val goal = GOAL * font
+    val code = CODE * font
+    val banner = BANNER * font
+    fun plates(compact: Boolean) = plateHeight(compact, font)
+    fun isNarrow(width: Float) = width < 420f * font
+    fun tools(width: Float) = toolbarHeight(isNarrow(width), button)
+}
 
 /** The card table (docs/DESIGN.md §4.4). `onReplay`: the same players and rules again, only against the computer. */
 @Composable
@@ -109,7 +121,7 @@ fun GameScreen(session: GameSession, onExit: () -> Unit, onReplay: (() -> Unit)?
             // The table is laid out on a canvas that is a little larger than a short phone, and shrunk to fit.
             BoxWithConstraints((if (over) Modifier.clearAndSetSemantics { } else Modifier).fillMaxSize().safeDrawingPadding()) {
                 val density = LocalDensity.current
-                val scale = tableScale(maxWidth.value, maxHeight.value, density.fontScale)
+                val scale = tableScale(maxWidth.value, maxHeight.value, density.fontScale, fingerHeight().value)
                 CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale), LocalFlightBoard provides table.board) {
                     Table(table, s, maxWidth.value / scale, maxHeight.value / scale)
                 }
@@ -149,19 +161,19 @@ private fun Waiting(silent: Boolean, onExit: () -> Unit) = Column(
  * The table never scrolls. The size depends only on the screen, the card size and the text size, never on the game, so
  * nothing jumps while she plays. Big phones and tablets get 1.
  */
-private fun tableScale(width: Float, height: Float, fontScale: Float): Float {
+private fun tableScale(width: Float, height: Float, font: Float, finger: Float): Float {
     var scale = 1f
     while (scale > 0.56f) {
-        if (worstCase(width / scale, fontScale) <= height / scale) return scale
+        if (worstCase(width / scale, Heights(font, maxOf(M.buttonQuiet.value, finger / scale))) <= height / scale) return scale
         scale -= 0.04f
     }
     return 0.56f
 }
 
 /** The highest stack that is still allowed: small plates, smaller cards, one line for the table, both piles and 15 cards. */
-private fun worstCase(width: Float, fontScale: Float): Float {
+private fun worstCase(width: Float, h: Heights): Float {
     val cardW = (AppSettings.cardScale.hand.value * 0.85f).roundToInt().toFloat()
-    return TOP_BAR + plateHeight(true).value + 64 + BANNER * fontScale + PILES + toolbarHeight(isNarrow(width)).value + handHeight(15, handWidth(width), cardW) + 7 * gap
+    return h.button + h.goal + h.plates(true) + 64 + h.banner + PILES + h.tools(width) + handHeight(15, handWidth(width), cardW, h.font) + 7 * gap
 }
 
 private class Sizes(val cardW: Float, val compactPlates: Boolean, /** No room for whole groups: one line ("2 groups, tap to see"). */ val oneLineTable: Boolean)
@@ -170,13 +182,13 @@ private class Sizes(val cardW: Float, val compactPlates: Boolean, /** No room fo
  * Her cards and the players' plates keep one size while she draws, plays and opens: they are worked out for the draw, the
  * moment that needs the most room. Only the table in between grows and shrinks, so nothing she looks at or touches moves.
  */
-private fun sizes(s: GameState, table: TableState, room: Int, width: Float, height: Float, stage: Float, fontScale: Float): Sizes {
+private fun sizes(s: GameState, table: TableState, room: Int, width: Float, height: Float, stage: Float, h: Heights): Sizes {
     val base = AppSettings.cardScale.hand.value
     val hand = s.players[table.seat].hand
     fun left(factor: Float, compact: Boolean, stage: Float): Float {
-        val cards = handHeight(hand, table.hand, room, handWidth(width), (base * factor).roundToInt().toFloat())
-        val top = TOP_BAR + if (table.session.roomCode != null) CODE else 0f
-        return height - 7 * gap - top - plateHeight(compact).value - BANNER * fontScale - stage - toolbarHeight(isNarrow(width)).value - cards
+        val cards = handHeight(hand, table.hand, room, handWidth(width), (base * factor).roundToInt().toFloat(), h.font)
+        val top = h.button + h.goal + if (table.session.roomCode != null) h.code else 0f
+        return height - 7 * gap - top - h.plates(compact) - h.banner - stage - h.tools(width) - cards
     }
     // With groups on the table there has to be room for one whole row of cards; half-cut cards would be worse than one line.
     val need = if (s.melds.isEmpty()) 90f else 170f
@@ -195,8 +207,8 @@ private fun Table(table: TableState, s: GameState, width: Float, height: Float) 
     val playing = myTurn && s.phase == Phase.play
     val stage = if (playing) ACTIONS else PILES
     val room = me.hand.size + if (playing) 0 else 1                 // during a turn she holds one card more
-    val fontScale = LocalDensity.current.fontScale
-    val size = sizes(s, table, room, width, height, stage, fontScale)
+    val h = Heights(LocalDensity.current.fontScale, quietHeight().value)
+    val size = sizes(s, table, room, width, height, stage, h)
     val own = handWidth(width).dp
     val tray = table.tray
     val moving = table.moving(s)
@@ -204,20 +216,20 @@ private fun Table(table: TableState, s: GameState, width: Float, height: Float) 
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = MAX_WIDTH.dp).fillMaxSize().padding(start = M.gutter, end = M.gutter, bottom = M.s), verticalArrangement = Arrangement.spacedBy(M.s)) {
-            TopBar(s, session.roomCode, onExit = { table.sheet = Sheet.Exit }, onHelp = { table.sheet = Sheet.Help })
+            TopBar(s, session.roomCode, h, onExit = { table.sheet = Sheet.Exit }, onHelp = { table.sheet = Sheet.Help })
             if (tray != null) TrayView(
                 me.hand, table.trayRules(s), tray, own, AppSettings.cardScale.tray, table.trayNotice, Modifier.weight(1f),
                 onChange = table::changeTray, onHelp = table::fillTray, onOpen = table::commitTray, onNotReady = table::trayIsNotReady, onClose = table::closeTray,
             ) else {
                 Plates(s, table.seat, size.compactPlates)
                 TableSection(table, s, size.oneLineTable, own, FlightBoard.hiddenOnTable(moving, s), Modifier.weight(1f).spot(Spot.Table))
-                CoachBanner(table.coach(s), myTurn, table.step(s), Modifier.height((BANNER * fontScale).dp))
+                CoachBanner(table.coach(s), myTurn, table.step(s), Modifier.height(h.banner.dp))
                 Box(Modifier.fillMaxWidth().height(stage.dp)) {
                     if (playing) Actions(table, s, me) else Piles(table, s, me, canDraw = myTurn, landing = moving.any { it.kind == Move.Kind.discard })
                 }
             }
             HandToolbar(
-                hasSelection = table.selected != null && tray == null, wide = width >= 600, twoRows = isNarrow(width), Modifier.fillMaxWidth(),
+                hasSelection = table.selected != null && tray == null, wide = width >= 600, twoRows = h.isNarrow(width), Modifier.fillMaxWidth(),
                 onSort = { table.sheet = Sheet.Sort }, onAuto = table::autoArrange, onLeft = { table.nudge(-1) }, onRight = { table.nudge(1) }, onUndo = table::undo, onHint = table::hint,
             )
             HandView(
@@ -230,14 +242,14 @@ private fun Table(table: TableState, s: GameState, width: Float, height: Float) 
 }
 
 @Composable
-private fun TopBar(s: GameState, code: String?, onExit: () -> Unit, onHelp: () -> Unit) = Column(Modifier.height((TOP_BAR + if (code != null) CODE else 0f).dp)) {
-    Row(Modifier.height(M.buttonQuiet), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
+private fun TopBar(s: GameState, code: String?, h: Heights, onExit: () -> Unit, onHelp: () -> Unit) = Column {
+    Row(Modifier.height(h.button.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
         AppButton(L("game.exit"), ButtonKind.QUIET, Modifier.width(96.dp), onClick = onExit)
         FitText(L("game.handOf", s.handIndex + 1, s.handCount), Theme.bodyStrong, Theme.onFelt, Modifier.weight(1f), least = 0.7f)
         AppButton("? " + L("game.help"), ButtonKind.QUIET, Modifier.width(132.dp), onClick = onHelp)
     }
-    FitText(L("game.goal", L10n.contractPhrase(s.contract)), Theme.bodyStrong, Theme.onFelt, Modifier.fillMaxWidth().height(28.dp).semantics { heading() }, TextAlign.Start, least = 0.6f)
-    if (code != null) FitText(code, Theme.label, Theme.onFelt, Modifier.height(CODE.dp), TextAlign.Start)
+    FitText(L("game.goal", L10n.contractPhrase(s.contract)), Theme.bodyStrong, Theme.onFelt, Modifier.fillMaxWidth().height(h.goal.dp).semantics { heading() }, TextAlign.Start, least = 0.6f)
+    if (code != null) FitText(code, Theme.label, Theme.onFelt, Modifier.height(h.code.dp), TextAlign.Start)
 }
 
 /** In turn order from her left, so the ring moves the way the game does. */

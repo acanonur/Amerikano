@@ -130,6 +130,17 @@ object M {
 /** True when the phone asks for less movement ("Remove animations"). */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
+/** Pixels per dp of the phone itself. Everything is drawn a little smaller on a small phone; a finger stays as big as it is. */
+private val LocalPhoneDensity = staticCompositionLocalOf { 0f }
+
+/** 48 dp on the glass, measured in the dp of the place where it is used: no button may be lower than this. */
+@Composable
+fun fingerHeight(): Dp = 48.dp * (LocalPhoneDensity.current / LocalDensity.current.density).coerceAtLeast(1f)
+
+/** The height of a quiet button: 56, or more where everything is drawn much smaller. */
+@Composable
+fun quietHeight(): Dp = maxOf(M.buttonQuiet, fingerHeight())
+
 /**
  * Makes every phone show the same screen. The layout is drawn for a window of at least 390 x 740; a smaller phone draws
  * everything a little smaller instead of cutting something off, and a tablet draws everything a third larger. Very large
@@ -146,7 +157,7 @@ fun AppScale(content: @Composable () -> Unit) {
             Density(base.density * unit, base.fontScale.coerceAtMost(1.35f))
         }
         val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-        CompositionLocalProvider(LocalDensity provides density, LocalReduceMotion provides still, content = content)
+        CompositionLocalProvider(LocalDensity provides density, LocalPhoneDensity provides base.density, LocalReduceMotion provides still, content = content)
     }
 }
 

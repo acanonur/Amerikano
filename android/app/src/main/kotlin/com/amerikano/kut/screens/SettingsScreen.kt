@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import com.amerikano.kut.BuildConfig
 import com.amerikano.kut.game.TutorialEnd
 import com.amerikano.kut.game.TutorialScreen
 import com.amerikano.kut.online.Account
+import com.amerikano.kut.online.Blocked
 import com.amerikano.kut.session.Feedback
 import com.amerikano.kut.session.Sound
 import com.amerikano.kut.settings.AppLanguage
@@ -70,6 +72,14 @@ fun SettingsScreen(onBack: () -> Unit) {
         // Switching something on also shows what it does.
         ShellSection(L("settings.sound")) { YesNo(AppSettings.soundOn) { AppSettings.soundOn = it; Sound.PLACE.play() } }
         ShellSection(L("settings.haptics")) { YesNo(AppSettings.hapticsOn) { AppSettings.hapticsOn = it; Feedback.tap() } }
+        // People she has reported. Only there when there is somebody to unblock.
+        if (Blocked.people.isNotEmpty()) ShellSection(L("settings.blocked")) {
+            Note(L("settings.blockedDetail"))
+            for ((uid, name) in Blocked.people.entries.sortedBy { it.value }) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.m)) {
+                Txt(name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f))
+                AppButton(L("settings.unblock"), ButtonKind.QUIET, Modifier.width(176.dp)) { Blocked.remove(uid) }
+            }
+        }
         // Only people with an online account have something to delete (guests keep a name on this phone only).
         Account.user?.takeIf { !it.isGuest }?.let { user ->
             ShellSection(L("settings.account")) {
@@ -80,6 +90,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(M.m)) {
             AppButton(L("settings.tutorialAgain"), ButtonKind.SECONDARY) { over = Guide.TUTORIAL }
             AppButton(L("settings.rules"), ButtonKind.SECONDARY) { over = Guide.RULES }
+            AppButton(L("settings.terms"), ButtonKind.SECONDARY) { runCatching { links.openUri(Links.TERMS) } }
             AppButton(L("settings.privacy"), ButtonKind.SECONDARY) { runCatching { links.openUri(Links.PRIVACY) } }
             AppButton(L("settings.support"), ButtonKind.SECONDARY) { runCatching { links.openUri(Links.SUPPORT) } }
         }

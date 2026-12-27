@@ -37,3 +37,19 @@ lesson 0 3 0 draw 1 -1 false 0 1 false -1|1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
 timeout 1 false 1d42274cd1295921
 timeout 2 true 2991e07a5e605b6a
 left true - P0 masadan ayrıldı, bilgisayar devam ediyor
+name Ayşe true
+name Göktuğ true
+name Nigâr true
+name Nazife true
+name Amina true
+name Musiker true
+name Pınar Işık true
+name Dick Got false
+name GÖT false
+name S1KTİR git false
+name Orospuçocuğu false
+name ｆｕｃｋ you false
+name a.q true
+name A Q true
+name Pic‍ false
+name çok $hit false

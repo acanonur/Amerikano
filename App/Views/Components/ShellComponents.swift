@@ -96,7 +96,7 @@ struct ShellSection<Content: View>: View {
     }
 }
 
-/// One big choice. Selected = gold fill, dark border and a tick next to the word.
+/// One big choice. Selected = gold fill, dark border and a tick in the corner, where it takes no room from the word.
 struct OptionButton: View {
     let title: String
     let selected: Bool
@@ -104,27 +104,32 @@ struct OptionButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Theme.M.s) {
-                if selected { Image(systemName: "checkmark").font(.system(size: pt(20), weight: .heavy)) }
-                // One word stays on one line and shrinks a little instead of breaking in the middle ("Norma-l");
-                // two or more words may use two lines.
-                Text(title)
-                    .font(Theme.button)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(title.contains(" ") ? 2 : 1)
-                    .minimumScaleFactor(0.6)
-            }
-            .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
-            .padding(.horizontal, Theme.M.s)
-            .frame(maxWidth: .infinity, minHeight: pt(72))
-            .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
-                .fill(selected ? Theme.accent : Theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
-                .strokeBorder(selected ? Theme.ink : Theme.line, lineWidth: selected ? 3 : 2))
-            .contentShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
+            // One word stays on one line and shrinks a little instead of breaking in the middle ("Norma-l");
+            // two or more words may use two lines.
+            Text(title)
+                .font(Theme.button)
+                .multilineTextAlignment(.center)
+                .lineLimit(title.contains(" ") ? 2 : 1)
+                .minimumScaleFactor(0.6)
+                .foregroundStyle(selected ? Theme.onAccent : Theme.ink)
+                .padding(.horizontal, Theme.M.s).padding(.vertical, pt(18))
+                .frame(maxWidth: .infinity, minHeight: pt(72))
+                .background(selected ? Theme.accent : Theme.surface)
+                .overlay(alignment: .topTrailing) { if selected { tick } }
+                .clipShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
+                    .strokeBorder(selected ? Theme.ink : Theme.line, lineWidth: selected ? 3 : 2))
+                .contentShape(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var tick: some View {
+        Image(systemName: "checkmark").font(.system(size: pt(13), weight: .black)).foregroundStyle(Theme.accent)
+            .padding(EdgeInsets(top: pt(6), leading: pt(7), bottom: pt(5), trailing: pt(9)))
+            .background(Theme.ink)
+            .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: pt(10), style: .continuous))
     }
 }
 

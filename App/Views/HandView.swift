@@ -291,7 +291,7 @@ struct HandView: View {
     let onTap: (Int) -> Void
 
     private static var railPad: CGFloat { pt(8) }
-    static var headerHeight: CGFloat { pt(28) }
+    static var headerHeight: CGFloat { pt(28 * Theme.letters) }
 
     // Drag state (a drag can never lose, play or discard a card).
     @State private var dragID: Int?
@@ -503,6 +503,7 @@ struct HandView: View {
 
 private struct ToolbarButtonStyle: ButtonStyle {
     var wide: Bool
+    var height: CGFloat
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(wide ? Theme.button : Theme.label)
@@ -511,7 +512,7 @@ private struct ToolbarButtonStyle: ButtonStyle {
             .lineLimit(2)
             .minimumScaleFactor(0.9)
             .padding(.horizontal, pt(4))
-            .frame(maxWidth: .infinity, minHeight: Theme.M.buttonQuiet)
+            .frame(maxWidth: .infinity, minHeight: height)
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous)
                 .fill(configuration.isPressed ? Theme.line : Theme.canvasDeep))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
@@ -525,6 +526,8 @@ struct HandToolbar: View {
     let wide: Bool
     /// Narrow phones (375 pt): two rows of two, so every label keeps a full-size button.
     var twoRows = false
+    /// Height of one button.
+    let button: CGFloat
     let onSort: () -> Void
     let onAuto: () -> Void
     let onLeft: () -> Void
@@ -533,9 +536,7 @@ struct HandToolbar: View {
     let onHint: () -> Void
 
     /// Height of the toolbar; `GameScreen.metrics` uses it so the space cascade stays correct.
-    static func height(twoRows: Bool) -> CGFloat {
-        twoRows ? 2 * Theme.M.buttonQuiet + Theme.M.s : Theme.M.buttonQuiet
-    }
+    static func height(twoRows: Bool, button: CGFloat) -> CGFloat { twoRows ? 2 * button + Theme.M.s : button }
 
     var body: some View {
         if twoRows {
@@ -565,7 +566,7 @@ struct HandToolbar: View {
                 if menu { Image(systemName: "chevron.down").font(.system(size: pt(14), weight: .bold)) }
             }
         }
-        .buttonStyle(ToolbarButtonStyle(wide: wide))
+        .buttonStyle(ToolbarButtonStyle(wide: wide, height: button))
         .accessibilityLabel(text)
     }
 }

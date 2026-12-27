@@ -10,6 +10,7 @@
 # Optional environment variables (used by the layout check workflow to run a quick subset):
 #   SHOT_DEVICES  space separated device keys     default: "iphone-6.9 iphone-6.3 ipad-13"
 #                 keys: iphone-6.9 iphone-6.3 ipad-13 iphone-16e (390x844, like iPhone 12-15) iphone-air (420x912)
+#                       iphone-se (375x667) iphone-large-text (390x844 with the letters turned up, as many older people have it)
 #   SHOT_LANGS    space separated languages       default: "tr en"
 #   SHOT_SCREENS  space separated screen names    default: the store set (see SHOTS below)
 set -euo pipefail
@@ -35,7 +36,8 @@ patterns_for() {
     iphone-6.9) echo 'iPhone 17 Pro Max|iPhone 16 Pro Max|iPhone 15 Pro Max' ;;
     iphone-6.3) echo 'iPhone 17 Pro|iPhone 16 Pro|iPhone 15 Pro' ;;
     ipad-13)    echo 'iPad Pro 13-inch \(M5\)|iPad Pro 13-inch \(M4\)|iPad Pro \(12\.9-inch\).*' ;;
-    iphone-16e) echo 'iPhone 16e|iPhone 17e' ;;
+    iphone-16e|iphone-large-text) echo 'iPhone 16e|iPhone 17e' ;;
+    iphone-se)  echo 'iPhone SE \(3rd generation\)' ;;
     iphone-air) echo 'iPhone Air' ;;
     *) echo "" ;;
   esac
@@ -115,6 +117,10 @@ capture_device() {
     udid="$(udid_for "$pattern")"
     [ -n "$udid" ] && break
   done
+  # The newest system still runs on the iPhone SE, but Xcode no longer lists one by default.
+  if [ -z "$udid" ] && [ "$key" = iphone-se ]; then
+    udid="$(xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation || true)"
+  fi
   if [ -z "$udid" ]; then echo "!! no simulator found for $key"; return 0; fi
   echo "== $label ($udid)"
 
@@ -122,6 +128,9 @@ capture_device() {
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --batteryLevel 100 \
     --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName "" || true
+  local letters=large   # the normal size
+  if [ "$key" = iphone-large-text ]; then letters=extra-extra-extra-large; fi
+  xcrun simctl ui "$udid" content_size "$letters" || true
   xcrun simctl install "$udid" "$APP"
 
   # Warm-up: the very first launch on a freshly booted simulator is slow; do it once and ignore the result.

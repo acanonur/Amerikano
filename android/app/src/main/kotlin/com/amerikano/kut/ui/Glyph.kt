@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -24,7 +23,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The few signs the app needs, drawn by hand so they look the same on every phone. All in a square of 24. */
-enum class Glyph { LEFT, RIGHT, UP, DOWN, CHECK, CLOSE, MORE, SHARE, COPY, FLAG, TROPHY, STAR, UNDO, TABLE, PLAY, CLOCK, PERSON, COMPUTER, HAND }
+enum class Glyph { LEFT, RIGHT, UP, DOWN, CHECK, CLOSE, MORE, TROPHY, STAR, HAND }
 
 @Composable
 fun Glyph(glyph: Glyph, size: Dp, color: Color, modifier: Modifier = Modifier) = Canvas(modifier.size(size)) { draw(glyph, color) }
@@ -37,8 +36,6 @@ fun DrawScope.draw(glyph: Glyph, color: Color) {
         val path = Path().apply { moveTo(points[0] * k, points[1] * k); for (i in 2 until points.size step 2) lineTo(points[i] * k, points[i + 1] * k) }
         drawPath(path, color, style = stroke)
     }
-    fun box(l: Float, t: Float, r: Float, b: Float, radius: Float = 2f) =
-        drawRoundRect(color, p(l, t), Size((r - l) * k, (b - t) * k), CornerRadius(radius * k), stroke)
     when (glyph) {
         Glyph.LEFT -> line(15f, 4f, 7f, 12f, 15f, 20f)
         Glyph.RIGHT -> line(9f, 4f, 17f, 12f, 9f, 20f)
@@ -47,15 +44,6 @@ fun DrawScope.draw(glyph: Glyph, color: Color) {
         Glyph.CHECK -> line(4f, 12.5f, 9.5f, 18f, 20f, 6f)
         Glyph.CLOSE -> { line(5f, 5f, 19f, 19f); line(19f, 5f, 5f, 19f) }
         Glyph.MORE -> for (x in listOf(5f, 12f, 19f)) drawCircle(color, 2.3f * k, p(x, 12f))
-        Glyph.SHARE -> { line(12f, 15f, 12f, 3f); line(7.5f, 7f, 12f, 2.8f, 16.5f, 7f); line(6f, 11f, 4.5f, 11f, 4.5f, 21f, 19.5f, 21f, 19.5f, 11f, 18f, 11f) }
-        Glyph.COPY -> { box(3f, 7f, 16f, 21f); line(8f, 3f, 21f, 3f, 21f, 17f) }
-        Glyph.FLAG -> { line(5f, 21f, 5f, 3f, 18f, 3f, 15f, 8f, 18f, 13f, 5f, 13f) }
-        Glyph.UNDO -> { line(8f, 4f, 3.5f, 8.5f, 8f, 13f); drawPath(Path().apply { moveTo(4f * k, 8.5f * k); lineTo(14f * k, 8.5f * k); cubicTo(22f * k, 8.5f * k, 22f * k, 19.5f * k, 14f * k, 19.5f * k); lineTo(8f * k, 19.5f * k) }, color, style = stroke) }
-        Glyph.TABLE -> { box(3f, 5f, 21f, 19f, 3f); line(3f, 12f, 21f, 12f) }
-        Glyph.PLAY -> drawPath(Path().apply { moveTo(7f * k, 4f * k); lineTo(20f * k, 12f * k); lineTo(7f * k, 20f * k); close() }, color)
-        Glyph.CLOCK -> { drawCircle(color, 9f * k, p(12f, 12f), style = stroke); line(12f, 7f, 12f, 12f, 15.5f, 14.5f) }
-        Glyph.PERSON -> { drawCircle(color, 4.2f * k, p(12f, 7.5f)); drawArc(color, 180f, 180f, true, p(4f, 13.5f), Size(16f * k, 15f * k)) }
-        Glyph.COMPUTER -> { box(3f, 4f, 21f, 16f); line(8f, 20.5f, 16f, 20.5f) }
         Glyph.HAND -> { line(12f, 3f, 12f, 21f); line(3f, 12f, 21f, 12f) }
         Glyph.STAR -> drawPath(star(p(12f, 12.6f), 11.4f * k, 4.9f * k), color)
         Glyph.TROPHY -> {

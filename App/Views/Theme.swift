@@ -80,6 +80,8 @@ enum Theme {
         return size
         #endif
     }
+    /// How much larger than normal the letters are on this phone: 1 to 1.35. Lines of text have to be that much higher.
+    static var letters: CGFloat { max(1, scaled(100) / 100) }
     private static func font(_ size: CGFloat, _ weight: Font.Weight) -> Font {
         .system(size: scaled(size) * unit, weight: weight, design: .rounded)
     }
@@ -138,7 +140,18 @@ enum Theme {
 
 // MARK: - Button styles
 
+/// 48 pt on the glass, measured in the points of the place where it is used. The card table is drawn smaller on a small
+/// phone (`GameScreen.tableScale`); a finger stays as big as it is, so buttons there have to be higher.
+private struct FingerHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 0 }
+extension EnvironmentValues {
+    var fingerHeight: CGFloat {
+        get { self[FingerHeightKey.self] }
+        set { self[FingerHeightKey.self] = newValue }
+    }
+}
+
 private struct ButtonBody: View {
+    @Environment(\.fingerHeight) private var finger
     let configuration: ButtonStyleConfiguration
     var fill: Color
     var text: Color
@@ -155,7 +168,7 @@ private struct ButtonBody: View {
             .multilineTextAlignment(.center)
             .minimumScaleFactor(0.85)
             .padding(.horizontal, Theme.M.l)
-            .frame(maxWidth: .infinity, minHeight: height)
+            .frame(maxWidth: .infinity, minHeight: max(height, finger))
             .background(RoundedRectangle(cornerRadius: Theme.M.radiusButton, style: .continuous).fill(fill))
             .overlay {
                 if let border {

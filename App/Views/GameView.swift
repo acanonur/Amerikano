@@ -117,12 +117,12 @@ private struct GameScreen: View {
     @State private var showTutorial = false
     @State private var turnDone = false
 
-    /// The banner holds two lines of `headline` plus the three step chips, so its box has to grow with
-    /// Dynamic Type or the text spills over the stage. Clamped like every other size in `Theme`.
-    @ScaledMetric(relativeTo: .body) private var bannerScaled: CGFloat = 104
+    /// The table is measured again when the letters change their size (`Theme.letters`).
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var mySeat: Int { session.mySeat }
-    private var bannerHeight: CGFloat { pt(min(bannerScaled, 104 * 1.35)).rounded() }
+    /// Two lines of `headline` and the three step chips.
+    private var bannerHeight: CGFloat { pt(104 * Theme.letters).rounded() }
     private var pilesStageHeight: CGFloat { pt(190) }
     private var actionStageHeight: CGFloat { pt(76) }
     private var maxTableWidth: CGFloat { pt(720) }
@@ -135,9 +135,11 @@ private struct GameScreen: View {
                 FeltBackground()
                 if let s = session.state, s.players.indices.contains(mySeat) {
                     // The table is laid out on a virtual canvas and shrunk to fit short phones (see `tableScale`).
+                    let _ = typeSize
                     let scale = tableScale(for: geo.size)
                     let canvas = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
-                    content(s, size: canvas)
+                    content(s, size: canvas, button: buttonHeight(scale))
+                        .environment(\.fingerHeight, Self.finger / scale)
                         .frame(width: canvas.width, height: canvas.height, alignment: .top)
                         .scaleEffect(scale, anchor: .top)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
@@ -236,7 +238,7 @@ private struct GameScreen: View {
         guard size.width > 0, size.height > 0 else { return 1 }
         var scale: CGFloat = 1
         while scale > 0.56 {
-            if worstCaseHeight(width: size.width / scale) <= size.height / scale { return scale }
+            if worstCaseHeight(width: size.width / scale, button: buttonHeight(scale)) <= size.height / scale { return scale }
             scale -= 0.04
         }
         return 0.56
@@ -244,23 +246,29 @@ private struct GameScreen: View {
 
     /// The tallest stack the cascade can still squeeze: compact plates, 85 % hand cards, a collapsed table summary,
     /// the full-size piles stage and up to 15 cards in hand.
-    private func worstCaseHeight(width w: CGFloat) -> CGFloat {
+    private func worstCaseHeight(width w: CGFloat, button: CGFloat) -> CGFloat {
         let cw = max(240, min(w, maxTableWidth) - 2 * Theme.M.gutter)
         let hand = HandView.estimatedHeight(cards: 15, containerWidth: cw,
                                             cardW: (settings.cardScale.handWidth * 0.85).rounded())
-        let top = topBarHeight + PlayerPlate.height(compact: true) + pt(64)      // … and the one-line table summary
-        let toolbar = HandToolbar.height(twoRows: isNarrow(w))
+        let top = button + goalHeight + PlayerPlate.height(compact: true) + pt(64)      // … and the one-line table summary
+        let toolbar = HandToolbar.height(twoRows: isNarrow(w), button: button)
         let gaps: CGFloat = 6 * Theme.M.s + Theme.M.s      // seven sections, plus the bottom padding
         return top + bannerHeight + pilesStageHeight + toolbar + hand + gaps
     }
 
-    private var topBarHeight: CGFloat { pt(84) }
-    private func isNarrow(_ width: CGFloat) -> Bool { width < pt(420) }
+    /// The least height of a button on the glass, however small the table is drawn.
+    private static let finger: CGFloat = 48
+    /// "Leave", "Help" and the four tools above the hand.
+    private func buttonHeight(_ scale: CGFloat) -> CGFloat { max(Theme.M.buttonQuiet, (Self.finger / scale).rounded(.up)) }
+    /// "This hand: …" and, online, the code of the table.
+    private var goalHeight: CGFloat { pt(28 * Theme.letters) }
+    private var codeHeight: CGFloat { pt(22 * Theme.letters) }
+    private func isNarrow(_ width: CGFloat) -> Bool { width < pt(420 * Theme.letters) }
 
     // MARK: Content
 
     @ViewBuilder
-    private func content(_ s: GameState, size: CGSize) -> some View {
+    private func content(_ s: GameState, size: CGSize, button: CGFloat) -> some View {
         let me = s.players[mySeat]
         let myTurn = s.current == mySeat && (s.phase == .draw || s.phase == .play)
         let playing = myTurn && s.phase == .play
@@ -272,7 +280,7 @@ private struct GameScreen: View {
         let trayOpen = tray != nil
         let narrow = isNarrow(size.width)
         let room = me.hand.count + (playing ? 0 : 1)          // during a turn she holds one card more
-        let m = metrics(s, me: me, room: room, size: size, stageH: stageH, narrow: narrow)
+        let m = metrics(s, me: me, room: room, size: size, stageH: stageH, narrow: narrow, button: button)
         let wide = size.width >= pt(600)
         // Clamped: a zero width from the first layout pass must never produce a negative frame.
         let handWidth = max(240, min(size.width, maxTableWidth) - 2 * Theme.M.gutter)
@@ -284,7 +292,7 @@ private struct GameScreen: View {
         let toTable = FlightBoard.hiddenOnTable(moving, state: s)
 
         VStack(spacing: Theme.M.s) {
-            topBar(s)
+            topBar(s, button: button)
             if trayOpen {
                 OpeningTrayView(hand: me.hand, rules: TrayRules(state: s, opened: me.opened), tray: trayBinding,
                                 width: handWidth, cardW: settings.cardScale.trayWidth,
@@ -306,7 +314,7 @@ private struct GameScreen: View {
                       discardInFlight: moving.contains { $0.kind == .discard })
                     .frame(height: stageH)
             }
-            HandToolbar(hasSelection: selectedID != nil && !trayOpen, wide: wide, twoRows: narrow,
+            HandToolbar(hasSelection: selectedID != nil && !trayOpen, wide: wide, twoRows: narrow, button: button,
                         onSort: { showSort = true },
                         onAuto: { autoArrange(s, me: me) },
                         onLeft: { nudge(-1, me: me) },
@@ -396,11 +404,11 @@ private struct GameScreen: View {
     /// Her cards and the players' plates keep one size while she draws, plays and opens: they are worked out for the
     /// draw, the moment that needs the most room. Only the table in between grows and shrinks, so nothing she looks at or
     /// touches moves during a turn.
-    private func metrics(_ s: GameState, me: PlayerState, room: Int, size: CGSize, stageH: CGFloat, narrow: Bool) -> TableMetrics {
+    private func metrics(_ s: GameState, me: PlayerState, room: Int, size: CGSize, stageH: CGFloat, narrow: Bool, button: CGFloat) -> TableMetrics {
         let cw = max(240, min(size.width, maxTableWidth) - 2 * Theme.M.gutter)
         let base = settings.cardScale.handWidth
-        let top: CGFloat = topBarHeight + (session.roomCode != nil ? pt(22) : 0)
-        let toolbar: CGFloat = HandToolbar.height(twoRows: narrow)
+        let top: CGFloat = button + goalHeight + (session.roomCode != nil ? codeHeight : 0)
+        let toolbar: CGFloat = HandToolbar.height(twoRows: narrow, button: button)
         /// What is left for the table.
         func remaining(_ factor: CGFloat, compact: Bool, stage: CGFloat) -> CGFloat {
             let hand = HandView.totalHeight(hand: me.hand, room: room, arrange: arrange, containerWidth: cw, cardW: (base * factor).rounded())
@@ -418,7 +426,7 @@ private struct GameScreen: View {
 
     // MARK: Top bar
 
-    private func topBar(_ s: GameState) -> some View {
+    private func topBar(_ s: GameState, button: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: Theme.M.s) {
                 Button(L("game.exit")) { confirmExit = true }
@@ -433,16 +441,16 @@ private struct GameScreen: View {
                     .buttonStyle(QuietButtonStyle())
                     .frame(width: pt(132))
             }
-            .frame(height: Theme.M.buttonQuiet)
+            .frame(height: button)
             Text(L("game.goal", L10n.contractPhrase(s.contract)))
                 .font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
                 .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: pt(28))
+                .frame(height: goalHeight)
                 .accessibilityAddTraits(.isHeader)
             if let code = session.roomCode {
                 Text(code).font(Theme.label).foregroundStyle(Theme.onFelt)
-                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: pt(22))
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: codeHeight)
             }
         }
     }
@@ -469,8 +477,11 @@ private struct GameScreen: View {
                               width: CGFloat, flying: Set<Int>) -> some View {
         if collapsed {
             if s.melds.isEmpty {
-                Text(L("table.empty")).font(Theme.body).foregroundStyle(Theme.onFelt)
-                    .frame(maxWidth: .infinity, minHeight: pt(44), maxHeight: .infinity)
+                Text(L("table.empty")).font(Theme.bodyStrong).foregroundStyle(Theme.onFelt)
+                    .lineLimit(2).minimumScaleFactor(0.75)
+                    .padding(.horizontal, Theme.M.m)
+                    .frame(maxWidth: .infinity, minHeight: pt(44), maxHeight: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
             } else {
                 // One line, but it keeps all of the free height: nothing below may move when the table opens up again.
                 Button { sheet = .table } label: {
@@ -482,13 +493,13 @@ private struct GameScreen: View {
                     }
                     .foregroundStyle(Theme.onFelt)
                     .padding(.horizontal, Theme.M.m)
-                    .frame(maxWidth: .infinity, minHeight: pt(56))
-                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous).fill(Theme.feltDeep))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusChip, style: .continuous)
+                    .frame(maxWidth: .infinity, minHeight: pt(56), maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous).fill(Theme.feltDeep))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.M.radiusPanel, style: .continuous)
                         .strokeBorder(hasTargets ? Theme.accent : Color.clear, lineWidth: 5))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .frame(maxHeight: .infinity)
             }
         } else {
             Group {

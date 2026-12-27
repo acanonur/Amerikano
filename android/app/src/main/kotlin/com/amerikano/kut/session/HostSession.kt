@@ -52,7 +52,7 @@ class HostSession(
     init {
         this.mySeat = mySeat
         this.handOrder = handOrder
-        this.state = state
+        this.state = if (service == null) state else adopt(state)
         if (service != null && code != null) {
             service.listenActions(code) { uid, action -> receive(action, uid) }
             // "I am still here": the other players watch this to know whether the table is alive.
@@ -226,7 +226,7 @@ class HostSession(
     private fun publish() {
         val s = state ?: return
         if (service == null || code == null) return
-        service.publish(code, s)
+        service.publish(code, withRealNames(s))
         if (s.phase == Phase.gameOver) scope.launch { service.setStatus(code, "finished") }
     }
 
@@ -367,10 +367,9 @@ class HostSession(
     }
 
     override fun report(seat: Int) {
-        val p = state?.players?.getOrNull(seat) ?: return
-        val reported = p.uid ?: return
-        if (service == null || code == null || hostUid == null || reported == hostUid) return
-        service.inBackground { report(code, hostUid, reported, p.name) }
+        if (service == null || code == null || hostUid == null) return
+        val (reported, name) = block(seat) ?: return
+        service.inBackground { report(code, hostUid, reported, name) }
     }
 
     private companion object { const val HISTORY = 40 }

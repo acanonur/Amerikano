@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,7 +57,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.amerikano.kut.text.L
@@ -65,7 +68,28 @@ import com.amerikano.kut.text.L
 
 /** Tests listen here: a text that does not fit its place, even after getting smaller. Null in the app. */
 internal var onCutText: ((String) -> Unit)? = null
-private fun check(text: String): ((TextLayoutResult) -> Unit)? = onCutText?.let { report -> { if (it.hasVisualOverflow) report(text) } }
+private fun check(text: String): ((TextLayoutResult) -> Unit)? = onCutText?.let { report -> { it.flaw()?.let { flaw -> report("'$text' $flaw") } } }
+
+/** Null when everything can be read: no line is cut off or ends in "…", and no word is broken in the middle ("Otomati-k"). */
+private fun TextLayoutResult.flaw(): String? {
+    val text = layoutInput.text
+    fun breaksWord(line: Int) = getLineEnd(line).let { it in 1 until text.length && text[it - 1].isLetterOrDigit() && text[it].isLetterOrDigit() }
+    return when {
+        didOverflowWidth || lineCount > 0 && isLineEllipsized(lineCount - 1) -> "is wider than ${size.width} px"
+        didOverflowHeight -> "is ${multiParagraph.height} px high in a place of ${size.height} px"
+        (0 until lineCount - 1).any(::breaksWord) -> "is broken in the middle of a word"
+        else -> null
+    }
+}
+
+/** The largest size at which the whole text can be read, but never below `least`. */
+private data class Shrink(val most: Float, val least: Float) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var size = most
+        while (size > least && performLayout(constraints, text, size.sp).flaw() != null) size -= 0.5f
+        return maxOf(size, least).sp
+    }
+}
 
 /** Text in the game's own font. */
 @Composable
@@ -78,13 +102,13 @@ fun Txt(
     text: AnnotatedString, style: TextStyle, color: Color, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start, maxLines: Int = Int.MAX_VALUE,
 ) = BasicText(text, modifier, style.copy(color = color, textAlign = align), check(text.text), TextOverflow.Ellipsis, maxLines = maxLines)
 
-/** Text that gets a little smaller (never below `least` of its size) when it does not fit. */
+/** Text that gets a little smaller (never below `least` of its size) when it does not fit. It is never cut and no word is broken. */
 @Composable
 fun FitText(
     text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Center, maxLines: Int = 1, least: Float = 0.6f,
 ) = BasicText(
     text, modifier, style.copy(color = color, textAlign = align), check(text), TextOverflow.Ellipsis, maxLines = maxLines,
-    autoSize = TextAutoSize.StepBased((style.fontSize.value * least).sp, style.fontSize, 0.5.sp),
+    autoSize = Shrink(style.fontSize.value, style.fontSize.value * least),
 )
 
 // MARK: Buttons
@@ -107,7 +131,7 @@ private fun ButtonKind.look(): Look = when (this) {
 fun AppButton(
     text: String, kind: ButtonKind, modifier: Modifier = Modifier.fillMaxWidth(), detail: String? = null, height: Dp? = null, style: TextStyle? = null,
     maxLines: Int = 2, onClick: () -> Unit,
-) = AppButton(kind, modifier, height, onClick) { color ->
+) = AppButton(kind, modifier, height, onClick = onClick) { color ->
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FitText(text, style ?: kind.look().style, color, maxLines = maxLines, least = 0.7f)
         if (detail != null) FitText(detail, Theme.label, color, maxLines = 2, least = 0.8f)
@@ -115,7 +139,7 @@ fun AppButton(
 }
 
 @Composable
-fun AppButton(kind: ButtonKind, modifier: Modifier = Modifier, height: Dp? = null, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
+fun AppButton(kind: ButtonKind, modifier: Modifier = Modifier, height: Dp? = null, side: Dp = M.m, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
     val look = kind.look()
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
@@ -123,12 +147,12 @@ fun AppButton(kind: ButtonKind, modifier: Modifier = Modifier, height: Dp? = nul
     Box(
         modifier
             .scale(if (pressed && look.shrinks) 0.95f else 1f)
-            .heightIn(min = height ?: look.height)
+            .heightIn(min = maxOf(height ?: look.height, fingerHeight()))
             .clip(shape)
             .background(if (pressed) look.pressed else look.fill)
             .then(if (look.border != null) Modifier.border(2.5.dp, look.border, shape) else Modifier)
             .clickable(touch, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = M.m, vertical = M.xs),
+            .padding(horizontal = side, vertical = M.xs),
         contentAlignment = Alignment.Center,
     ) { content(look.text) }
 }
@@ -185,24 +209,24 @@ fun ShellSection(title: String, content: @Composable ColumnScope.() -> Unit) {
 
 // MARK: Choices
 
-/** One big choice. Selected = gold, a dark border and a tick next to the word. */
+/** One big choice. Selected = gold, a dark border and a tick in the corner, where it takes no room from the word. */
 @Composable
 fun OptionButton(title: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(M.radiusButton)
-    Row(
+    Box(
         modifier
             .heightIn(min = 72.dp)
             .clip(shape)
             .background(if (selected) Theme.accent else Theme.surface)
             .border(if (selected) 3.dp else 2.dp, if (selected) Theme.ink else Theme.line, shape)
             .tappable(role = Role.RadioButton, onClick = onClick)
-            .semantics { this.selected = selected }
-            .padding(horizontal = M.s),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            .semantics { this.selected = selected },
+        contentAlignment = Alignment.Center,
     ) {
-        if (selected) { Glyph(Glyph.CHECK, 22.dp, Theme.onAccent); Spacer(Modifier.size(6.dp)) }
-        // One word stays on one line and gets a little smaller; two or more words may use two lines.
-        FitText(title, Theme.button, if (selected) Theme.onAccent else Theme.ink, Modifier.weight(1f, fill = false), maxLines = if (' ' in title) 2 else 1)
+        FitText(title, Theme.button, if (selected) Theme.onAccent else Theme.ink, Modifier.padding(horizontal = M.s, vertical = 18.dp), maxLines = 2)
+        if (selected) Box(
+            Modifier.align(Alignment.TopEnd).background(Theme.ink, RoundedCornerShape(bottomStart = 10.dp)).padding(start = 6.dp, top = 5.dp, end = 8.dp, bottom = 4.dp),
+        ) { Glyph(Glyph.CHECK, 14.dp, Theme.accent) }
     }
 }
 

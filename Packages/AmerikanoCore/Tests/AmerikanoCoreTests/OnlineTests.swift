@@ -231,6 +231,17 @@ final class OnlineTests: XCTestCase {
         XCTAssertFalse(botTurn.playTimeout(seat: botTurn.current, tracker: &tracker))
     }
 
+    /// Real names must never be hidden, however close they come to a rude word; tricks with letters must not help.
+    func testRudeNamesAreFoundAndRealNamesAreNot() {
+        for name in ["Ayşe", "Göktuğ", "Nigâr", "Nazife", "Nazire Hanım", "Amina", "Pınar Işık", "Şıkel", "Dick", "Ali Can", "Çiğdem", "Musiker", "",
+                     "Hatice Teyze", "José", "Siker", "Pıçak", "Gotthard", "Kaltakkıran", "A. Q.", "Ömer 53"] {
+            XCTAssertTrue(NameRules.isPolite(name), name)
+        }
+        for name in ["GÖT", "S1KTİR", "sıktır git", "Orospuçocuğu", "ｆｕｃｋ", "P\u{200D}iç", "AMK", "ali.aq", "h1tler"] {
+            XCTAssertFalse(NameRules.isPolite(name), name)
+        }
+    }
+
     /// A table where one person never answers: every turn of theirs is played by the timeout rule, and the game
     /// still reaches its end (it must not stall).
     func testAFullGameWithAnAbsentPersonFinishes() throws {

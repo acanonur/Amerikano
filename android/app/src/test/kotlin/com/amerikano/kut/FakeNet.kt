@@ -21,7 +21,8 @@ class FakeNet(private val scope: CoroutineScope, private val latency: Long = 90)
     val rooms = LinkedHashMap<String, Room>()
     /** Everything that was ever sent to a phone, as text: what a curious person could read. */
     val sent = ArrayList<Pair<String, String>>()
-    val reports = ArrayList<Pair<String, String>>()
+    /** "who: whom (as they are called)" */
+    val reports = ArrayList<String>()
 
     private class Listener<T>(val phone: Phone, val code: String, val uid: String, val handler: (T) -> Unit)
     private val roomListeners = ArrayList<Listener<Room?>>()
@@ -75,7 +76,7 @@ class FakeNet(private val scope: CoroutineScope, private val latency: Long = 90)
         }
 
         override suspend fun quickMatch(user: AppUser, excluding: Set<String>): Room {
-            val open = ask { rooms.values.filter { it.status == "lobby" && it.isPublic && it.quick && it.hostUid != user.uid && it.code !in excluding && it.people.size < it.maxPlayers && it.isAlive(Clock.now()) } }
+            val open = ask { rooms.values.filter { it.isOpenFor(user, excluding, Clock.now()) } }
             for (room in open.sortedWith(compareBy({ -it.people.size }, { it.code }))) runCatching { ask { sit(room.code, user, true) } }.onSuccess { return it }
             return createRoom(user, LobbyPolicy.quickConfig, LobbyPolicy.quickTableSize, isPublic = true, quick = true)
         }
@@ -98,7 +99,7 @@ class FakeNet(private val scope: CoroutineScope, private val latency: Long = 90)
         }
 
         override suspend fun setStatus(code: String, status: String) = ask { rooms[code]?.let { change(code, it.copy(status = status)) } ?: Unit }
-        override suspend fun report(code: String, reporterUid: String, reportedUid: String, reportedName: String) { reports += reporterUid to reportedUid }
+        override suspend fun report(code: String, reporterUid: String, reportedUid: String, reportedName: String) { reports += "$reporterUid: $reportedUid ($reportedName)" }
         override fun heartbeat(code: String) = send { rooms[code]?.let { change(code, it.copy(hostSeenAt = Clock.now())) } }
         override fun setStartsAt(code: String, time: Double) = send { rooms[code]?.let { change(code, it.copy(startsAt = time)) } }
 

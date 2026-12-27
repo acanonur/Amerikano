@@ -12,6 +12,7 @@
     <div class="in">
       <a class="brand" href="index.html">Bir El Daha</a>
       <nav>
+        <a href="terms.html">Koşullar / Terms</a>
         <a href="privacy.html">Gizlilik / Privacy</a>
         <a href="support.html">Destek / Support</a>
       </nav>
@@ -24,9 +25,9 @@
     <!-- ===================================================== TÜRKÇE ===================================================== -->
     <section id="tr" lang="tr">
       <h1>Gizlilik Politikası</h1>
-      <p class="muted">Bir El Daha · Son güncelleme: 29 Kasım 2026</p>
+      <p class="muted">Bir El Daha · Son güncelleme: 27 Aralık 2026</p>
 
-      <p><strong>Sorumlu.</strong> “Bir El Daha” (uygulama), {{DEVELOPER_NAME}} (“biz”) tarafından yayımlanır.
+      <p><strong>Sorumlu.</strong> iPhone, iPad ve Android için “Bir El Daha” (uygulama), {{DEVELOPER_NAME}} (“biz”) tarafından yayımlanır.
         Kişisel Verilerin Korunması Kanunu (KVKK) bakımından veri sorumlusu {{DEVELOPER_NAME}}’dır.
         Bize <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a> adresinden ulaşabilirsiniz.</p>
 
@@ -42,45 +43,49 @@
       </div>
 
       <h2>1. Telefonunuzda kalanlar</h2>
-      <p>Ayarlarınız (kart boyutu, dil, oyun hızı, sesler), misafir olarak yazdığınız ya da sonradan değiştirdiğiniz ad ve
-        kayıtlı çevrimdışı oyununuz, uygulamanın telefonunuzdaki özel alanında saklanır. Bunlar bize hiç ulaşmaz.
-        Uygulamayı sildiğinizde bunlar da silinir.</p>
+      <p>Ayarlarınız (kart boyutu, dil, oyun hızı, sesler), misafir olarak yazdığınız ya da sonradan değiştirdiğiniz ad,
+        kayıtlı çevrimdışı oyununuz ve engellediğiniz oyuncuların listesi (hesap kimliği ve ad), uygulamanın telefonunuzdaki özel
+        alanında saklanır. Bunlar bize ulaşmaz; değiştirdiğiniz ad yalnızca çevrimiçi bir masaya oturduğunuzda o masada
+        görünür. Uygulamayı sildiğinizde hepsi silinir.</p>
 
       <h2>2. Giriş yapmak (isteğe bağlı)</h2>
-      <p>Çevrimiçi oynamak için Apple ya da Google ile giriş yaparsınız. Giriş işlemini Google’ın bir
+      <p>Çevrimiçi oynamak için Google ile (iPhone ve iPad’de Apple ile de) giriş yaparsınız. Giriş işlemini Google’ın bir
         hizmeti olan Firebase Authentication yürütür. Bize şunlar ulaşır:</p>
       <ul>
         <li>adınız (Apple veya Google’ın verdiği biçimde; Apple ile girişte hangi adı paylaşacağınızı seçebilirsiniz);</li>
         <li>e-posta adresiniz (Apple ile girişte bu, Apple’ın verdiği gizli bir yönlendirme adresi olabilir);</li>
         <li>Firebase’in sizin için oluşturduğu rastgele bir hesap kimliği.</li>
       </ul>
-      <p>Bunları yalnızca sizi oturum açtırmak, çevrimiçi odalarda sizi tanımak ve adınızı masadaki oyunculara göstermek
-        için kullanırız. Girişiniz Apple ve Google’ın kendi gizlilik politikalarına tabidir.</p>
+      <p>Bunları yalnızca oturumunuzu açmak, çevrimiçi masalarda sizi tanımak ve adınızı masadaki oyunculara göstermek
+        için kullanırız. Firebase, hizmeti kötüye kullanıma karşı korumak için giriş sırasında telefonunuzun IP adresini de bir
+        süre kaydeder. Girişiniz ayrıca Apple ve Google’ın kendi gizlilik politikalarına tabidir.</p>
 
       <h2>3. Çevrimiçi oyunlar</h2>
-      <p>Bir oda kurduğunuzda ya da bir odaya katıldığınızda Google Cloud Firestore şunları saklar: oda kodu, ev sahibinin
-        hesap kimliği, koltuk listesi (adlar ve hesap kimlikleri), oyun kuralları ve durumu, her oyuncunun kendi görünümü
-        (kendi kartları ve masa) ve oyuncuların ev sahibine gönderdiği hamleler.</p>
+      <p>Bir masa kurduğunuzda ya da bir masaya katıldığınızda Google Cloud Firestore şunları saklar: masa kodu, masa sahibinin
+        hesap kimliği, oturanların listesi (adlar ve hesap kimlikleri), oyun kuralları ve durumu, her oyuncunun kendi görünümü
+        (kendi kartları ve masa) ve oyuncuların masa sahibine gönderdiği hamleler.</p>
       <ul>
         <li>Masadaki herkes diğer oyuncuların adlarını ve oyunun herkese açık kısmını (atılan kartlar, masaya açılan gruplar) görür.</li>
-        <li>Her oyuncu yalnızca kendi görünümünü okuyabilir. Oyunu ev sahibinin telefonu yönetir; bu yüzden o oyunun tüm
+        <li>Her oyuncu yalnızca kendi görünümünü okuyabilir. Oyunu masa sahibinin telefonu yönetir; bu yüzden o oyunun tüm
           kartlarını bilir, ancak bunları kimseye göstermek üzere tasarlanmamıştır.</li>
         <li><strong>Rastgele masa:</strong> “Rastgele Masa Bul”a basan oyuncular birbirini tanımadan aynı masaya oturtulabilir.
           Masa, açan kişinin telefonunda yönetilir. Masaya kimse gelmezse ya da bir yer boş kalırsa o yerlere birkaç
           saniye içinde bilgisayar oyuncular oturur. Masadaki herkes adınızı görür ve uygunsuz bir ad ya da davranış için
           sizi bildirebilir; siz de başkalarını bildirebilirsiniz. Masayı açan kişi dışında kimsenin sizin kartlarınıza erişimi yoktur.</li>
-        <li>Arkadaşlarla kurulan odalara yalnızca kodla katılınabilir; bu odalar listelenmez.</li>
+        <li>Arkadaşlarla kurulan masalara yalnızca kodla katılınabilir; bu masalar listelenmez.</li>
         <li>Oyunu açık tutan telefonun ekranı kilitlenirse oyun diğer oyuncular için durur. Bu yüzden çevrimiçi bir masadayken
           ekran açık kalır. Bir oyuncu masadan ayrılır ya da uzun süre oynamazsa yerini bilgisayar alır.</li>
-        <li>Bir oyuncuyu bildirirseniz; hesap kimliğinizi, bildirilen oyuncunun hesap kimliğini ve adını, oda kodunu ve tarihi
-          saklarız. Amacımız bildirimi inceleyebilmektir.</li>
+        <li>Bir oyuncuyu bildirirseniz; hesap kimliğinizi, bildirilen oyuncunun hesap kimliğini ve adını, masa kodunu ve tarihi
+          saklarız. Amacımız bildirimi inceleyebilmektir. Bildirdiğiniz oyuncu aynı anda yalnızca sizin telefonunuzda engellenir;
+          ne ona ne de başkasına haber verilir.</li>
+        <li>Kaba sözcük içeren adları uygulama telefonunuzda kendiliğinden gizler ve yerine “Oyuncu 2” gibi bir ad gösterir.</li>
       </ul>
 
       <h2>4. Verileri ne kadar süre saklarız</h2>
       <ul>
-        <li>Oda verileri, kimse kalmadığı için lobi kapandığında silinir; kimsenin girmediği ya da sahibi kapanmış rastgele
-          masa lobileri birkaç dakika içinde diğer oyuncuların uygulamaları tarafından temizlenebilir; her durumda odanın
-          kurulmasından sonra yaklaşık üç gün içinde kendiliğinden silinir.</li>
+        <li>Masa verileri, oyun başlamadan herkes ayrılırsa hemen silinir; sahibi ortadan kaybolan rastgele masalar birkaç dakika
+          içinde diğer oyuncuların uygulamaları tarafından temizlenebilir; her durumda veriler masanın kurulmasından sonra
+          yaklaşık üç gün içinde kendiliğinden silinir.</li>
         <li>Bildirimler en çok altı ay saklanır.</li>
         <li>Hesabınız (ad, e-posta, hesap kimliği) siz silene kadar saklanır.</li>
       </ul>
@@ -98,9 +103,10 @@
 
       <h2>7. Hesabınızı ve verilerinizi silmek</h2>
       <p>Uygulamada: <strong>Ayarlar → Hesap → Hesabı sil</strong> (ya da Ana Sayfa → adınızın yanındaki “…” menüsü →
-        Hesabı sil). Bunun üzerine Firebase hesabınızı sileriz, ev sahibi olduğunuz odaları sileriz, henüz lobide olan
-        odalardan sizi çıkarırız, mümkün olduğunda Apple ile giriş bağlantısını iptal ederiz ve telefonunuzdaki uygulama
-        verilerini sileriz. Dilerseniz e-posta ile de isteyebilirsiniz.</p>
+        Hesabı sil). Bunun üzerine Firebase hesabınızı sileriz, kurduğunuz masaları sileriz, henüz başlamamış masalardan sizi
+        çıkarırız, mümkün olduğunda Apple ile giriş bağlantısını iptal ederiz ve telefonunuzdaki hesap bilgilerini, engel listesini
+        ve kayıtlı oyunu sileriz. Uygulama olmadan, e-posta ile de isteyebilirsiniz:
+        <a href="support.html#sil">hesap nasıl silinir</a>.</p>
 
       <h2>8. Haklarınız</h2>
       <p>Yaşadığınız yere bağlı olarak (örneğin AB Genel Veri Koruma Tüzüğü ya da Türkiye’de KVKK madde 11 uyarınca) verilerinize
@@ -130,9 +136,9 @@
     <!-- ===================================================== ENGLISH ===================================================== -->
     <section id="en" lang="en">
       <h1>Privacy Policy</h1>
-      <p class="muted">Bir El Daha · Last updated: 29 November 2026</p>
+      <p class="muted">Bir El Daha · Last updated: 27 December 2026</p>
 
-      <p><strong>Who is responsible.</strong> “Bir El Daha” (the app) is published by {{DEVELOPER_NAME}} (“we”, “us”).
+      <p><strong>Who is responsible.</strong> “Bir El Daha” for iPhone, iPad and Android (the app) is published by {{DEVELOPER_NAME}} (“we”, “us”).
         You can reach us at <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.</p>
 
       <div class="card">
@@ -147,23 +153,25 @@
       </div>
 
       <h2>1. What stays on your phone</h2>
-      <p>Your settings (card size, language, game speed, sounds), the name you type as a guest or change later, and your
-        saved offline game are stored in the app’s private storage on your phone. We never receive them. They are removed
-        when you delete the app.</p>
+      <p>Your settings (card size, language, game speed, sounds), the name you type as a guest or change later, your saved
+        offline game and the list of players you have blocked (account ID and name) are stored in the app’s private storage on your
+        phone. They are not sent to us; a name you changed is only shown at an online table when you sit down there. All of it is
+        removed when you delete the app.</p>
 
       <h2>2. Signing in (optional)</h2>
-      <p>To play online you sign in with Apple or Google. Signing in is handled by Firebase Authentication,
-        a service of Google. We receive:</p>
+      <p>To play online you sign in with Google (on iPhone and iPad also with Apple). Signing in is handled by Firebase
+        Authentication, a service of Google. We receive:</p>
       <ul>
         <li>your name, as Apple or Google provides it (with Sign in with Apple you can choose which name to share);</li>
         <li>your email address (with Sign in with Apple this can be a private relay address);</li>
         <li>a random account ID that Firebase creates for you.</li>
       </ul>
-      <p>We use them only to sign you in, to recognise you in online rooms and to show your name to the people at your
-        table. Apple and Google handle your sign-in under their own privacy policies.</p>
+      <p>We use them only to sign you in, to recognise you at online tables and to show your name to the people at your
+        table. To protect the service against abuse, Firebase also records the IP address of your phone for a while when you sign
+        in. Apple and Google handle your sign-in under their own privacy policies.</p>
 
       <h2>3. Online games</h2>
-      <p>When you create or join a room, Google Cloud Firestore stores: the room code, the host’s account ID, the list of
+      <p>When you create or join a table, Google Cloud Firestore stores: the table code, the host’s account ID, the list of
         seats (names and account IDs), the game rules and status, each player’s own view of the game (their cards and the
         table) and the moves players send to the host.</p>
       <ul>
@@ -180,15 +188,17 @@
         <li>When the phone that runs the game locks its screen, the game stops for everybody, so the screen stays on while
           you are at an online table. When a player leaves the table or does not play for a long time, a computer takes
           their seat.</li>
-        <li>If you report a player, we store your account ID, the reported player’s account ID and name, the room code and
-          the date, so that we can look into the report.</li>
+        <li>If you report a player, we store your account ID, the reported player’s account ID and name, the table code and
+          the date, so that we can look into the report. The player is blocked at the same time, but only on your phone; neither
+          they nor anybody else is told.</li>
+        <li>The app hides names with rude words on your phone by itself and shows a name such as “Player 2” instead.</li>
       </ul>
 
       <h2>4. How long we keep data</h2>
       <ul>
-        <li>Room data is deleted when the lobby closes because nobody is left; random-table lobbies that nobody joined or
-          whose host has gone away can be cleaned up by other players’ apps within minutes; in any case it is deleted
-          automatically within about three days after the room was created.</li>
+        <li>The data of a table is deleted at once when everybody leaves before the game starts; random tables whose host has
+          disappeared can be cleaned up by other players’ apps within minutes; in any case the data is deleted automatically
+          within about three days after the table was created.</li>
         <li>Reports are kept for up to six months.</li>
         <li>Your account (name, email, account ID) is kept until you delete it.</li>
       </ul>
@@ -205,9 +215,10 @@
 
       <h2>7. Deleting your account and data</h2>
       <p>In the app: <strong>Settings → Account → Delete account</strong> (or Home → the “…” menu next to your name →
-        Delete account). We then delete your Firebase account, delete the rooms you host and remove you from rooms that
-        are still in the lobby, revoke the Sign in with Apple connection where possible, and erase the app’s data on your
-        phone. You can also ask us by email.</p>
+        Delete account). We then delete your Firebase account, delete the tables you opened, remove you from tables that have
+        not started yet, revoke the Sign in with Apple connection where possible, and erase the account details, the list of
+        blocked players and the saved game on your phone. You can also ask us by email, without the app:
+        <a href="support.html#delete">how to delete your account</a>.</p>
 
       <h2>8. Your rights</h2>
       <p>Depending on where you live (for example under the EU General Data Protection Regulation or Article 11 of
@@ -234,7 +245,7 @@
     </section>
 
     <footer>
-      <a href="index.html">Bir El Daha</a> · <a href="support.html">Destek / Support</a>
+      <a href="index.html">Bir El Daha</a> · <a href="support.html">Destek / Support</a> · <a href="terms.html">Koşullar / Terms</a>
     </footer>
   </main>
 </body>

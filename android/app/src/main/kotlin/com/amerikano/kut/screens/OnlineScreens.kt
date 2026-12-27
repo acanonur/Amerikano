@@ -32,7 +32,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,7 +57,6 @@ import com.amerikano.kut.ui.AppDialog
 import com.amerikano.kut.ui.ButtonKind
 import com.amerikano.kut.ui.ChoiceRow
 import com.amerikano.kut.ui.FitText
-import com.amerikano.kut.ui.Glyph
 import com.amerikano.kut.ui.M
 import com.amerikano.kut.ui.ShellScreen
 import com.amerikano.kut.ui.ShellSection
@@ -156,7 +158,7 @@ fun LobbyScreen(lobby: Lobby, onStart: (GameSession) -> Unit, onBack: () -> Unit
         if (room.quick) Searching(lobby) else { Code(room); Computers(lobby) }
         ShellSection(L("online.players", room.people.size, room.maxPlayers)) {
             Column(verticalArrangement = Arrangement.spacedBy(M.s)) {
-                for (seat in room.people) Person(seat, isMe = seat.uid == lobby.user.uid, isHost = seat.uid == room.hostUid && !room.quick) { reporting = seat }
+                for (seat in room.people) Person(lobby.name(seat), isMe = seat.uid == lobby.user.uid, isHost = seat.uid == room.hostUid && !room.quick) { reporting = seat }
                 repeat(lobby.emptySeats) { EmptySeat(L(if (room.quick) "online.waitingPlayer" else "common.computer")) }
             }
         }
@@ -164,7 +166,7 @@ fun LobbyScreen(lobby: Lobby, onStart: (GameSession) -> Unit, onBack: () -> Unit
     }
 
     reporting?.let { seat ->
-        AppDialog(L("report.title"), L("report.body", seat.name), { reporting = null }) {
+        AppDialog(L("report.title"), L("report.body", lobby.name(seat)), { reporting = null }) {
             AppButton(L("report.confirm"), ButtonKind.DANGER) { lobby.report(seat); reporting = null; thanks = true }
             AppButton(L("common.cancel"), ButtonKind.QUIET) { reporting = null }
         }
@@ -211,20 +213,24 @@ private fun Computers(lobby: Lobby) {
     }
 }
 
-/** Names are visible to strangers, so every other person can be reported. */
+/** Names are visible to strangers, so every other person can be reported and blocked. */
 @Composable
-private fun Person(seat: Seat, isMe: Boolean, isHost: Boolean, onReport: () -> Unit) = Row(
+private fun Person(name: String, isMe: Boolean, isHost: Boolean, onReport: () -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = M.buttonSecondary).background(Theme.canvas, RoundedCornerShape(M.radiusChip)).padding(horizontal = M.m),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s),
 ) {
     Row(Modifier.weight(1f).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(M.s)) {
-        FitText(seat.name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f, fill = false), TextAlign.Start, least = 0.75f)
+        FitText(name, Theme.bodyStrong, Theme.ink, Modifier.weight(1f, fill = false), TextAlign.Start, least = 0.75f)
         if (isMe) Txt(L("common.you"), Theme.label, Theme.inkSoft, maxLines = 1)
         if (isHost) Txt(L("online.host"), Theme.label, Theme.primary, maxLines = 1)
     }
-    if (!isMe && seat.uid != null) {
-        val label = L("report.menuLabel", seat.name)
-        Box(Modifier.size(M.minTap).tappable(onClick = onReport).semantics { contentDescription = label }, contentAlignment = Alignment.Center) { Glyph(Glyph.FLAG, 24.dp, Theme.ink) }
+    if (!isMe) {
+        val label = L("report.menuLabel", name)
+        Box(Modifier.heightIn(min = M.minTap).tappable(onClick = onReport).clearAndSetSemantics { contentDescription = label; role = Role.Button; onClick { onReport(); true } }, contentAlignment = Alignment.Center) {
+            Box(Modifier.heightIn(min = 44.dp).background(Theme.canvasDeep, RoundedCornerShape(M.radiusChip)).padding(horizontal = M.m), contentAlignment = Alignment.Center) {
+                Txt(L("report.action"), Theme.label, Theme.ink, maxLines = 1)
+            }
+        }
     }
 }
 

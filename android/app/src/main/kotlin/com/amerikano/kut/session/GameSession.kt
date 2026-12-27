@@ -10,6 +10,7 @@ import com.amerikano.core.ClaimDesk
 import com.amerikano.core.GameState
 import com.amerikano.core.Hint
 import com.amerikano.core.Phase
+import com.amerikano.kut.online.Blocked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -107,7 +108,7 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
     open fun playExtraHand() {}
 
     open fun requestMoreTime() {}
-    /** Online: the people at the table can be reported. */
+    /** Online: the people at the table can be reported, which also blocks them. */
     open val canReport get() = false
     open fun report(seat: Int) {}
 
@@ -115,6 +116,40 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
 
     /** The coach's suggestion. Never plays anything. */
     fun hint(): Hint? = state?.let { Advisor.hint(it, mySeat) }
+
+    // MARK: Names (online)
+
+    /** What everybody at the table is really called, by seat. Reports and the other phones get these names. */
+    private var realNames: List<String> = emptyList()
+    /** Seats that are only called "Player 2" on this phone (see `Blocked`). It stays that way at this table: a computer that takes over keeps the name of the person who left. */
+    private val nameless = HashSet<Int>()
+
+    /** Takes a position in which the names are real and gives back the one this phone shows. */
+    protected fun adopt(s: GameState): GameState {
+        realNames = s.players.map { it.name }
+        return hidingNames(s)
+    }
+
+    private fun hidingNames(s: GameState): GameState {
+        for (p in s.players) if (p.id != mySeat && Blocked.hides(realNames.getOrElse(p.id) { p.name }, p.uid)) nameless += p.id
+        return s.withNames { if (it in nameless) Blocked.standIn(it) else null }
+    }
+
+    /** For the other phones: each of them decides for itself which names it shows. */
+    protected fun withRealNames(s: GameState): GameState = s.withNames { if (it in nameless) realNames.getOrNull(it) else null }
+
+    private fun GameState.withNames(name: (Int) -> String?): GameState =
+        if (nameless.isEmpty()) this else copy(players = players.map { p -> name(p.id)?.let { p.copy(name = it) } ?: p })
+
+    /** Blocks the person in this seat: their name disappears at once. Returns their account and what a report calls them. */
+    protected fun block(seat: Int): Pair<String, String>? {
+        val s = state ?: return null
+        val p = s.players.getOrNull(seat)?.takeIf { it.id != mySeat } ?: return null
+        val uid = p.uid ?: return null
+        Blocked.add(uid, p.name)
+        state = hidingNames(s)
+        return uid to realNames.getOrElse(seat) { p.name }
+    }
 
     // MARK: "Your time is running out"
 
@@ -129,8 +164,10 @@ abstract class GameSession(val scope: CoroutineScope = MainScope()) {
             if (banner?.key == TIME_LEFT) banner = null
             return
         }
+        val early = deadline - Clock.now() - WARNING_SECONDS
+        if (early > 0 && banner?.key == TIME_LEFT) banner = null          // more time was asked for: the old warning is no longer true
         warning = scope.launch {
-            delay(millis(deadline - Clock.now() - WARNING_SECONDS))
+            delay(millis(early))
             banner = CoachMessage(TIME_LEFT, listOf((deadline - Clock.now()).roundToInt().coerceAtLeast(0)), Tone.WARNING)
         }
     }

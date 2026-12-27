@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,11 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.amerikano.kut.online.Account
 import com.amerikano.kut.online.Backend
@@ -77,8 +75,12 @@ fun LoginScreen() {
             Field(name, L("login.namePlaceholder"), onDone = enter)
             AppButton(L("login.guest"), if (Backend.isConfigured) ButtonKind.QUIET else ButtonKind.PRIMARY, onClick = enter)
             Txt(L("login.guestNote"), Theme.body, Theme.inkSoft, align = TextAlign.Center)
-            Box(Modifier.heightIn(min = M.minTap).tappable { runCatching { links.openUri(Links.PRIVACY) } }, contentAlignment = Alignment.Center) {
-                Txt(buildAnnotatedString { withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(L("settings.privacy")) } }, Theme.body, Theme.primary)
+            Txt(L("login.terms"), Theme.label, Theme.inkSoft, Modifier.padding(top = M.s), TextAlign.Center)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(M.xl, Alignment.CenterHorizontally)) {
+                for ((key, page) in listOf("settings.terms" to Links.TERMS, "settings.privacy" to Links.PRIVACY))
+                    Box(Modifier.heightIn(min = M.minTap).tappable { runCatching { links.openUri(page) } }, contentAlignment = Alignment.Center) {
+                        Txt(L(key), Theme.label.copy(textDecoration = TextDecoration.Underline), Theme.primary)
+                    }
             }
             if (Account.busy) Busy(L("common.loading"))
         }
