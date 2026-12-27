@@ -1,6 +1,6 @@
 name: Mac commands (temporary)
 
-# Plays the owner of a Mac: the commands that are given for Xcode, on a fresh clone of main, in the Mac's own shell.
+# What does Xcode show after "open Amerikano.xcodeproj" and after "open build/Amerikano.xcarchive"?
 on:
   push:
     branches: ["claude/**"]
@@ -10,64 +10,32 @@ permissions:
   contents: read
 
 jobs:
-  owner:
-    name: The owner's Mac (${{ matrix.xcode }} Xcode)
-    strategy:
-      fail-fast: false
-      matrix:
-        xcode: [usual, newest]
+  windows:
+    name: The windows of Xcode
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 20
     defaults:
       run:
-        shell: zsh -e {0}
+        shell: zsh {0}
     steps:
-      - name: What is on this Mac
+      - name: Get past the first window, then open the project and an archive
         run: |
-          if [[ "${{ matrix.xcode }}" == newest ]]; then
-            newest=$(for x in /Applications/Xcode*.app; do echo "$(defaults read "$x/Contents/Info" CFBundleShortVersionString) $x"; done | sort -V | tail -1 | cut -d' ' -f2-)
-            echo "DEVELOPER_DIR=$newest/Contents/Developer" >> "$GITHUB_ENV"; export DEVELOPER_DIR="$newest/Contents/Developer"
-          fi
-          xcodebuild -version; xcodebuild -showsdks | grep -i "ios "; mkdir -p ~/shots
-
-      - name: Part 1
-        run: |
-          set -x
-          brew install xcodegen
-          git clone https://github.com/acanonur/Amerikano.git ~/BirElDaha
-          cd ~/BirElDaha
-          xcodegen generate && open Amerikano.xcodeproj
-
-      - name: Two Firebase files (made up), the newer one counts
-        run: |
-          for id in old new; do
-            f=~/Downloads/GoogleService-Info.plist; [[ $id == new ]] && f="$HOME/Downloads/GoogleService-Info (1).plist"
-            /usr/libexec/PlistBuddy -c "Add :CLIENT_ID string 123456789012-$id.apps.googleusercontent.com" -c "Add :REVERSED_CLIENT_ID string com.googleusercontent.apps.123456789012-$id" -c "Add :BUNDLE_ID string com.amerikano.kut" -c "Add :PROJECT_ID string bir-el-daha" -c "Add :GOOGLE_APP_ID string 1:123456789012:ios:0123456789abcdef" -c "Add :GCM_SENDER_ID string 123456789012" -c "Add :API_KEY string AIzaMadeUpForTheTestOnly00000000000000" "$f"; sleep 2
-          done
-          ls -la ~/Downloads/
-
-      - name: Part 2, everything but signing
-        run: |
-          set -x
-          cd ~/BirElDaha
-          echo "DEVELOPMENT_TEAM = ABCDE12345" > Config/Local.xcconfig
-          cp "$(ls -t ~/Downloads/GoogleService-Info*.plist | head -1)" App/GoogleService-Info.plist
-          echo "GOOGLE_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
-          echo "GOOGLE_REVERSED_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
-          export NAME='Ayşe & Oğlu / O'\''Neill' EMAIL='test@example.com' REGION='Europe (eur3)'
-          perl -pi -e 's/\{\{DEVELOPER_NAME\}\}/$ENV{NAME}/g; s/\{\{CONTACT_EMAIL\}\}/$ENV{EMAIL}/g; s/\{\{FIRESTORE_REGION\}\}/$ENV{REGION}/g' docs/*.html docs/store/LISTING.md docs/store/PLAY_LISTING.md
-          xcodegen generate
-          set +x
-          cat Config/Local.xcconfig; git status --short; grep -h "Oğlu" docs/privacy.html docs/store/LISTING.md | head -2; python3 Tools/check_store_listing.py --release | tail -1
-          xcodebuild archive -project Amerikano.xcodeproj -scheme Amerikano -configuration Release -destination 'generic/platform=iOS' -archivePath build/Amerikano.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=1 > ~/archive.log 2>&1 || { grep -E 'error:' ~/archive.log | sort -u | head -40; exit 1; }
-          tail -3 ~/archive.log
-          Tools/preflight.sh build/Amerikano.xcarchive/Products/Applications/Amerikano.app --release
-          open build/Amerikano.xcarchive
-          sleep 45; screencapture -x ~/shots/organizer.png || true
+          mkdir -p ~/shots; shot() { screencapture -x ~/shots/$1.png; }
+          list() { osascript -e 'tell application "System Events" to tell process "Xcode"' -e 'set out to ""' -e 'repeat with w in windows' -e 'set out to out & "WINDOW " & (name of w as text) & linefeed' -e 'repeat with e in (entire contents of w)' -e 'try' -e 'set r to role of e as text' -e 'if r is in {"AXButton", "AXCheckBox", "AXStaticText", "AXPopUpButton", "AXRadioButton"} then' -e 'set v to ""' -e 'try' -e 'set v to value of e as text' -e 'end try' -e 'set n to ""' -e 'try' -e 'set n to name of e as text' -e 'end try' -e 'set out to out & r & " | " & n & " | " & v & linefeed' -e 'end if' -e 'end try' -e 'end repeat' -e 'end repeat' -e 'return out' -e 'end tell' 2>&1 | head -90; }
+          brew install xcodegen > /dev/null 2>&1; git clone -q https://github.com/acanonur/Amerikano.git ~/BirElDaha; cd ~/BirElDaha; xcodegen generate
+          # An archive as xcodebuild writes it, with an empty app.
+          A=build/Amerikano.xcarchive; P=$A/Products/Applications/Amerikano.app; mkdir -p $P $A/dSYMs
+          for f in $P/Info.plist; do /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string com.amerikano.kut" -c "Add :CFBundleShortVersionString string 1.0" -c "Add :CFBundleVersion string 1" -c "Add :CFBundleExecutable string Amerikano" -c "Add :CFBundleName string Amerikano" -c "Add :CFBundlePackageType string APPL" $f; done
+          /usr/libexec/PlistBuddy -c "Add :ArchiveVersion integer 2" -c "Add :Name string Amerikano" -c "Add :SchemeName string Amerikano" -c "Add :CreationDate date $(date '+%a %b %d %T %Z %Y')" -c "Add :ApplicationProperties dict" -c "Add :ApplicationProperties:ApplicationPath string Applications/Amerikano.app" -c "Add :ApplicationProperties:CFBundleIdentifier string com.amerikano.kut" -c "Add :ApplicationProperties:CFBundleShortVersionString string 1.0" -c "Add :ApplicationProperties:CFBundleVersion string 1" -c "Add :ApplicationProperties:Architectures array" -c "Add :ApplicationProperties:Architectures:0 string arm64" $A/Info.plist; plutil -p $A/Info.plist
+          open -a Xcode; sleep 25; shot 1-first; echo "=== first window"; list
+          osascript -e 'tell application "Xcode" to activate' -e 'tell application "System Events" to tell process "Xcode"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if (role of e as text) is "AXCheckBox" and (value of e as integer) is 1 and (enabled of e) then click e' -e 'end try' -e 'end repeat' -e 'end tell'; sleep 2; shot 2-nothing-ticked; echo "=== without components"; list
+          osascript -e 'tell application "System Events" to tell process "Xcode"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if (role of e as text) is "AXButton" then' -e 'set n to name of e as text' -e 'if n contains "Install" or n contains "Continue" or n contains "Get Started" or n contains "Done" then click e' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell'; sleep 20; shot 3-after; echo "=== afterwards"; list
+          open $A; sleep 25; shot 4-archive; echo "=== archive"; list
+          open Amerikano.xcodeproj; sleep 60; shot 5-project; echo "=== project"; list | head -40
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mac-shots-${{ matrix.xcode }}
+          name: xcode-windows
           path: ~/shots
           retention-days: 3
