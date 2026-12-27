@@ -12,13 +12,14 @@ Run the workflow again whenever a screen has changed. An artifact is at the bott
 
 ## App Store
 
-### Sizes (checked against Apple's page in November 2026)
+### Sizes (checked against [Apple's page](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) on 27 December 2026)
 
 | Device class | Pixels (upright) | Needed? |
 | --- | --- | --- |
-| iPhone 6.9″ (iPhone 17 Pro Max, 16 Pro Max…) | **1320 × 2868** (also 1290 × 2796, 1260 × 2736) | One of the two iPhone sets |
-| iPhone 6.3″ (iPhone 17 Pro, 16 Pro…) | **1206 × 2622** (also 1179 × 2556) | The other one; Apple scales the 6.9″ set down for it. We make both. |
-| iPad 13″ (iPad Pro M5/M4, iPad Air 13″) | **2064 × 2752** (also 2048 × 2732) | **Yes**, because the app runs on iPad |
+| iPhone with Dynamic Island, **medium** display (6.3″: iPhone 18 Pro, 17, 16…), folder `iphone-6.3` | **1206 × 2622** (also 1179 × 2556) | **Yes** |
+| iPhone with Dynamic Island, **large** display (6.9″: iPhone 18 Pro Max, 17 Pro Max…), folder `iphone-6.9` | **1320 × 2868** (also 1290 × 2796, 1260 × 2736) | No, but it looks sharper on large iPhones. We make both. |
+| **iPad 13″**, folder `ipad-13` | **2064 × 2752** (also 2048 × 2732) | **Yes**, because the app runs on iPad |
+| iPhone Duo (folds) | 1398 × 2034 closed, 2007 × 2853 opened | Not yet. From April 2027 for every app built with Xcode 27.1 or newer |
 
 1 to 10 pictures for each class, `.jpg` or `.png` without transparency. They are JPEG on purpose: the simulator's PNG files have an
 alpha channel, which App Store Connect rejects.

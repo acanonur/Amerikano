@@ -92,13 +92,14 @@ The pages contain three placeholders. Search for `{{` in `docs/*.html` and `docs
 
 (A fourth one, `{{TEST_LINK}}` in `docs/store/PLAY_TEST.md`, is for later: the link of your closed test, section 9.3.)
 
-On a Mac (this edits the files in place; check the result with `git diff`):
+In the folder of the project (this edits the files in place; check the result with `git diff`):
 
 ```bash
-sed -i '' 's/{{DEVELOPER_NAME}}/Your Name/g; s/{{CONTACT_EMAIL}}/you@example.com/g; s/{{FIRESTORE_REGION}}/Europe (eur3)/g' docs/*.html docs/store/LISTING.md docs/store/PLAY_LISTING.md
+export NAME='Your Name' EMAIL='you@example.com' REGION='Europe (eur3)'
+perl -pi -e 's/\{\{DEVELOPER_NAME\}\}/$ENV{NAME}/g; s/\{\{CONTACT_EMAIL\}\}/$ENV{EMAIL}/g; s/\{\{FIRESTORE_REGION\}\}/$ENV{REGION}/g' docs/*.html docs/store/LISTING.md docs/store/PLAY_LISTING.md
 ```
 
-(On Linux or Git Bash drop the `''` after `-i`.) The privacy policy and the terms are written from what the apps really do; they are not
+The privacy policy and the terms are written from what the apps really do; they are not
 legal advice. Read both once, and have somebody you trust read them too, especially the Turkish KVKK parts.
 
 **Publish the pages** (after your changes are on the `main` branch): GitHub → repository **Settings** → **Pages** → *Build and
@@ -208,59 +209,61 @@ alerts*). The daily free amount stays free there too; a long game above it costs
 
 ## 5. Build the iPhone app
 
-You need a Mac with **Xcode 26 or newer** (Apple accepts only uploads built with the iOS 26 SDK). No Mac: section 5.5.
+You need a Mac with **Xcode 26 or newer** (Apple accepts only uploads built with the iOS 26 SDK) and [Homebrew](https://brew.sh). All
+commands go into the app *Terminal*. No Mac: section 5.5.
 
-### 5.1 Get the code and the tools
+### 5.1 Get the code and look at the game
 
 ```bash
 brew install xcodegen
-git clone https://github.com/acanonur/Amerikano.git
-cd Amerikano
-git checkout main
+git clone https://github.com/acanonur/Amerikano.git ~/BirElDaha
+cd ~/BirElDaha
+xcodegen generate && open Amerikano.xcodeproj
 ```
+
+The very first time Xcode asks which components you want: iOS is enough. Then choose an iPhone simulator at the top of the Xcode window and
+press Run (⌘R). That needs no account. The online buttons stay hidden until the Firebase file is there. A newer version later:
+`git pull && xcodegen generate`.
 
 ### 5.2 Your personal settings
 
-Create `Config/Local.xcconfig` (git ignores it):
-
-```text
-DEVELOPMENT_TEAM = ABCDE12345
-PRODUCT_BUNDLE_IDENTIFIER = com.yourname.birelDaha
-GOOGLE_CLIENT_ID = 1234567890-abcdefg.apps.googleusercontent.com
-GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1234567890-abcdefg
-```
-
-* `DEVELOPMENT_TEAM`: your 10-character Team ID (developer.apple.com → *Membership details*).
-* `PRODUCT_BUNDLE_IDENTIFIER`: only if you do not use the default.
-* The two Google lines: copy `CLIENT_ID` and `REVERSED_CLIENT_ID` from the **new** `GoogleService-Info.plist` (4.6). If they are missing, the
-  app hides the Google button instead of crashing.
-
-### 5.3 Generate the project and run it
+In the folder of the project, with your 10-character Team ID (developer.apple.com → *Membership details*) and the **new**
+`GoogleService-Info.plist` (4.6) in your Downloads folder:
 
 ```bash
+echo "DEVELOPMENT_TEAM = ABCDE12345" > Config/Local.xcconfig
+cp "$(ls -t ~/Downloads/GoogleService-Info*.plist | head -1)" App/GoogleService-Info.plist
+echo "GOOGLE_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
+echo "GOOGLE_REVERSED_CLIENT_ID = $(/usr/libexec/PlistBuddy -c 'Print :REVERSED_CLIENT_ID' App/GoogleService-Info.plist)" >> Config/Local.xcconfig
 xcodegen generate
-open Amerikano.xcodeproj
 ```
 
-In Xcode: target **Amerikano** → *Signing & Capabilities*: *Automatically manage signing* on, your team selected, **Sign in with Apple**
-listed. Plug in an iPhone, choose it and press Run. Then do the tests in section 7.
+* Git ignores both files. If the two Google lines are missing, the app hides the Google button instead of crashing.
+* If you do not use the default id, add the line `PRODUCT_BUNDLE_IDENTIFIER = com.yourname.birelDaha` to `Config/Local.xcconfig`.
+
+### 5.3 Run it on your iPhone
+
+Sign in once under *Xcode → Settings → Accounts*. Target **Amerikano** → *Signing & Capabilities*: *Automatically manage signing* on, your team
+selected, **Sign in with Apple** listed (Apple gives this only to paid accounts, so a free one runs the simulator only). Plug in an iPhone,
+choose it and press Run. Then do the tests in section 7.
 
 ### 5.4 Archive and upload
 
-1. Choose the destination **Any iOS Device (arm64)**.
-2. **Product → Archive.** In the Organizer: the archive → **Distribute App** → **App Store Connect** → **Upload** → keep the defaults.
-3. Optional last check: in the Organizer right-click the archive → *Show in Finder* → right-click → *Show Package Contents* →
-   `Products/Applications/Amerikano.app`, then:
+```bash
+xcodebuild archive -project Amerikano.xcodeproj -scheme Amerikano -configuration Release -destination 'generic/platform=iOS' -archivePath build/Amerikano.xcarchive -allowProvisioningUpdates CURRENT_PROJECT_VERSION=1
+Tools/preflight.sh build/Amerikano.xcarchive/Products/Applications/Amerikano.app --release
+open build/Amerikano.xcarchive
+```
 
-   ```bash
-   Tools/preflight.sh path/to/Amerikano.app --release
-   ```
+1. The first command must end with `ARCHIVE SUCCEEDED`, the second with `PREFLIGHT PASSED` (it also catches `{{PLACEHOLDERS}}` you forgot).
+2. The third opens the archive in Xcode: **Distribute App** → **App Store Connect** → **Distribute**.
+3. The build appears in App Store Connect → **TestFlight** after Apple has processed it (usually 10 to 30 minutes).
 
-   It must end with `PREFLIGHT PASSED` (it also catches `{{PLACEHOLDERS}}` you forgot).
-4. The build appears in App Store Connect → **TestFlight** after Apple has processed it (usually 10 to 30 minutes).
+The first command does the same as *Product → Archive* in Xcode with the destination **Any iOS Device (arm64)**. Everything but signing and
+uploading was tried on GitHub's Macs, with Xcode 26.6 and with Xcode 27.1; these two need your account.
 
-**Every new upload needs a higher build number.** Raise `CURRENT_PROJECT_VERSION` in `project.yml` before each upload, and
-`MARKETING_VERSION` when the version players see changes (1.0 → 1.1).
+**Every new upload needs a higher build number.** Raise `CURRENT_PROJECT_VERSION` in the command (or in `project.yml`, if you archive in Xcode)
+before each upload, and `MARKETING_VERSION` in `project.yml` when the version players see changes (1.0 → 1.1).
 
 ### 5.5 Without a Mac
 

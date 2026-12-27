@@ -19,6 +19,7 @@ repository; if you add ads, purchases, chat or analytics later, revisit every se
 | Primary category | Games → Card (second subcategory: Board). **Not** Casino |
 | Content rights | “Does your app contain, show or access third-party content?” → **No** |
 | Made for Kids | **No** (do not select the Kids category) |
+| Regulated medical device | **No** |
 | License agreement | Leave Apple’s standard one. The app’s own terms (`terms.html`) are accepted on its sign-in screen |
 
 ## 2. Pricing and availability
@@ -37,9 +38,10 @@ repository; if you add ads, purchases, chat or analytics later, revisit every se
 | Unrestricted web access | No | The app only opens its own terms, privacy and support pages in Safari. |
 | Messaging and chat | **No** | There is no chat. |
 | User-generated content | **Yes** | Strangers at a random table see each other’s display names. That is very little, but saying so is the safe answer: Google gets the same one, the app has everything Apple’s rule 1.2 asks for (terms, filter, report, block, contact), and [Apple lists it in the 4+ tier](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/), so the rating should stay at 4+. |
+| Social media | **No** | No feed, no posts, no likes, no followers. |
 | Advertising | No | |
 | Shared location | No | |
-| Profanity or crude humor, horror/fear, alcohol/tobacco/drugs, sexual content or nudity, medical/wellness, all violence questions, guns/weapons | None / No | |
+| Profanity or crude humor, horror/fear, alcohol/tobacco/drugs, dating and relationships, sexual content or nudity, medical/wellness, all violence questions, guns/weapons | None / No | |
 | Gambling (real money) | **No** | No betting, no money, no chips. |
 | Simulated gambling | **No** | A card game with scores, no wagering. |
 | Contests | None | Points inside one game only; no leaderboards, prizes or tournaments. |
@@ -109,7 +111,8 @@ Choose **Manually release this version** for the first release so you can check 
 ## 10. Before you press “Add for Review”
 
 * [ ] Build selected (the one you uploaded and tested through TestFlight)
-* [ ] Screenshots for iPhone (6.9″ or 6.3″) and iPad (13″), in Turkish and English if you added English
+* [ ] Screenshots for the medium iPhone (6.3″) and the iPad (13″): Apple requires these two. The large iPhone (6.9″) as well, in Turkish and
+  English if you added English
 * [ ] All text fields from `docs/store/LISTING.md` filled in, with no `{{PLACEHOLDERS}}` left
 * [ ] Privacy Policy, Support and terms pages open in a browser
 * [ ] App Privacy published, age rating done, export compliance done, EU trader status done
