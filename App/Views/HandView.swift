@@ -394,7 +394,7 @@ struct HandView: View {
         .padding(Self.railPad)
         .frame(width: containerWidth, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: pt(20), style: .continuous).fill(Theme.feltDeep))
-        .onChange(of: ids) { newIDs in
+        .onNewValue(of: ids) { newIDs in
             if let d = dragID, !newIDs.contains(d) { cancelDrag() }
         }
         .accessibilityElement(children: .contain)

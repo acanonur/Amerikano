@@ -72,7 +72,7 @@ struct CoachBanner: View {
                     .strokeBorder(Theme.warning, lineWidth: 4)
             }
         }
-        .onChange(of: text) { new in
+        .onNewValue(of: text) { new in
             UIAccessibility.post(notification: .announcement, argument: new)
         }
 

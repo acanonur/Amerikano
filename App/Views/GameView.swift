@@ -165,10 +165,10 @@ private struct GameScreen: View {
         .covered(sheet != nil) {
             if let sheet, let s = session.state, s.players.indices.contains(mySeat) { panel(sheet, s) }
         }
-        .onChange(of: session.claimOffer?.id) { id in if id != nil { Feedback.offer() } }
-        .onChange(of: arrange.order) { session.updateHandOrder($0) }
+        .onNewValue(of: session.claimOffer?.id) { id in if id != nil { Feedback.offer() } }
+        .onNewValue(of: arrange.order) { session.updateHandOrder($0) }
         // A message she has tapped away may come again later ("30 seconds left" in her next turn).
-        .onChange(of: session.banner) { if $0 == nil { dismissedBanner = nil } }
+        .onNewValue(of: session.banner) { if $0 == nil { dismissedBanner = nil } }
         .onAppear {
             // An online table stops for everybody when a phone goes to sleep, so the screen stays on.
             if session.isOnline { KeepAwake.hold("game") }
@@ -332,27 +332,27 @@ private struct GameScreen: View {
         .frame(maxWidth: maxTableWidth)
         .frame(maxWidth: .infinity)
         .flights(flights, board: board, duration: FlightBoard.duration(settings.gameSpeed))
-        .onChange(of: s.handIndex) { _ in
+        .onNewValue(of: s.handIndex) { _ in
             arrange.reset(hand: s.players[mySeat].hand)
             board.begin(hand: s.handIndex, seq: s.moves?.last?.seq ?? 0)
             selectedID = nil; tray = nil; trayHistory = []; local = nil; hintIDs = []; showResult = false
         }
-        .onChange(of: me.hand.map { $0.id }) { ids in
+        .onNewValue(of: me.hand.map { $0.id }) { ids in
             arrange.sync(hand: s.players[mySeat].hand)
             if let sel = selectedID, !ids.contains(sel) { selectedID = nil }
             tray?.keepOnly(s.players[mySeat].hand)
         }
-        .onChange(of: myTurn) { now in
+        .onNewValue(of: myTurn) { now in
             guard now else { return }
             turnDone = false
             if s.phase == .draw { after(cardTime) { Feedback.yourTurn() } }
         }
         // Her turn is over (she played, or the clock did it for her online): nothing stays selected or on the tray.
-        .onChange(of: s.current) { now in
+        .onNewValue(of: s.current) { now in
             if now != mySeat { selectedID = nil; tray = nil; trayHistory = [] }
         }
-        .onChange(of: s.moves?.last?.seq ?? 0) { _ in movesChanged(s) }
-        .onChange(of: s.phase) { phase in
+        .onNewValue(of: s.moves?.last?.seq ?? 0) { _ in movesChanged(s) }
+        .onNewValue(of: s.phase) { phase in
             guard phase == .handOver || phase == .gameOver else { showResult = false; return }
             selectedID = nil; tray = nil; trayHistory = []
             after(session.hurrying ? 0.4 : cardTime + 0.8) {
@@ -511,15 +511,15 @@ private struct GameScreen: View {
                                 .padding(Theme.M.s)
                         }
                         // What somebody else just put down must be in sight. While she is playing nothing moves by itself.
-                        .onChange(of: s.moves?.last?.seq ?? 0) { _ in
+                        .onNewValue(of: s.moves?.last?.seq ?? 0) { _ in
                             guard s.current != mySeat, let m = s.moves?.last, let id = meldOf(m, s) else { return }
-                            withAnimation(Theme.anim(0.25)) { reader.scrollTo(id, anchor: .center) }
+                            withAnimation(Theme.anim(0.25)) { reader.scrollTo(TableSpot.meld(id), anchor: .center) }
                         }
                         // The card she has picked can belong to a group further down. She is asked to tap it, so it rolls
                         // into sight (and nothing moves when it is there already).
-                        .onChange(of: selectedID) { _ in
+                        .onNewValue(of: selectedID) { _ in
                             guard let id = firstTarget(targetIDs, s) else { return }
-                            withAnimation(Theme.anim(0.25)) { reader.scrollTo(id) }
+                            withAnimation(Theme.anim(0.25)) { reader.scrollTo(TableSpot.meld(id)) }
                         }
                     }
                 }
@@ -563,7 +563,7 @@ private struct GameScreen: View {
                                 .spot(.meld(m.id))
                                 .contentShape(Rectangle())
                                 .onTapGesture { onTap(m) }
-                                .id(m.id)
+                                .id(TableSpot.meld(m.id))         // not just the number: players and cards have numbers too
                         }
                     }
                 }
@@ -788,7 +788,7 @@ private struct GameScreen: View {
             }
             .onAppear {
                 guard let id = firstTarget(ids, s) else { return }
-                DispatchQueue.main.async { reader.scrollTo(id, anchor: .center) }
+                DispatchQueue.main.async { reader.scrollTo(TableSpot.meld(id), anchor: .center) }
             }
         }
     }

@@ -376,11 +376,11 @@ struct LobbyView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: model.started?.id) { _ in if let g = model.started { onStart(g) } }
-        .onChange(of: model.closed) { c in if c { dismiss() } }
+        .onNewValue(of: model.started?.id) { _ in if let g = model.started { onStart(g) } }
+        .onNewValue(of: model.closed) { c in if c { dismiss() } }
         .onAppear { KeepAwake.hold("lobby") }
         .onDisappear { KeepAwake.release("lobby"); model.leave() }
-        .onChange(of: model.errorText) { text in
+        .onNewValue(of: model.errorText) { text in
             if let text { notice = .failed(text); model.errorText = nil }
         }
         .question(L("report.title"), L("report.body", reportTarget.map { model.name($0) } ?? ""),

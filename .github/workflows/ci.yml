@@ -31,6 +31,11 @@ jobs:
         run: python3 Tools/make_android_strings.py --check
       - name: Sounds match the script that makes them
         run: python3 Tools/make_sounds.py --check
+      - name: Reactions to a change see the new values
+        run: |
+          if grep -rn '\.onChange(of' App --include='*.swift' | grep -v 'App/Views/Components/OnNewValue.swift'; then
+            echo "::error::Use onNewValue(of:), see App/Views/Components/OnNewValue.swift"; exit 1
+          fi
       - name: App Store listing fits the character limits
         run: python3 Tools/check_store_listing.py
       - name: JSON and plist files are valid
@@ -219,6 +224,17 @@ jobs:
             (eventMessage CONTAINS "cycle detected" OR eventMessage CONTAINS "Modifying state during view update" OR
              eventMessage CONTAINS "Publishing changes from within view updates" OR eventMessage CONTAINS "multiple times per frame")' \
             | cut -c1-300 | sort -k 3 | uniq -c -f 2 | sort -rn | head -30
+
+      # Nobody listens there, so a debug build writes down what it plays.
+      - name: The sounds it has made
+        timeout-minutes: 3
+        run: |
+          heard=$(xcrun simctl spawn "$SIMULATOR" log show --last 20m --style compact --predicate 'subsystem == "sounds"' \
+            | grep -o 'heard [a-z_]*' | sort | uniq -c)
+          echo "$heard"
+          for sound in card_slide card_place your_turn; do
+            grep -q "$sound" <<< "$heard" || { echo "::error::$sound was never played"; exit 1; }
+          done
 
       - name: Upload the pictures
         if: always()

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import AVFoundation
+import os
 
 /// True when the phone asks for Reduce Motion.
 var reduceMotion: Bool { UIAccessibility.isReduceMotionEnabled }
@@ -13,9 +14,15 @@ enum Sound: String, CaseIterable {
 
     private static var players: [Sound: AVAudioPlayer] = [:]
     private static var ready = false
+    #if DEBUG
+    private static let log = Logger(subsystem: "sounds", category: "played")
+    #endif
 
     func play() {
         guard AppSettings.shared.soundOn else { return }
+        #if DEBUG
+        Self.log.notice("heard \(rawValue, privacy: .public)")       // CI counts them: nobody listens there
+        #endif
         if !Self.ready {
             Self.ready = true
             try? AVAudioSession.sharedInstance().setCategory(.ambient)

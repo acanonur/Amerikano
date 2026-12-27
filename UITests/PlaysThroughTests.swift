@@ -111,6 +111,8 @@ final class PlaysThroughTests: XCTestCase {
         try check(look().contains { $0.words == second }, "the second hand does not begin")
         pause(2)
         picture("second-hand")
+        let suits = cards(look()).map { $0.words.components(separatedBy: " ")[0] }
+        try check(zip(suits, suits.dropFirst()).filter { $0 != $1 }.count == Set(suits).count - 1, "the new cards are not sorted: \(suits)")
     }
 
     // MARK: The lesson
@@ -183,7 +185,10 @@ final class PlaysThroughTests: XCTestCase {
             } else if let show = find("game.showOpening", in: seen) ?? find("game.showNewGroup", in: seen) {
                 tap(show)
             } else if let deck = find("game.drawDeck", in: seen) {
-                if !hints || says("coach.hintDeck", seen) { tap(deck) } else if says("coach.hintPile", seen), let pile = find("game.drawDiscard", in: seen) { tap(pile) } else { try press("hand.hint") }
+                if !hints || says("coach.hintDeck", seen) {
+                    tap(deck)
+                    if played.turns == 0 { pause(1); picture("drawn") }                 // the new card says so for three seconds
+                } else if says("coach.hintPile", seen), let pile = find("game.drawDiscard", in: seen) { tap(pile) } else { try press("hand.hint") }
             } else if Self.herMove.contains(where: { says($0, seen) }) {
                 if hints, !says("coach.noHint", seen) { try press("hand.hint") } else if let card = cards(seen).last { tap(card) }
             }
@@ -272,7 +277,8 @@ final class PlaysThroughTests: XCTestCase {
     private func matches(_ words: String, _ key: String, whole: Bool = false) -> Bool {
         guard let text = Self.texts[key] else { XCTFail("there is no text called \(key)"); return false }
         let filled = NSRegularExpression.escapedPattern(for: text).replacingOccurrences(of: #"%([0-9]+\\\$)?[@d]"#, with: ".+", options: .regularExpression)
-        return words.range(of: whole ? "^\(filled)$" : filled, options: .regularExpression) != nil
+        // "Masaya aç" is not what "Masaya açalım mı?" says.
+        return words.range(of: whole ? "^\(filled)$" : filled + #"(?!\p{L})"#, options: .regularExpression) != nil
     }
 
     private func says(_ key: String, _ items: [Item]) -> Bool { items.contains { matches($0.words, key) } }

@@ -234,7 +234,7 @@ struct HuggingScroll<Content: View>: View {
             content().background(GeometryReader { g in
                 Color.clear
                     .onAppear { height = g.size.height }
-                    .onChange(of: g.size.height) { height = $0 }
+                    .onNewValue(of: g.size.height) { height = $0 }
             })
         }
         .stillWhenItFits()
