@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 import AmerikanoCore
 
 /// How the tutorial ended.
@@ -9,20 +8,34 @@ enum TutorialOutcome {
     case closed       // "Kapat" on the last screen
 }
 
-// MARK: - Spotlight targets
+// MARK: - What the lesson points at
 
-private enum TutorialTarget: Hashable { case hand, goal, piles, stage, banner, tray }
+private enum TutorialTarget: Hashable { case hand, goal, piles, stage, banner, tray, groups }
 
-private struct TutorialTargetKey: PreferenceKey {
-    static var defaultValue: [TutorialTarget: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [TutorialTarget: Anchor<CGRect>], nextValue: () -> [TutorialTarget: Anchor<CGRect>]) {
-        value.merge(nextValue()) { $1 }
+private let lessonSpace = "lesson"
+
+private extension View {
+    /// Tells the lesson where this part of the table lies.
+    func tutorialTarget(_ target: TutorialTarget, _ places: Binding<[TutorialTarget: CGRect]>) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .named(lessonSpace)) } action: { place in
+            withAnimation(Theme.anim(0.25)) { places.wrappedValue[target] = place }
+        }
     }
 }
 
-private extension View {
-    func tutorialTarget(_ target: TutorialTarget) -> some View {
-        anchorPreference(key: TutorialTargetKey.self, value: .bounds) { [target: $0] }
+/// The dark cover with a bright hole in it. A shape, so that the hole travels together with its golden edge.
+private struct Cover: Shape {
+    var hole: CGRect
+    var radius: CGFloat
+    var animatableData: CGRect.AnimatableData {
+        get { hole.animatableData }
+        set { hole.animatableData = newValue }
+    }
+    func path(in rect: CGRect) -> Path {
+        // Larger than the screen: the strip with the clock and the one below the table are dark as well.
+        var path = Path(rect.insetBy(dx: -300, dy: -300))
+        path.addRoundedRect(in: hole, cornerSize: CGSize(width: radius, height: radius))
+        return path
     }
 }
 
@@ -79,6 +92,7 @@ struct TutorialView: View {
     @State private var showTray = false
     @State private var selectedID: Int?
     @State private var finished = false
+    @State private var places: [TutorialTarget: CGRect] = [:]
     /// The table is measured again when the letters change their size (`Theme.letters`).
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -96,15 +110,18 @@ struct TutorialView: View {
                         .frame(width: canvas.width, height: canvas.height, alignment: .top)
                         .scaleEffect(scale, anchor: .top)
                         .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+                    // In the same picture as the table, not in an overlay that reads anchors (`overlayPreferenceValue`): in the
+                    // photographs on iOS 26 that one stayed at the first step while the table went on.
+                    if !finished { spotlight(geo.size, safe: geo.safeAreaInsets) }
                 }
                 if finished { finishPanel }
             }
         }
-        .overlayPreferenceValue(TutorialTargetKey.self) { anchors in spotlight(anchors) }
+        .coordinateSpace(name: lessonSpace)
         .animation(Theme.anim(0.25), value: step)
         .animation(Theme.anim(0.25), value: stepDone)
         .onAppear(perform: setup)
-        .whiteClock()
+        .whiteClock(!finished)                                    // the last page is light
     }
 
     /// The most room is needed when her cards lie in three rows: she has arranged them.
@@ -136,7 +153,7 @@ struct TutorialView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: pt(36))
-                .tutorialTarget(.goal)
+                .tutorialTarget(.goal, $places)
             middle(g, me: me, tray: tray)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if !tray {
@@ -147,7 +164,7 @@ struct TutorialView: View {
             HandView(hand: me.hand, arrange: arrange, room: me.hand.count + (g.phase == .draw ? 1 : 0), containerWidth: width,
                      cardW: pt(92), selectedID: selectedID, trayIDs: tray ? Set(opening.flatMap { $0 }) : [],
                      hintIDs: step == 3 && stepDone ? Set(me.hand.suffix(1).map { $0.id }) : [], onTap: tap)
-                .tutorialTarget(.hand)
+                .tutorialTarget(.hand, $places)
         }
         .padding(.vertical, Theme.M.s)
         .frame(width: width)
@@ -158,7 +175,7 @@ struct TutorialView: View {
     private func middle(_ g: GameState, me: PlayerState, tray: Bool) -> some View {
         if me.opened {
             groups(g.melds, title: L("table.mine"), ink: Theme.onFelt)
-                .tutorialTarget(.tray)
+                .tutorialTarget(.groups, $places)
         } else if tray {
             VStack(alignment: .leading, spacing: Theme.M.s) {
                 groups(trayGroups(g, hand: me.hand), title: L("tray.title"), ink: Theme.ink)
@@ -170,7 +187,7 @@ struct TutorialView: View {
             }
             .padding(Theme.M.m)
             .panelBackground()
-            .tutorialTarget(.tray)
+            .tutorialTarget(.tray, $places)
         } else if step > 3 {
             PileStrip(deckCount: g.deck.count, top: g.discard.last, detail: " ")
                 .frame(height: pt(76))
@@ -184,7 +201,7 @@ struct TutorialView: View {
                          enabled: canDraw && top != nil, spot: .discard) { draw(.drawDiscard) }
             }
             .frame(height: pt(190))
-            .tutorialTarget(.piles)
+            .tutorialTarget(.piles, $places)
         }
     }
 
@@ -220,7 +237,7 @@ struct TutorialView: View {
                            step: me.opened ? 2 : (step < 3 || step == 3 && !stepDone ? 0 : 1),
                            actionable: action != nil, onTap: action)
             .frame(height: pt(104 * Theme.letters).rounded())
-            .tutorialTarget(.banner)
+            .tutorialTarget(.banner, $places)
     }
 
     /// The next button is always in the same place; what cannot be done yet is quiet, never faded.
@@ -243,7 +260,7 @@ struct TutorialView: View {
                         .fill(Theme.canvasDeep))
             }
         }
-        .tutorialTarget(.stage)
+        .tutorialTarget(.stage, $places)
     }
 
     // MARK: What she does
@@ -275,6 +292,7 @@ struct TutorialView: View {
         guard step == 6, !stepDone, var g = game, (try? g.apply(.open(groups: opening, discard: nil), by: 0)) != nil else { return }
         game = g
         showTray = false
+        places[.groups] = places[.tray]
         Sound.opened.play()
         stepDone = true
     }
@@ -290,7 +308,10 @@ struct TutorialView: View {
     private func advance() {
         selectedID = nil
         stepDone = false
-        if step == 5 { showTray = true }
+        if step == 5 {
+            showTray = true
+            places[.tray] = places[.banner]                       // from there the frame grows to the tray
+        }
         step += 1
     }
 
@@ -328,56 +349,42 @@ struct TutorialView: View {
         case 3: return stepDone ? [.hand] : [.piles]
         case 4: return stepDone ? [.hand] : [.stage]
         case 5: return [.banner]
-        case 6: return [.tray]
+        case 6: return stepDone ? [.groups] : [.tray]
         default: return [.hand, .stage]
         }
     }
 
-    @ViewBuilder private func spotlight(_ anchors: [TutorialTarget: Anchor<CGRect>]) -> some View {
-        if game != nil && !finished {
-            GeometryReader { geo in
-                let hole = targets
-                    .compactMap { anchors[$0].map { geo[$0] } }
-                    .reduce(CGRect.null) { $0.union($1) }
-                let padded = hole.isNull ? CGRect.zero : hole.insetBy(dx: -10, dy: -10)
-                let bubbleAtTop = !hole.isNull && hole.midY > geo.size.height * 0.5
-                ZStack {
-                    if !hole.isNull {
-                        Path { p in
-                            p.addRect(CGRect(origin: .zero, size: geo.size))
-                            p.addRoundedRect(in: padded, cornerSize: CGSize(width: pt(22), height: pt(22)))
-                        }
-                        .fill(Color.black.opacity(0.66), style: FillStyle(eoFill: true))
-                        .allowsHitTesting(false)
-
-                        RoundedRectangle(cornerRadius: pt(22), style: .continuous)
-                            .stroke(Theme.accent, lineWidth: 4)
-                            .frame(width: padded.width, height: padded.height)
-                            .position(x: padded.midX, y: padded.midY)
-                            .allowsHitTesting(false)
-                    }
-                    VStack(spacing: 0) {
-                        if bubbleAtTop {
-                            bubble.padding(.top, max(geo.safeAreaInsets.top, Self.windowInsets.top) + Theme.M.s)
-                            Spacer(minLength: 0)
-                        } else {
-                            Spacer(minLength: 0)
-                            bubble.padding(.bottom, max(geo.safeAreaInsets.bottom, Self.windowInsets.bottom) + Theme.M.s)
-                        }
-                    }
-                    .padding(.horizontal, Theme.M.gutter)
-                    .frame(maxWidth: pt(560) + 2 * Theme.M.gutter)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private func spotlight(_ size: CGSize, safe: EdgeInsets) -> some View {
+        let hole = targets.compactMap { places[$0] }.reduce(CGRect.null) { $0.union($1) }
+        let lit = hole.insetBy(dx: -10, dy: -10)
+        // The words stand in the other half of the screen. In the very first picture nothing is measured yet: it is about her
+        // cards, and they lie at the bottom.
+        let bubbleAtTop = hole.isNull || hole.midY + safe.top > (size.height + safe.top + safe.bottom) / 2
+        return ZStack {
+            if !hole.isNull {
+                Cover(hole: lit, radius: pt(22))
+                    .fill(Color.black.opacity(0.66), style: FillStyle(eoFill: true))
+                    .allowsHitTesting(false)
+                RoundedRectangle(cornerRadius: pt(22), style: .continuous)
+                    .stroke(Theme.accent, lineWidth: 4)
+                    .frame(width: lit.width, height: lit.height)
+                    .position(x: lit.midX, y: lit.midY)
+                    .allowsHitTesting(false)
             }
-            .ignoresSafeArea()
+            VStack(spacing: 0) {
+                if bubbleAtTop {
+                    bubble
+                    Spacer(minLength: 0)
+                } else {
+                    Spacer(minLength: 0)
+                    bubble
+                }
+            }
+            .padding(.vertical, Theme.M.s)
+            .padding(.horizontal, Theme.M.gutter)
+            .frame(maxWidth: pt(560) + 2 * Theme.M.gutter)
         }
-    }
-
-    /// The real safe-area insets of the screen. Inside the full-screen spotlight overlay (which ignores the safe area)
-    /// `GeometryProxy.safeAreaInsets` can read 0, which put the coach card under the status bar and the clock.
-    private static var windowInsets: UIEdgeInsets {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets ?? .zero
+        .frame(width: size.width, height: size.height)
     }
 
     /// Steps 1, 2 and 5 only show something. Without a way forward from the start she would see nothing but "skip the

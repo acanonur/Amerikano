@@ -190,6 +190,8 @@ private struct GameScreen: View {
                     openTray(prefill: insight.opening ?? insight.newGroups)
                 } else if ScreenshotMode.screen == .leave {
                     confirmExit = true
+                } else if let move = ScreenshotMode.flight(me: s.players[mySeat], opening: insight.opening) {
+                    after(1.5) { session.submit(move) }
                 }
                 #endif
             }
@@ -330,9 +332,7 @@ private struct GameScreen: View {
         .padding(.bottom, Theme.M.s)
         .frame(maxWidth: maxTableWidth)
         .frame(maxWidth: .infinity)
-        .overlayPreferenceValue(SpotKey.self) { spots in
-            FlightLayer(flights: flights, spots: spots, board: board, duration: FlightBoard.duration(settings.gameSpeed))
-        }
+        .flights(flights, board: board, duration: FlightBoard.duration(settings.gameSpeed))
         .onChange(of: s.handIndex) { _ in
             arrange.reset(hand: s.players[mySeat].hand)
             board.begin(hand: s.handIndex, seq: s.moves?.last?.seq ?? 0)
@@ -386,6 +386,10 @@ private struct GameScreen: View {
             return
         }
         if session.hurrying || reduceMotion || board.pending(s, still: false).isEmpty { board.skip(to: last) }
+        // Whatever becomes of its flight, a card is in its place after this time.
+        after(cardTime + 0.5) {
+            if let now = session.state, now.handIndex == s.handIndex, now.moves?.last?.seq ?? 0 >= last { board.land(last) }
+        }
         guard !session.hurrying, let move = moves.last else { return }
         let (sound, late) = FlightBoard.sound(move)
         after(late ? cardTime * 0.85 : 0) { sound.play() }

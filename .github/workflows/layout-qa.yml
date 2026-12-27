@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 3                 # GitHub runs five Macs at a time for one account; the other two are for the tests
       matrix:
         # iphone-se = 375x667, iphone-16e = 390x844 (like iPhone 12 to 15), iphone-large-text = the same with larger letters,
         # iphone-air = 420x912, ipad-13 = 1032x1376. (402x874 is photographed for the store, see screenshots.yml.)
@@ -58,7 +59,8 @@ jobs:
         env:
           SHOT_DEVICES: ${{ matrix.device }}
           SHOT_LANGS: "tr en"
-          SHOT_SCREENS: "login tutorial lesson-2 lesson-3 lesson-4-done lesson-5 lesson-6 lesson-6-done lesson-7 first-turn first-play question opening arrange new-group leave table result game-over home-continue newgame settings lobby-quick lobby-quick-host lobby-friends-host online-menu online-guest"
+          SHOT_ONCE: "1"
+          SHOT_SCREENS: "login tutorial lesson-2 lesson-3 lesson-4-done lesson-5 lesson-6 lesson-6-done lesson-7 first-turn first-play question opening arrange new-group leave flight-draw flight-open flight-throw table result game-over home-continue newgame settings lobby-quick lobby-quick-host lobby-friends-host online-menu online-guest"
         run: Tools/screenshots.sh build/DerivedData/Build/Products/Debug-iphonesimulator/Amerikano.app qa
 
       - name: Upload pictures

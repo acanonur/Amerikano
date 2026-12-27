@@ -30,6 +30,8 @@ enum ScreenshotMode {
         case arrange
         case newGroup = "new-group"
         case leave
+        // A card on its way, in slow motion: from the deck to her hand, her groups to the table, her thrown card to the pile.
+        case flightDraw = "flight-draw", flightOpen = "flight-open", flightThrow = "flight-throw"
         case result
         case gameOver = "game-over"
         case delete
@@ -118,13 +120,15 @@ enum ScreenshotMode {
             return AnyView(OnlineMenuView(onBack: {}, onStart: { _ in }))
         case .firstTurn:
             return game(scenes.firstTurn())
-        case .firstPlay:
+        case .flightDraw:
+            return game(scenes.firstTurn())
+        case .firstPlay, .flightThrow:
             var s = scenes.firstTurn()
             try? s.apply(.drawDeck, by: 0)          // she has drawn: the "meld / discard" part of her turn
             return game(s)
         case .table, .newGroup, .leave: return game(scenes.table())
         case .question: return game(scenes.question())
-        case .opening, .arrange: return game(scenes.opening())
+        case .opening, .arrange, .flightOpen: return game(scenes.opening())
         case .result: return game(scenes.finishedHand())
         case .gameOver: return game(scenes.finishedGame())
         }
@@ -134,6 +138,21 @@ enum ScreenshotMode {
 
     @MainActor private static func game(_ state: GameState?) -> AnyView {
         AnyView(GameView(session: HostSession(state: state ?? scenes.firstTurn(), mySeat: 0), onExit: {}))
+    }
+
+    /// How long a card is on its way in a picture of it; nothing else happens in the meantime (`GameSpeed.pause`).
+    static var flightTime: Double? {
+        guard let screen, [.flightDraw, .flightOpen, .flightThrow].contains(screen) else { return nil }
+        return 14
+    }
+    /// The move that sends it off.
+    static func flight(me: PlayerState, opening: [[Int]]?) -> Action? {
+        switch screen {
+        case .flightDraw: return .drawDeck
+        case .flightOpen: return opening.map { .open(groups: $0, discard: nil) }
+        case .flightThrow: return .discard(card: me.hand[5].id)
+        default: return nil
+        }
     }
 
     /// How far the lesson plays by itself.

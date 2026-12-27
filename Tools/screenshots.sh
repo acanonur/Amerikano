@@ -13,6 +13,7 @@
 #                       iphone-se (375x667) iphone-large-text (390x844 with the letters turned up, as many older people have it)
 #   SHOT_LANGS    space separated languages       default: "tr en"
 #   SHOT_SCREENS  space separated screen names    default: the store set (see SHOTS below)
+#   SHOT_ONCE     1 = one picture per screen, without looking for system banners (for checks: half the time)
 set -euo pipefail
 
 APP="${1:?usage: screenshots.sh path/to/Amerikano.app output-dir}"
@@ -26,7 +27,7 @@ LANGS="${SHOT_LANGS:-tr en}"
 # screen name -> file name (numbering = order in the App Store gallery, which takes ten; the last three are only for checking)
 STORE_SHOTS="table:01-table question:02-question opening:03-opening home-continue:04-home result:05-result newgame:06-new-game lobby-quick-host:07-random-table tutorial:08-tutorial settings:09-settings rules:10-rules login:11-login delete:12-delete-account delete-verify:13-delete-account-verify"
 # extra screens that are only used for layout checks
-EXTRA_SHOTS="first-turn:20-first-turn first-play:21-first-play new-group:22-new-group game-over:23-game-over arrange:24-arrange leave:25-leave lobby-quick:31-lobby-quick-guest lobby-friends:32-lobby-friends lobby-friends-host:33-lobby-host online-menu:34-online-menu online-guest:35-online-guest lesson-2:42-lesson-goal lesson-3:43-lesson-draw lesson-4-done:44-lesson-arranged lesson-5:45-lesson-open lesson-6:46-lesson-tray lesson-6-done:47-lesson-opened lesson-7:48-lesson-throw"
+EXTRA_SHOTS="first-turn:20-first-turn first-play:21-first-play new-group:22-new-group game-over:23-game-over arrange:24-arrange leave:25-leave flight-draw:26-flight-draw flight-open:27-flight-open flight-throw:28-flight-throw lobby-quick:31-lobby-quick-guest lobby-friends:32-lobby-friends lobby-friends-host:33-lobby-host online-menu:34-online-menu online-guest:35-online-guest lesson-2:42-lesson-goal lesson-3:43-lesson-draw lesson-4-done:44-lesson-arranged lesson-5:45-lesson-open lesson-6:46-lesson-tray lesson-6-done:47-lesson-opened lesson-7:48-lesson-throw"
 ALL_SHOTS="$STORE_SHOTS $EXTRA_SHOTS"
 SCREENS="${SHOT_SCREENS:-}"
 
@@ -80,32 +81,36 @@ top_fingerprint() {
 # capture <udid> <screen> <lang> <png path> <jpg path>: launches the screen, waits, photographs it.
 # Two safeguards, because a shared CI simulator misbehaves in two ways:
 #  * a capture that is (almost) one flat colour means the app had not drawn its first frame yet: wait and try again;
-#  * the picture is taken twice, a few seconds apart, and the top of both must be identical. A system banner that is
-#    sliding in or out would make them differ, so the screen is launched and photographed again.
+#  * the picture is taken twice, ten seconds apart, and the top of both must be identical. A system banner would make them
+#    differ (it stays for about six seconds, on a slow simulator longer), so the screen is launched and photographed again.
 capture() {
-  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay second="${4%.png}-b.png"
-  case "$screen" in game*|result|tutorial|lesson*) delay=7;; *) delay=4;; esac
+  local udid="$1" screen="$2" lang="$3" png="$4" jpg="$5" attempt delay once="${SHOT_ONCE:-}" second="${4%.png}-b.png"
+  case "$screen" in
+    flight*) delay=9; once=1;;                        # half way: the card is on its way for 14 seconds
+    game*|result|tutorial|lesson*) delay=7;;
+    *) delay=4;;
+  esac
   for attempt in 1 2 3 4; do
     # -AppleLanguages: the words that come from iOS (the Sign in with Apple button) are in the same language.
     xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE_ID" -screenshot "$screen" -shotLang "$lang" -AppleLanguages "($lang)" >/dev/null || true
     sleep "$delay"
-    if xcrun simctl io "$udid" screenshot --type=png "$png" >/dev/null 2>&1; then
-      sleep 7
-      if xcrun simctl io "$udid" screenshot --type=png "$second" >/dev/null 2>&1; then
-        if [ "$(top_fingerprint "$png")" = "$(top_fingerprint "$second")" ] || [ "$attempt" = 4 ]; then
-          mv "$second" "$png"
-          sips -s format jpeg -s formatOptions best "$png" --out "$jpg" >/dev/null
-          rm -f "$png"
-          # Every real screen is far above 200 KB at full resolution; a blank launch screen is ~130 KB.
-          if [ "$(file_size "$jpg")" -ge 200000 ]; then return 0; fi
-          echo "   (attempt $attempt: $screen looked blank, waiting longer)"
-        else
-          echo "   (attempt $attempt: $screen changed at the top, probably a system banner; again)"
-          rm -f "$png" "$second"
-        fi
+    delay=$((delay + 6))                              # for the next attempt
+    xcrun simctl io "$udid" screenshot --type=png "$png" >/dev/null 2>&1 || continue
+    if [ -z "$once" ]; then
+      sleep 10
+      xcrun simctl io "$udid" screenshot --type=png "$second" >/dev/null 2>&1 || continue
+      if [ "$(top_fingerprint "$png")" != "$(top_fingerprint "$second")" ] && [ "$attempt" != 4 ]; then
+        echo "   (attempt $attempt: $screen changed at the top, probably a system banner; again)"
+        rm -f "$png" "$second"
+        continue
       fi
+      mv "$second" "$png"
     fi
-    delay=$((delay + 6))
+    sips -s format jpeg -s formatOptions best "$png" --out "$jpg" >/dev/null
+    rm -f "$png"
+    # Every real screen is far above 200 KB at full resolution; a blank launch screen is ~130 KB.
+    if [ "$(file_size "$jpg")" -ge 200000 ]; then return 0; fi
+    echo "   (attempt $attempt: $screen looked blank, waiting longer)"
   done
   echo "!! $screen did not come out cleanly on $udid"
 }
@@ -123,7 +128,7 @@ capture_device() {
     udid="$(xcrun simctl create "iPhone SE (3rd generation)" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation || true)"
   fi
   if [ -z "$udid" ]; then echo "!! no simulator found for $key"; return 0; fi
-  echo "== $label ($udid)"
+  echo "== $label ($udid), $(xcrun simctl list devices | awk -v id="$udid" '/^-- /{r=$0} index($0, id){print r}')"
 
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null

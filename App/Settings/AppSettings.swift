@@ -14,6 +14,9 @@ public enum GameSpeed: String, CaseIterable, Codable {
     /// How long a computer waits before a move, in seconds: long enough to follow it, short enough not to be waiting.
     /// A discard gets the longest look because it is the move the others can use.
     func pause(before action: Action) -> Double {
+        #if DEBUG
+        if ScreenshotMode.flightTime != nil { return 60 }
+        #endif
         let base: Double
         switch action {
         case .drawDeck, .drawDiscard: base = 0.9

@@ -57,6 +57,7 @@ import com.amerikano.kut.demo.DemoScenes
 import com.amerikano.kut.game.BANNER
 import com.amerikano.kut.game.Coach
 import com.amerikano.kut.game.CoachBanner
+import com.amerikano.kut.game.FlightBoard
 import com.amerikano.kut.game.GameScreen
 import com.amerikano.kut.game.TutorialScreen
 import com.amerikano.kut.game.felt
@@ -158,8 +159,8 @@ fun ComposeUiTest.wholeInSight(text: String): Boolean {
 /** A card she holds in the lesson. */
 fun lessonCard(rank: Int): Card = Tutorial.lessonState("", emptyList()).players[0].hand.first { it.rank == rank }
 
-/** A place in the app, and what has to be pressed to get there. */
-class Scene(val name: String, val show: @Composable () -> Unit, val act: ComposeUiTest.() -> Unit = {})
+/** A place in the app, and what has to be pressed to get there. `rest`: milliseconds until everything stands still. */
+class Scene(val name: String, val show: @Composable () -> Unit, val rest: Long = 1_500, val act: ComposeUiTest.() -> Unit = {})
 
 /**
  * Goes to every scene and takes a picture of it. Whatever goes wrong on the way is noted with the name of the scene:
@@ -184,7 +185,7 @@ fun photograph(scenes: List<Scene>, complaints: MutableCollection<String>, bars:
             pass(2_500)
             try {
                 next.act(this)
-                pass(1_500)
+                pass(next.rest)
                 complaints += inspect().map { "$name: $it" }
             } catch (e: IllegalStateException) { complaints += "$name: ${e.message}" } catch (e: AssertionError) { complaints += "$name: ${e.message}" }
             keep(name, onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap())
@@ -198,10 +199,14 @@ class Scenes {
     /** Nothing in a picture may move by itself: the computers never get their turn. */
     private val frozen get() = object : CoroutineScope { override val coroutineContext: CoroutineContext = Job().apply { cancel() } }
 
-    private fun table(name: String, act: ComposeUiTest.() -> Unit = {}, state: () -> GameState): Scene {
+    private fun table(name: String, act: ComposeUiTest.() -> Unit = {}, rest: Long = 1_500, state: () -> GameState): Scene {
         val session by lazy { HostSession(state(), 0, scope = frozen) }
-        return Scene(name, { GameScreen(session, {}, {}) }, act)
+        return Scene(name, { GameScreen(session, {}, {}) }, rest, act)
     }
+
+    /** A card on its way: `last` sends it off, the picture is taken in the middle of its flight. */
+    private fun flight(name: String, vararg before: String, last: String, state: () -> GameState) =
+        table(name, { before.forEach(::press); onAllNodes(hasClickAction() and says(last))[0].performSemanticsAction(SemanticsActions.OnClick) }, FlightBoard.duration / 2L, state)
 
     /** Here the game is alive: it asks her about the thrown card and waits for the answer. */
     private fun asking(name: String) = Scene(name, {
@@ -290,10 +295,14 @@ class Scenes {
         Scene("47-delete-verify", { member(); DeleteAccountScreen {} }) { press(L("account.delete")); press(L("account.deleteConfirm")) },
         Scene("48-online-guest", { guest(); OnlineScreen({}, {}) }),
     )
+    private val thrown = demo.firstPlay().players[0].hand.maxBy { it.rank }
     val game = listOf(
         table("20-first-turn") { demo.firstTurn() },
         table("21-first-play") { demo.firstPlay() },
-        table("22-first-play-card", { press(L10n.cardName(demo.firstPlay().players[0].hand.maxBy { it.rank })) }) { demo.firstPlay() },
+        table("22-first-play-card", { press(L10n.cardName(thrown)) }) { demo.firstPlay() },
+        flight("22-flight-draw", last = L("game.drawDeck")) { demo.firstTurn() },
+        thrown.let { card -> flight("22-flight-throw", L10n.cardName(card), last = L("game.discardCard", card.label)) { demo.firstPlay() } },
+        flight("22-flight-open", L("game.showOpening"), last = L("tray.put")) { demo.opening() },
         asking("23-question"),
         table("24-opening-ready") { demo.opening() },
         table("25-tray", { press(L("game.showOpening")) }) { demo.opening() },

@@ -11,17 +11,31 @@ enum TableSpot: Hashable {
     case seat(Int), card(Int), meld(Int)
 }
 
-struct SpotKey: PreferenceKey {
-    static let defaultValue: [TableSpot: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [TableSpot: Anchor<CGRect>], nextValue: () -> [TableSpot: Anchor<CGRect>]) {
-        value.merge(nextValue()) { _, new in new }
+/// Where everything on the table lies, or lay last: a place that has just left the screen is still needed. The views write
+/// their places down here; nothing is drawn anew because of it, a travelling card looks them up in every picture.
+final class TablePlaces {
+    fileprivate static let space = "table"
+    fileprivate(set) var all: [TableSpot: CGRect] = [:]
+}
+
+private struct TablePlacesKey: EnvironmentKey { static let defaultValue: TablePlaces? = nil }
+extension EnvironmentValues {
+    var tablePlaces: TablePlaces? {
+        get { self[TablePlacesKey.self] }
+        set { self[TablePlacesKey.self] = newValue }
+    }
+}
+
+private struct SpotMark: ViewModifier {
+    @Environment(\.tablePlaces) private var places
+    let spot: TableSpot
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TablePlaces.space)) } action: { places?.all[spot] = $0 }
     }
 }
 
 extension View {
-    func spot(_ s: TableSpot) -> some View {
-        anchorPreference(key: SpotKey.self, value: .bounds) { [s: $0] }
-    }
+    func spot(_ s: TableSpot) -> some View { modifier(SpotMark(spot: s)) }
 }
 
 /// One card (or a small fan of cards) on its way.
@@ -42,10 +56,9 @@ final class FlightBoard: ObservableObject {
     @Published private(set) var landed: Int?
     /// Which hand the numbers belong to: they start again with every deal.
     private(set) var hand = -1
-    /// The last known place of everything, for places that have just left the screen.
-    fileprivate(set) var places: [TableSpot: CGRect] = [:]
+    let places = TablePlaces()
 
-    func land(_ seq: Int) { landed = max(landed ?? 0, seq) }
+    func land(_ seq: Int) { if seq > landed ?? 0 { landed = seq } }
     /// Everything up to `seq` is simply there: a new hand, undo, "hurry", Reduce Motion.
     func skip(to seq: Int) { if landed != seq { landed = seq } }
     func begin(hand: Int, seq: Int) { self.hand = hand; skip(to: seq) }
@@ -59,7 +72,20 @@ final class FlightBoard: ObservableObject {
 }
 
 extension FlightBoard {
-    static func duration(_ speed: GameSpeed) -> Double { 0.36 * speed.animation }
+    static func duration(_ speed: GameSpeed) -> Double {
+        #if DEBUG
+        if let slowly = ScreenshotMode.flightTime { return slowly }
+        #endif
+        return 0.36 * speed.animation
+    }
+
+    /// Where a card goes. Groups can be scrolled out of sight; their cards then fly to the edge of the table.
+    fileprivate func target(_ f: Flight) -> CGRect? {
+        guard case .meld = f.to, let table = places.all[.table] else { return places.all[f.to] }
+        guard let meld = places.all[f.to] else { return table }
+        let x = min(max(meld.midX, table.minX), table.maxX), y = min(max(meld.midY, table.minY), table.maxY)
+        return CGRect(x: x - meld.width / 2, y: y - meld.height / 2, width: meld.width, height: meld.height)
+    }
 
     /// The card a move carries. Drawing from the deck is public but the card is not, except to the person who drew it.
     static func flight(_ m: Move, state s: GameState, mySeat: Int) -> Flight? {
@@ -108,54 +134,36 @@ extension FlightBoard {
     }
 }
 
-/// Draws the travelling cards.
-struct FlightLayer: View {
-    let flights: [Flight]
-    let spots: [TableSpot: Anchor<CGRect>]
-    @ObservedObject var board: FlightBoard
-    let duration: Double
-
-    var body: some View {
-        GeometryReader { geo in
-            let places = resolve(geo)
-            ZStack(alignment: .topLeading) {
-                ForEach(flights) { f in
-                    if let a = places[f.from] ?? board.places[f.from], let b = target(f, places) {
-                        FlyingCard(flight: f, from: a, to: b, duration: duration) { board.land(f.id) }
-                    } else {
-                        Color.clear.onAppear { board.land(f.id) }
-                    }
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    private func resolve(_ geo: GeometryProxy) -> [TableSpot: CGRect] {
-        let now = spots.mapValues { geo[$0] }
-        // Not published on purpose: this is only a memory of where things were.
-        board.places.merge(now) { _, new in new }
-        return now
-    }
-
-    /// Groups can be scrolled out of sight; their cards then fly to the edge of the table.
-    private func target(_ f: Flight, _ places: [TableSpot: CGRect]) -> CGRect? {
-        guard case .meld = f.to else { return places[f.to] ?? board.places[f.to] }
-        guard let table = places[.table] else { return places[f.to] }
-        guard let meld = places[f.to] else { return table }
-        let x = min(max(meld.midX, table.minX), table.maxX), y = min(max(meld.midY, table.minY), table.maxY)
-        return CGRect(x: x - meld.width / 2, y: y - meld.height / 2, width: meld.width, height: meld.height)
+extension View {
+    /// Cards can travel over this table.
+    func flights(_ flights: [Flight], board: FlightBoard, duration: Double) -> some View {
+        environment(\.tablePlaces, board.places)
+            .overlay { FlightLayer(flights: flights, board: board, duration: duration) }
+            .coordinateSpace(name: TablePlaces.space)
     }
 }
 
+/// Draws the travelling cards.
+private struct FlightLayer: View {
+    let flights: [Flight]
+    let board: FlightBoard
+    let duration: Double
+
+    var body: some View {
+        ZStack { ForEach(flights) { FlyingCard(flight: $0, board: board, duration: duration) } }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Both places are looked up in every picture: a card that has just been dealt gets its place while it is already on its way,
+/// and a group can still be rolling into sight.
 private struct FlyingCard: View {
     let flight: Flight
-    let from: CGRect
-    let to: CGRect
+    let board: FlightBoard
     let duration: Double
-    let onLanded: () -> Void
-    @State private var arrived = false
+    @State private var start = Date()
 
     private var width: CGFloat { pt(76) }
 
@@ -169,21 +177,31 @@ private struct FlyingCard: View {
     }
 
     var body: some View {
+        Color.clear
+            .overlay {
+                TimelineView(.animation) { clock in
+                    if let from = board.places.all[flight.from], let to = board.target(flight) {
+                        let t = CGFloat(min(1, max(0, clock.date.timeIntervalSince(start) / duration)))
+                        let p = t * t * (3 - 2 * t)               // sets off and arrives gently
+                        fan
+                            .scaleEffect(scale(flight.from, from) * (1 - p) + scale(flight.to, to) * p)
+                            .position(x: from.midX * (1 - p) + to.midX * p, y: from.midY * (1 - p) + to.midY * p)
+                    }
+                }
+            }
+            .task {
+                try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+                if !Task.isCancelled { board.land(flight.id) }
+            }
+    }
+
+    private var fan: some View {
         ZStack {
             ForEach(0..<flight.count, id: \.self) { i in
                 CardView(flight.card, width: width, faceDown: flight.card.isHidden || i < flight.count - 1)
                     .rotationEffect(.degrees(Double(i - flight.count / 2) * 9))
                     .offset(x: CGFloat(i - flight.count / 2) * width * 0.22)
             }
-        }
-        .scaleEffect(arrived ? scale(flight.to, to) : scale(flight.from, from))
-        .position(x: arrived ? to.midX : from.midX, y: arrived ? to.midY : from.midY)
-        .onAppear {
-            withAnimation(.easeInOut(duration: duration)) { arrived = true }
-        }
-        .task {
-            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
-            onLanded()
         }
     }
 }

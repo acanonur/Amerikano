@@ -164,6 +164,7 @@ final class PlaysThroughTests: XCTestCase {
                 played.added += 1
             } else if let throwIt = find("game.discardCard", in: seen) {
                 if says("coach.pickTarget", seen) { try addToGroup(&played) } else {
+                    try everyCardIsThere()
                     picture("turn-\(played.turns + 1)")
                     tap(throwIt)
                     played.turns += 1
@@ -184,6 +185,20 @@ final class PlaysThroughTests: XCTestCase {
     /// What the banner says when she has drawn and has to do something with her cards.
     private static let herMove = ["coach.discardPrompt", "coach.missingToOpen", "coach.missingOneToOpen", "coach.openMissingOne", "coach.missingToFinish",
                                   "coach.cannotOpenYet", "coach.layOffWait", "coach.layOffAvailable", "coach.noHint"]
+
+    /// As many cards can be seen as the line above them says: a drawn card has arrived in her hand.
+    private func everyCardIsThere() throws {
+        var told = "", count = 0
+        for _ in 0..<8 {
+            let seen = look()
+            told = seen.first { matches($0.words, "hand.title") }?.words ?? ""
+            count = cards(seen).count
+            if told.contains("(\(count) ") { return }
+            pause(0.4)
+        }
+        picture("card-missing")
+        throw Stuck(description: "“\(told)”, but \(count) cards can be seen")
+    }
 
     /// The picked card fits a group on the table: that group has to be in sight, wherever it was before.
     private func addToGroup(_ played: inout Played) throws {
