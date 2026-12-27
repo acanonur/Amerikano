@@ -128,6 +128,76 @@ jobs:
           path: build.log
           if-no-files-found: ignore
 
+  # UITests/PlaysThroughTests.swift presses the buttons and cards it can read: the lesson, the first turns and coming back on an
+  # iPhone and an iPad, and a whole hand on the iPhone. The pictures of every turn are in the artifact "ios-plays".
+  plays:
+    name: Plays on an iPhone and an iPad (simulator)
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Choose the simulators
+        shell: bash
+        run: |
+          pick() {
+            xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          found = [(system, d["name"], d["udid"]) for system, devices in json.load(sys.stdin)["devices"].items() if "iOS" in system
+                   for d in devices if re.fullmatch(sys.argv[1], d["name"])]
+          print(max(found)[2])' "$1"
+          }
+          echo "IPHONE=$(pick 'iPhone 1[67]e')" >> "$GITHUB_ENV"
+          echo "IPAD=$(pick 'iPad \(A16\)')" >> "$GITHUB_ENV"
+
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -destination "id=$IPHONE" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            -quiet 2>&1 | tee build.log || {
+              echo "================ ERRORS ================"
+              grep -nE "error:" build.log | sort -u | head -80
+              exit 1
+            }
+
+      - name: Play
+        shell: bash
+        run: |
+          mkdir -p build/plays
+          play() {   # name of the device, its id, what to play
+            TEST_RUNNER_PICTURES="$PWD/build/plays/$1" xcodebuild test-without-building \
+              -project Amerikano.xcodeproj -scheme Amerikano -destination "id=$2" -derivedDataPath build/DerivedData \
+              -parallel-testing-enabled NO "${@:3}" > "build/plays/$1.log" 2>&1
+            local result=$?
+            echo "== $1"
+            grep -E "^PLAYED|Test Case .*(passed|failed)|error:|\*\* TEST" "build/plays/$1.log" | cut -c1-1500
+            xcrun simctl shutdown "$2" || true
+            return $result
+          }
+          failed=0
+          play iphone "$IPHONE" || failed=1
+          play ipad "$IPAD" -only-testing:AmerikanoUITests/PlaysThroughTests/testLessonFirstTurnsAndComingBack || failed=1
+          exit $failed
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-plays
+          path: build/plays
+          if-no-files-found: ignore
+
   release-archive:
     name: Release archive (unsigned)
     runs-on: macos-26

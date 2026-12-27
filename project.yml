@@ -75,3 +75,34 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/Amerikano.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  # Plays the app on a simulator. It is never part of what goes to the App Store.
+  AmerikanoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Amerikano
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.amerikano.kut.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        TEST_TARGET_NAME: Amerikano
+schemes:
+  Amerikano:
+    build:
+      targets:
+        Amerikano: all
+        AmerikanoUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [AmerikanoUITests]
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
