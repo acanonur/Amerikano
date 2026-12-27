@@ -13,6 +13,9 @@ struct AmerikanoApp: App {
         WhatIsRead.start()
         #endif
         Backend.configureIfPossible()
+        #if DEBUG
+        Together.start()
+        #endif
         let authService = AuthService()
         _auth = StateObject(wrappedValue: authService)
         _settings = StateObject(wrappedValue: AppSettings.shared)

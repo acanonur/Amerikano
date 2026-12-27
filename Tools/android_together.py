@@ -23,13 +23,7 @@ import android_smoke
 from android_smoke import APP, ENGLISH, adb, button, find, look, nothing_yet, one_tap, press, says, shot, start, stop, text, wait
 
 ROOMS = "http://127.0.0.1:8080/v1/projects/demo-amerikano/databases/(default)/documents/"
-# Google's emulator tells everybody who listens what it decided about every request. A refused one means that the app asks for
-# something it may not have: it would fail in the same way with the real server.
-LISTEN = """
-new WebSocket("ws://127.0.0.1:9150/requests").onmessage = (m) => {
-  for (const r of [].concat(JSON.parse(m.data))) if (r.outcome !== "allow") console.log(r.outcome, r.rulesContext?.method, r.rulesContext?.path);
-};
-"""
+WATCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "online_watch.mjs")
 
 
 class Phone:
@@ -310,8 +304,7 @@ def documents(path):
 
 def main(apk, folder, serials):
     anna, berta = (Phone(name, serial, folder) for name, serial in zip(("Anna", "Berta"), serials))
-    refused = open(os.path.join(folder, "refused.txt"), "w+")
-    listener = subprocess.Popen(["node", "-e", LISTEN], stdout=refused)
+    watcher = subprocess.Popen(["node", WATCH, folder])
     try:
         for p in (anna, berta):
             install(p, apk)
@@ -325,15 +318,13 @@ def main(apk, folder, serials):
             with open(os.path.join(p.folder, "log.txt"), "wb") as f:
                 f.write(adb("logcat", "-d", check=False))
         time.sleep(1)
-        listener.terminate()
-        refused.seek(0)
-        lines = refused.read().splitlines()
-        print(f"requests that firestore.rules refused: {len(lines)}", *sorted(set(lines))[:20], sep="\n  ")
+        watcher.terminate()
+        agreed = watcher.wait() == 0
     reports = documents("reports")
     if [(r["reportedName"], r["roomCode"]) for r in reports] != [("Berta", code)]:
         raise SystemExit(f"the report has not arrived as it should: {reports}")
-    if lines:
-        raise SystemExit("the app asks for something that firestore.rules refuses")
+    if not agreed:
+        raise SystemExit("the app and the server do not agree, see above")
     for p in (anna, berta):
         log = open(os.path.join(p.folder, "log.txt"), encoding="utf8", errors="replace").read()
         if "FATAL EXCEPTION" in log or f"ANR in {APP}" in log:

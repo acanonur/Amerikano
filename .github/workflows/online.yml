@@ -17,8 +17,17 @@ on:
       - "android/app/src/main/kotlin/**/screens/Nav.kt"
       - "android/app/src/together/**"
       - "android/core/src/main/**"
+      - "App/Services/**"
+      - "App/Session/**"
+      - "App/Views/OnlineViews.swift"
+      - "App/Debug/Together.swift"
+      - "Packages/AmerikanoCore/Sources/**"
+      - "UITests/PlaysT*"
+      - "project.yml"
+      - "tests/online/**"
       - "Tools/android_smoke.py"
-      - "Tools/android_together.py"
+      - "Tools/*_together.py"
+      - "Tools/online_watch.mjs"
       - ".github/workflows/online.yml"
   workflow_dispatch:
 
@@ -62,6 +71,7 @@ jobs:
       - name: Start two phones
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           image="system-images;android-34;default;x86_64"
@@ -91,4 +101,76 @@ jobs:
           path: |
             pictures
             phone-*.log
+            *-debug.log
+
+  iphone:
+    name: Two iPhones at one table (simulators)
+    runs-on: macos-26
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      # Only here: the emulator of Firebase speaks plain HTTP. The app for the store may not.
+      - name: Allow the app to talk to this Mac without encryption
+        run: |
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" App/Info.plist
+      - name: Make two iPhones, Anna and Berta, and start them
+        shell: bash
+        run: |
+          read -r type runtime < <(xcrun simctl list -j | python3 -c '
+          import json, re, sys
+          all = json.load(sys.stdin)
+          runtime = max((r for r in all["runtimes"] if r["isAvailable"] and "iOS" in r["name"]), key=lambda r: [int(n) for n in r["version"].split(".")])
+          print(next(t["identifier"] for t in runtime["supportedDeviceTypes"][::-1] if re.fullmatch("iPhone 1[67]e", t["name"])), runtime["identifier"])')
+          echo "$type with $runtime"
+          for name in Anna Berta; do
+            id=$(xcrun simctl create "$name" "$type" "$runtime")
+            xcrun simctl boot "$id"
+            echo "$name=$id" >> "$GITHUB_ENV"
+          done
+      # Signed for this Mac: without a signature there is no keychain, and Firebase keeps the sign-in there.
+      - name: Build
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Amerikano.xcodeproj -scheme Amerikano \
+            -destination "id=$Anna" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY=- \
+            -quiet 2>&1 | tee build.log || {
+              echo "================ ERRORS ================"
+              grep -nE "error:" build.log | sort -u | head -80
+              exit 1
+            }
+      - name: They play with each other
+        run: |
+          for name in Anna Berta; do xcrun simctl bootstatus "$name" -b | tail -1; done
+          npx --yes firebase-tools@15 emulators:exec --only auth,firestore --project demo-amerikano "python3 Tools/ios_together.py build/together"
+      - name: What the app was doing if it closed itself
+        if: failure()
+        run: sleep 20; python3 Tools/crash_reports.py
+      - name: What the app said about the sign-in
+        if: failure()
+        timeout-minutes: 3
+        run: |
+          for name in Anna Berta; do
+            xcrun simctl spawn "$name" log show --last 30m --style compact --predicate 'process == "Amerikano" AND (eventMessage CONTAINS "Together" OR eventMessage CONTAINS "Firebase" OR eventMessage CONTAINS "Firestore")' | cut -c1-600 | head -40
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: online-iphone
+          path: |
+            build/together
             *-debug.log
