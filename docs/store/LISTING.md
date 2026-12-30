@@ -197,7 +197,7 @@ https://acanonur.github.io/Amerikano/privacy.html
 ### Copyright (max 100)
 
 ```text
-2026 {{DEVELOPER_NAME}}
+2026 Can Onur
 ```
 
 ### Category

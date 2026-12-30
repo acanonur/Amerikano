@@ -134,7 +134,7 @@ First release. Welcome! One more hand, one more tea.
 
 ### Contact details (public on the store page)
 
-* **Email:** `{{CONTACT_EMAIL}}` · **Website:** `https://acanonur.github.io/Amerikano/` · **Phone:** leave empty (optional).
+* **Email:** `caanonurr@gmail.com` · **Website:** `https://acanonur.github.io/Amerikano/` · **Phone:** leave empty (optional).
 * **Privacy policy:** `https://acanonur.github.io/Amerikano/privacy.html`
 
 ### Category and tags
